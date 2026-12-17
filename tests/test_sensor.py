@@ -1,5 +1,6 @@
 """Tests for the Jumbo sensors."""
 
+from dataclasses import replace
 from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
@@ -73,6 +74,29 @@ async def test_sensors_open_order(
         == STATE_UNKNOWN
     )
     mock_jumbo.get_order_eta.assert_not_awaited()
+
+
+async def test_sensors_earliest_processing_order(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_jumbo: MagicMock,
+    orders: dict[OrderStatusCategory, OrderPage],
+) -> None:
+    """Test that the processing order delivered first is the next order."""
+    earliest = orders[OrderStatusCategory.PROCESSING].orders[0]
+    later = replace(
+        earliest,
+        order_id=1234561,
+        total_to_pay=replace(earliest.total_to_pay, amount="12.34"),
+    )
+    orders[OrderStatusCategory.PROCESSING] = OrderPage(
+        orders=[later, earliest], total_count=2
+    )
+
+    await setup_integration(hass, mock_config_entry)
+
+    assert hass.states.get("sensor.jumbo_next_order_total").state == "87.45"
+    mock_jumbo.get_order_eta.assert_awaited_once_with(earliest.order_id)
 
 
 @pytest.mark.parametrize("entity_id", ORDER_SENSORS)
