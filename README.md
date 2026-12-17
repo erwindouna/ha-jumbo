@@ -21,6 +21,7 @@ orders as sensors, actions for automations and a shop card for your dashboard.
 - Keeps track of what you spend on online orders, per day, for statistics graphs.
 - Adds a dashboard card to search products (with images), browse what you bought before and your lists,
   and fill your basket. Tap a product for its details: price, ingredients, allergens and Nutri-Score.
+  Put a whole list in your basket with one tap.
 
 The integration never places an order. Checking out is done in the Jumbo app or on the website.
 
@@ -231,6 +232,7 @@ Every action needs the Jumbo account (`config_entry_id`) to use.
 | `jumbo.empty_basket` | Removes everything from the basket. |
 | `jumbo.search_products` | Searches for `query` and returns up to `limit` (default 10) products as response data. |
 | `jumbo.get_product` | Returns the details of a product as response data: price, image, ingredients, allergens (`contains`, `may_contain`), Nutri-Score, description, storage, origin and barcode. Pass exactly one of `sku` or `barcode`. |
+| `jumbo.add_list_to_basket` | Adds all products of the product list `list_id` to the basket, in the quantities of the list (1 for products the list gives no count for, such as weighed ones). Products already in the basket get the list quantity on top. Products that cannot be ordered now are skipped. Optionally returns the `list` title and the `added` (`sku`, `title`, `quantity`) and `skipped` (`sku`, `title`) products as response data. |
 
 Example: add milk when you scan the empty carton.
 
@@ -334,6 +336,10 @@ entry_id: 01JXXXXXXXXXXXXXXXXXXXXXXX
 Tap the name or image of a product, in the search results, your basket, previously bought or a list,
 to open its details: image, price, Nutri-Score, allergens, ingredients, description and storage, with
 a stepper to change the quantity in your basket. Jumbo does not have a Nutri-Score for every product.
+
+Open a list and tap **Add all to basket** to put all of its products in your basket at once, through
+the `jumbo.add_list_to_basket` action. The card tells you how many products were added and how many
+were skipped because they cannot be ordered now.
 
 If the card does not show after installing or updating, refresh your browser.
 

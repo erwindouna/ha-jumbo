@@ -1,4 +1,37 @@
 # serializer version: 1
+# name: test_add_list_to_basket
+  dict({
+    'added': list([
+      dict({
+        'quantity': 2,
+        'sku': '305425PAK',
+        'title': 'Jumbo Houdbare Halfvolle Melk Voordeelverpakking 6 x 1 L',
+      }),
+      dict({
+        'quantity': 1,
+        'sku': '498518PAK',
+        'title': 'Jumbo Volkoren Brood Heel',
+      }),
+      dict({
+        'quantity': 1,
+        'sku': '771364CAN',
+        'title': 'Jumbo Kaas Jong Belegen',
+      }),
+      dict({
+        'quantity': 1,
+        'sku': '654321PAK',
+        'title': None,
+      }),
+    ]),
+    'list': 'Weekboodschappen',
+    'skipped': list([
+      dict({
+        'sku': '123456PAK',
+        'title': 'Jumbo Seizoensfruit',
+      }),
+    ]),
+  })
+# ---
 # name: test_add_product_response[barcode]
   dict({
     'alternatives': list([

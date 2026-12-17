@@ -84,6 +84,18 @@ export interface ProductListSummary {
   product_count: number | null;
 }
 
+export interface ListProduct {
+  sku: string;
+  title: string | null;
+}
+
+/** The response of the jumbo.add_list_to_basket action. */
+export interface AddListResult {
+  list: string | null;
+  added: (ListProduct & { quantity: number })[];
+  skipped: ListProduct[];
+}
+
 export interface ConfigEntry {
   entry_id: string;
   domain: string;

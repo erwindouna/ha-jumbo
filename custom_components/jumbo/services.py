@@ -1,7 +1,9 @@
 """Actions for the Jumbo integration."""
 
 from enum import StrEnum
+import math
 
+from aiojumbo import Jumbo, JumboBasketError, JumboResponseError, ProductListItem
 from homeassistant.const import ATTR_CONFIG_ENTRY_ID
 from homeassistant.core import (
     HomeAssistant,
@@ -10,7 +12,7 @@ from homeassistant.core import (
     SupportsResponse,
     callback,
 )
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv, service
 import probatio
 
@@ -27,6 +29,7 @@ from .helpers import (
     product_detail_to_json,
     product_to_json,
 )
+from .matching import is_available
 
 
 class JumboService(StrEnum):
@@ -37,6 +40,7 @@ class JumboService(StrEnum):
     EMPTY_BASKET = "empty_basket"
     SEARCH_PRODUCTS = "search_products"
     GET_PRODUCT = "get_product"
+    ADD_LIST_TO_BASKET = "add_list_to_basket"
 
 
 class JumboServiceArgument(StrEnum):
@@ -49,6 +53,7 @@ class JumboServiceArgument(StrEnum):
     PREFER_PREVIOUSLY_BOUGHT = "prefer_previously_bought"
     QUERY = "query"
     LIMIT = "limit"
+    LIST_ID = "list_id"
 
 
 ENTRY_SCHEMA = {probatio.Required(ATTR_CONFIG_ENTRY_ID): cv.string}
@@ -104,6 +109,13 @@ GET_PRODUCT_SCHEMA = probatio.All(
     ),
     probatio.ExactlyOne(JumboServiceArgument.SKU, JumboServiceArgument.BARCODE),
 )
+
+ADD_LIST_TO_BASKET_SCHEMA = probatio.Schema(
+    {**ENTRY_SCHEMA, probatio.Required(JumboServiceArgument.LIST_ID): cv.string}
+)
+
+LIST_PAGE_SIZE = 50
+LIST_QUANTITY_UNITS = {None, "pieces"}
 
 
 def _entry(call: ServiceCall) -> JumboConfigEntry:
@@ -195,6 +207,84 @@ async def _async_get_product(call: ServiceCall) -> ServiceResponse:
     return product_detail_to_json(product)
 
 
+def _list_quantity(item: ProductListItem) -> int:
+    """Return how many of a product a list asks for; 1 for weights and the unknown."""
+    quantity = item.quantity
+    if quantity is None or quantity.unit not in LIST_QUANTITY_UNITS:
+        return 1
+    return max(math.ceil(quantity.amount), 1)
+
+
+def _item_title(items: dict[str, ProductListItem], sku: str) -> str | None:
+    item = items.get(sku)
+    return item.product.title if item and item.product else None
+
+
+async def _async_get_list_items(
+    client: Jumbo, list_id: str
+) -> tuple[str | None, list[str], dict[str, ProductListItem]]:
+    """Return the title, the SKUs and the known items of a product list."""
+    try:
+        skus = await client.get_product_list_skus(list_id)
+    except JumboResponseError as err:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="list_not_found",
+            translation_placeholders={"list": list_id},
+        ) from err
+    title: str | None = None
+    items: dict[str, ProductListItem] = {}
+    offset = 0
+    while True:
+        page = await client.get_product_list(
+            list_id, offset=offset, limit=LIST_PAGE_SIZE
+        )
+        title = page.title
+        items.update((item.sku, item) for item in page.items if item.sku)
+        offset += len(page.items)
+        if not page.items or offset >= (page.products_count or 0):
+            return title, skus, items
+
+
+async def _async_add_list_to_basket(call: ServiceCall) -> ServiceResponse:
+    entry = _entry(call)
+    data = entry.runtime_data
+    list_id = call.data[JumboServiceArgument.LIST_ID]
+    with jumbo_errors(call.hass, entry):
+        title, skus, items = await _async_get_list_items(data.client, list_id)
+    added: dict[str, int] = {}
+    skipped: list[str] = []
+    for sku in skus:
+        item = items.get(sku)
+        if item and item.product and not is_available(item.product):
+            skipped.append(sku)
+        elif sku not in added:
+            added[sku] = _list_quantity(item) if item else 1
+    if not added:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="list_nothing_to_add",
+            translation_placeholders={"list": title or list_id},
+        )
+    with jumbo_errors(call.hass, entry):
+        try:
+            await data.basket.async_add_products(added)
+        except JumboBasketError as err:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN,
+                translation_key="basket_refused",
+                translation_placeholders={"list": title or list_id},
+            ) from err
+    return {
+        "list": title,
+        "added": [
+            {"sku": sku, "title": _item_title(items, sku), "quantity": quantity}
+            for sku, quantity in added.items()
+        ],
+        "skipped": [{"sku": sku, "title": _item_title(items, sku)} for sku in skipped],
+    }
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the actions of the Jumbo integration."""
@@ -230,4 +320,11 @@ def async_setup_services(hass: HomeAssistant) -> None:
         _async_get_product,
         schema=GET_PRODUCT_SCHEMA,
         supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        JumboService.ADD_LIST_TO_BASKET,
+        _async_add_list_to_basket,
+        schema=ADD_LIST_TO_BASKET_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
     )

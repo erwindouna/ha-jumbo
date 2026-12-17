@@ -1,8 +1,16 @@
 """Tests for the Jumbo actions."""
 
-from unittest.mock import MagicMock
+from copy import deepcopy
+from unittest.mock import MagicMock, call
 
-from aiojumbo import JumboConnectionError, ProductSearch
+from aiojumbo import (
+    JumboBasketError,
+    JumboConnectionError,
+    JumboResponseError,
+    NewBasketLine,
+    ProductList,
+    ProductSearch,
+)
 from homeassistant.const import ATTR_CONFIG_ENTRY_ID, CONF_TOKEN
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -14,7 +22,7 @@ from syrupy.assertion import SnapshotAssertion
 from custom_components.jumbo.const import CONF_PREFER_PREVIOUSLY_BOUGHT, DOMAIN
 from custom_components.jumbo.services import JumboService, JumboServiceArgument
 
-from . import setup_integration
+from . import load_fixture, setup_integration
 from .conftest import CUSTOMER_ID, TOKENS
 
 
@@ -508,6 +516,13 @@ async def test_get_product_invalid_input(
             True,
             id="get_product",
         ),
+        pytest.param(
+            JumboService.ADD_LIST_TO_BASKET,
+            {JumboServiceArgument.LIST_ID: "list-1"},
+            "get_product_list",
+            False,
+            id="add_list_to_basket",
+        ),
     ],
 )
 async def test_connection_error(
@@ -551,3 +566,147 @@ async def test_unknown_config_entry(
         )
 
     assert err.value.translation_key == "service_config_entry_not_found"
+
+
+def _list_pages() -> list[ProductList]:
+    """Return a product list of four products in two pages."""
+    first = load_fixture("list.json")
+    first["productsCount"] = 4
+    second = deepcopy(first)
+    weighed, unavailable = deepcopy(first["items"][1]), deepcopy(first["items"][1])
+    weighed["sku"] = weighed["product"]["sku"] = "771364CAN"
+    weighed["product"]["title"] = "Jumbo Kaas Jong Belegen"
+    weighed["quantity"] = {"amount": 0.5, "unit": "kg"}
+    unavailable["sku"] = unavailable["product"]["sku"] = "123456PAK"
+    unavailable["product"]["title"] = "Jumbo Seizoensfruit"
+    unavailable["product"]["availability"]["isAvailable"] = False
+    second["items"] = [weighed, unavailable]
+    return [ProductList.from_dict(first), ProductList.from_dict(second)]
+
+
+async def test_add_list_to_basket(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_jumbo: MagicMock,
+    snapshot: SnapshotAssertion,
+) -> None:
+    """Test adding a list: on top of the basket, new products in one request."""
+    await setup_integration(hass, mock_config_entry)
+    mock_jumbo.get_product_list.side_effect = _list_pages()
+    mock_jumbo.get_product_list_skus.return_value = [
+        "305425PAK",
+        "498518PAK",
+        "771364CAN",
+        "123456PAK",
+        "654321PAK",
+    ]
+
+    response = await hass.services.async_call(
+        DOMAIN,
+        JumboService.ADD_LIST_TO_BASKET,
+        {
+            ATTR_CONFIG_ENTRY_ID: mock_config_entry.entry_id,
+            JumboServiceArgument.LIST_ID: "list-1",
+        },
+        blocking=True,
+        return_response=True,
+    )
+
+    assert mock_jumbo.get_product_list.await_args_list == [
+        call("list-1", offset=0, limit=50),
+        call("list-1", offset=2, limit=50),
+    ]
+    assert mock_jumbo.update_basket_line.await_args_list == [
+        call("line-1", 4),
+        call("line-2", 2),
+    ]
+    mock_jumbo.add_basket_lines.assert_awaited_once_with(
+        [
+            NewBasketLine(sku="771364CAN", quantity=1),
+            NewBasketLine(sku="654321PAK", quantity=1),
+        ]
+    )
+    assert hass.states.get("sensor.jumbo_basket_total").state == "58.20"
+    assert response == snapshot
+
+
+async def test_add_list_to_basket_all_in_basket(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_jumbo: MagicMock
+) -> None:
+    """Test adding a list whose products are all in the basket already."""
+    await setup_integration(hass, mock_config_entry)
+
+    await hass.services.async_call(
+        DOMAIN,
+        JumboService.ADD_LIST_TO_BASKET,
+        {
+            ATTR_CONFIG_ENTRY_ID: mock_config_entry.entry_id,
+            JumboServiceArgument.LIST_ID: "list-1",
+        },
+        blocking=True,
+    )
+
+    assert mock_jumbo.update_basket_line.await_count == 2
+    mock_jumbo.add_basket_lines.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("skus", "translation_key"),
+    [
+        pytest.param(JumboResponseError("No list"), "list_not_found", id="not_found"),
+        pytest.param([], "list_nothing_to_add", id="empty"),
+        pytest.param(["123456PAK"], "list_nothing_to_add", id="unavailable"),
+    ],
+)
+async def test_add_list_to_basket_invalid_list(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_jumbo: MagicMock,
+    skus: Exception | list[str],
+    translation_key: str,
+) -> None:
+    """Test adding a list that does not exist or has nothing to order."""
+    await setup_integration(hass, mock_config_entry)
+    mock_jumbo.get_product_list.return_value = _list_pages()[1]
+    mock_jumbo.get_product_list_skus.side_effect = [skus]
+
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(
+            DOMAIN,
+            JumboService.ADD_LIST_TO_BASKET,
+            {
+                ATTR_CONFIG_ENTRY_ID: mock_config_entry.entry_id,
+                JumboServiceArgument.LIST_ID: "list-1",
+            },
+            blocking=True,
+        )
+
+    assert err.value.translation_key == translation_key
+    mock_jumbo.add_basket_lines.assert_not_awaited()
+    mock_jumbo.update_basket_line.assert_not_awaited()
+
+
+async def test_add_list_to_basket_refused(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_jumbo: MagicMock
+) -> None:
+    """Test that a refused basket change is reported and the basket is fetched again."""
+    await setup_integration(hass, mock_config_entry)
+    mock_jumbo.get_product_list_skus.return_value = ["305425PAK", "771364CAN"]
+    mock_jumbo.add_basket_lines.side_effect = JumboBasketError("LIMIT", "Too many")
+    mock_jumbo.get_basket.reset_mock()
+
+    with pytest.raises(HomeAssistantError) as err:
+        await hass.services.async_call(
+            DOMAIN,
+            JumboService.ADD_LIST_TO_BASKET,
+            {
+                ATTR_CONFIG_ENTRY_ID: mock_config_entry.entry_id,
+                JumboServiceArgument.LIST_ID: "list-1",
+            },
+            blocking=True,
+        )
+    await hass.async_block_till_done()
+
+    assert err.value.translation_key == "basket_refused"
+    assert err.value.translation_placeholders == {"list": "Weekboodschappen"}
+    assert mock_jumbo.get_basket.await_count == 2

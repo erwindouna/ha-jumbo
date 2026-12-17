@@ -70,6 +70,9 @@
     }
   },
   "services": {
+    "add_list_to_basket": {
+      "service": "mdi:playlist-plus"
+    },
     "add_product": {
       "service": "mdi:cart-plus"
     },

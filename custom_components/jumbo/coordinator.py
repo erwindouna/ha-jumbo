@@ -15,6 +15,7 @@ from aiojumbo import (
     JumboAuthenticationError,
     JumboConnectionError,
     JumboError,
+    NewBasketLine,
     OrderEta,
     OrderStatus,
     OrderStatusCategory,
@@ -366,6 +367,30 @@ class JumboBasketCoordinator(JumboCoordinator[Basket]):
                 line.id, int(line.quantity) + quantity
             )
         )
+        self.async_set_updated_data(basket)
+        return basket
+
+    async def async_add_products(self, quantities: dict[str, int]) -> Basket:
+        """Add products to the basket, on top of what is already in it.
+
+        Products that are not in the basket yet are added in one request.
+        """
+        basket = current = await self.client.get_basket()
+        new_lines: list[NewBasketLine] = []
+        try:
+            for sku, quantity in quantities.items():
+                if (line := current.line_for_sku(sku)) is None:
+                    new_lines.append(NewBasketLine(sku=sku, quantity=quantity))
+                else:
+                    basket = await self.client.update_basket_line(
+                        line.id, int(line.quantity) + quantity
+                    )
+            if new_lines:
+                basket = await self.client.add_basket_lines(new_lines)
+        except JumboError:
+            # Products changed before the error are in the basket already
+            await self.async_request_refresh()
+            raise
         self.async_set_updated_data(basket)
         return basket
 
