@@ -7,7 +7,7 @@ import type { I18n } from "../src/components/state";
 import { JumboApi } from "../src/data/api";
 import { BasketStore } from "../src/data/basket-store";
 import { createLocalize } from "../src/i18n";
-import type { SetQuantityDetail } from "../src/types";
+import type { OpenProductDetail, SetQuantityDetail } from "../src/types";
 import { basket, mockHass, product, settle } from "./helpers";
 
 const i18n: I18n = { language: "en", localize: createLocalize("en") };
@@ -24,6 +24,12 @@ function mount<K extends keyof HTMLElementTagNameMap>(
 function quantityEvents(element: HTMLElement): SetQuantityDetail[] {
   const events: SetQuantityDetail[] = [];
   element.addEventListener("jumbo-set-quantity", (event) => events.push(event.detail));
+  return events;
+}
+
+function openEvents(element: HTMLElement): OpenProductDetail[] {
+  const events: OpenProductDetail[] = [];
+  element.addEventListener("jumbo-open-product", (event) => events.push(event.detail));
   return events;
 }
 
@@ -115,7 +121,6 @@ describe("jumbo-product-tile", () => {
     await tile.updateComplete;
     const root = tile.shadowRoot;
     expect(root?.querySelector(".title")?.textContent.trim()).toBe("Whole milk");
-    expect(root?.querySelector(".title a")).toBeNull();
     expect(root?.querySelector(".price")?.textContent).toBe("€1.99");
     expect(root?.querySelector(".unit-price")?.textContent).toBe("€1.99/l");
     expect(root?.querySelector(".old-price")).toBeNull();
@@ -127,15 +132,22 @@ describe("jumbo-product-tile", () => {
     expect(img?.getAttribute("loading")).toBe("lazy");
   });
 
-  it("links the title to the product page in a new tab", async () => {
-    const tile = mount("jumbo-product-tile", {
-      product: product("A", { link: "https://shop.example/product-a" }),
-      i18n,
-    });
+  it("opens the details from the title and the image", async () => {
+    const shown = product("A");
+    const tile = mount("jumbo-product-tile", { product: shown, i18n });
+    const opened = openEvents(tile);
     await tile.updateComplete;
-    const link = tile.shadowRoot?.querySelector(".title a");
-    expect(link?.getAttribute("href")).toBe("https://shop.example/product-a");
-    expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
+
+    click(tile.shadowRoot, ".title button");
+    click(tile.shadowRoot, ".open-image");
+
+    expect(opened).toEqual([
+      { sku: "A", product: shown },
+      { sku: "A", product: shown },
+    ]);
+    expect(tile.shadowRoot?.querySelector(".title button")?.getAttribute("title")).toBe(
+      "Details of Product A",
+    );
   });
 
   it("highlights a promo price and strikes the old price", async () => {
@@ -199,6 +211,17 @@ describe("jumbo-basket-view", () => {
     expect(bar?.getAttribute("aria-valuetext")).toBe("€40.00 more for the minimum of €50.00");
   });
 
+  it("opens the details of a line from its title and image", async () => {
+    const view = await mountBasket();
+    const opened = openEvents(view);
+    click(view.shadowRoot, "li.line button.title");
+    click(view.shadowRoot, "li.line button.thumb");
+    expect(opened).toEqual([
+      { sku: "A", product: product("A") },
+      { sku: "A", product: product("A") },
+    ]);
+  });
+
   it("shows a reached minimum and hides a zero discount", async () => {
     const view = await mountBasket(
       basket(
@@ -228,7 +251,9 @@ describe("jumbo-basket-view", () => {
     const data = basket({ A: 1 });
     data.lines = [{ id: "x", sku: "999", quantity: 1, product: null }];
     const view = await mountBasket(data);
-    expect(view.shadowRoot?.querySelector(".title")?.textContent).toBe("Unknown product (999)");
+    expect(view.shadowRoot?.querySelector(".title")?.textContent.trim()).toBe(
+      "Unknown product (999)",
+    );
   });
 
   it("shows the empty state", async () => {

@@ -1,5 +1,12 @@
 import { vi } from "vitest";
-import type { Basket, BasketLine, HomeAssistant, Product, UnsubscribeFunc } from "../src/types";
+import type {
+  Basket,
+  BasketLine,
+  HomeAssistant,
+  Product,
+  ProductDetail,
+  UnsubscribeFunc,
+} from "../src/types";
 
 export function product(sku: string, overrides: Partial<Product> = {}): Product {
   return {
@@ -14,6 +21,23 @@ export function product(sku: string, overrides: Partial<Product> = {}): Product 
     unit_price: { price: 199, unit: "l" },
     available: true,
     quantity: { min: 1, max: 10, step: 1, default: 1 },
+    ...overrides,
+  };
+}
+
+export function productDetail(sku: string, overrides: Partial<ProductDetail> = {}): ProductDetail {
+  return {
+    ...product(sku),
+    link: `https://shop.example/${sku}`,
+    ean: "8710000000001",
+    description: "Fresh and creamy.\nFrom Dutch farms.",
+    ingredients: ["Semi-skimmed MILK"],
+    allergens: { contains: ["milk"], may_contain: ["soy"] },
+    nutri_score: "B",
+    storage: "Keep refrigerated.",
+    preparation: null,
+    origin: "Netherlands",
+    safety_warning: null,
     ...overrides,
   };
 }

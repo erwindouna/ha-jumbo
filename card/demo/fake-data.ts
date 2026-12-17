@@ -1,4 +1,4 @@
-import type { Basket, BasketLine, Product, ProductListSummary } from "../src/types";
+import type { Basket, BasketLine, Product, ProductDetail, ProductListSummary } from "../src/types";
 
 type Shape = "bottle" | "box" | "round" | "jar" | "loaf";
 
@@ -418,6 +418,29 @@ const MINIMUM_ORDER = 50;
 
 export function productBySku(sku: string): Product | undefined {
   return PRODUCTS.find((product) => product.sku === sku);
+}
+
+/** Invented details; dairy products get milk as allergen to show the allergen chips. */
+export function productDetailBySku(sku: string): ProductDetail | undefined {
+  const product = productBySku(sku);
+  if (!product) {
+    return undefined;
+  }
+  const dairy = /melk|kaas|yoghurt|boter/i.test(product.title);
+  const index = PRODUCTS.indexOf(product);
+  return {
+    ...product,
+    link: `https://www.jumbo.com/producten/${sku}`,
+    ean: `87100000${String(10000 + index)}`,
+    description: `${product.title}, lekker voor elke dag.`,
+    ingredients: dairy ? ["Halfvolle MELK"] : [product.title.split(" ").at(-1) ?? product.title],
+    allergens: { contains: dairy ? ["melk"] : [], may_contain: dairy ? [] : ["noten"] },
+    nutri_score: "ABCDE"[index % 5] ?? null,
+    storage: "Koel en droog bewaren.",
+    preparation: null,
+    origin: "Nederland",
+    safety_warning: null,
+  };
 }
 
 export function buildBasket(quantities: ReadonlyMap<string, number>): Basket {

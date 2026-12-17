@@ -6,6 +6,7 @@ import { formatEuros, parseMoney } from "../format";
 import { icon } from "../icons";
 import { sharedStyles } from "../styles";
 import type { Basket, BasketLine, SetQuantityDetail } from "../types";
+import { openProduct } from "./open-product";
 import { renderPrice, renderUnitPrice } from "./price";
 import "./product-image";
 import "./quantity-stepper";
@@ -65,13 +66,24 @@ export class JumboBasketView extends LitElement {
     const product = line.product;
     const title = product?.title ?? `${i18n.localize("product.unknown")} (${line.sku})`;
     return html`<li class="line">
-      <jumbo-product-image
+      <button
+        type="button"
         class="thumb"
-        .src=${product?.image ?? null}
-        .alt=${title}
-      ></jumbo-product-image>
+        tabindex="-1"
+        aria-hidden="true"
+        @click=${(event: Event) => openProduct(event, line.sku, product)}
+      >
+        <jumbo-product-image .src=${product?.image ?? null} .alt=${title}></jumbo-product-image>
+      </button>
       <div class="text">
-        <span class="title">${title}</span>
+        <button
+          type="button"
+          class="title"
+          title=${i18n.localize("product.details", { title })}
+          @click=${(event: Event) => openProduct(event, line.sku, product)}
+        >
+          ${title}
+        </button>
         ${product?.subtitle ? html`<span class="subtitle">${product.subtitle}</span>` : nothing}
         ${
           product
@@ -232,6 +244,11 @@ export class JumboBasketView extends LitElement {
         flex: none;
       }
 
+      .thumb jumbo-product-image {
+        width: 100%;
+        height: 100%;
+      }
+
       .skeleton.thumb {
         border-radius: 8px;
       }
@@ -250,6 +267,7 @@ export class JumboBasketView extends LitElement {
       }
 
       .title {
+        text-align: start;
         font-weight: 500;
         line-height: 1.25;
         color: var(--primary-text-color);
@@ -258,6 +276,10 @@ export class JumboBasketView extends LitElement {
         -webkit-box-orient: vertical;
         overflow: hidden;
         overflow-wrap: anywhere;
+      }
+
+      .title:hover {
+        text-decoration: underline;
       }
 
       .subtitle,

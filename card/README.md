@@ -6,7 +6,7 @@ bundled to a single ES module, `custom_components/jumbo/frontend/jumbo-card.js`,
 and served by the integration.
 
 The card talks to the integration only through its websocket commands (`jumbo/search`,
-`jumbo/suggestions`, `jumbo/basket/subscribe`, `jumbo/basket/set_quantity`, `jumbo/earlier_bought`,
+`jumbo/suggestions`, `jumbo/product`, `jumbo/basket/subscribe`, `jumbo/basket/set_quantity`, `jumbo/earlier_bought`,
 `jumbo/lists`, `jumbo/list`).
 
 ## Use

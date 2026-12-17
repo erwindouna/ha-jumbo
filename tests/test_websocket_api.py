@@ -49,6 +49,13 @@ ENTRY_ID = "01JUMBO0000000000000000000"
             id="suggestions",
         ),
         pytest.param(
+            {"type": "jumbo/product", "sku": "498518PAK"},
+            "get_product",
+            ("498518PAK",),
+            {},
+            id="product",
+        ),
+        pytest.param(
             {"type": "jumbo/basket/set_quantity", "sku": "305425PAK", "quantity": 12},
             "set_basket_quantity",
             ("305425PAK", 12),
@@ -134,6 +141,28 @@ async def test_total_without_count(
 
     assert response["result"]["total"] == total
     assert response["result"]["products"] == []
+
+
+async def test_product_not_found(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_jumbo: MagicMock,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """Test the details of a product Jumbo does not know."""
+    await setup_integration(hass, mock_config_entry)
+    mock_jumbo.get_product.return_value = None
+    client = await hass_ws_client(hass)
+
+    await client.send_json_auto_id(
+        {"type": "jumbo/product", "entry_id": ENTRY_ID, "sku": "000000XXX"}
+    )
+    response = await client.receive_json()
+
+    assert response["error"] == {
+        "code": "product_not_found",
+        "message": "Product not found",
+    }
 
 
 async def test_basket_subscription(

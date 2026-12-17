@@ -56,6 +56,9 @@
     "empty_basket": {
       "service": "mdi:cart-off"
     },
+    "get_product": {
+      "service": "mdi:information-outline"
+    },
     "remove_product": {
       "service": "mdi:cart-minus"
     },

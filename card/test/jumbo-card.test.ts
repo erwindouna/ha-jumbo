@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import "../src/index";
 import type { JumboCardEditor } from "../src/editor";
 import { JumboCard } from "../src/jumbo-card";
@@ -10,6 +10,7 @@ import {
   type MockHass,
   mockHass,
   product,
+  productDetail,
   sentOfType,
   settle,
   wsError,
@@ -166,6 +167,44 @@ describe("jumbo-card", () => {
     await settle();
     expect(stepper.querySelector(".quantity")?.textContent).toBe("2");
     expect(root(card).querySelector(".toast")).toBeNull();
+  });
+
+  it("opens the details of a product over the tabs and goes back", async () => {
+    const { card, mock } = await mount({
+      "jumbo/earlier_bought": () => ({ products: [product("A")], total: 1 }),
+      "jumbo/product": () => productDetail("A"),
+      "jumbo/basket/set_quantity": () => basket({ A: 2, B: 2 }),
+    });
+    await openEarlier(card);
+    const tile = root(card)
+      .querySelector("jumbo-earlier-view")
+      ?.shadowRoot?.querySelector("jumbo-product-grid")
+      ?.shadowRoot?.querySelector("jumbo-product-tile");
+    const opener = tile?.shadowRoot?.querySelector<HTMLButtonElement>(".title button");
+    if (!opener) {
+      throw new Error("no title button");
+    }
+    const focus = vi.spyOn(opener, "focus");
+    opener.click();
+    await settle();
+
+    expect(sentOfType(mock, "jumbo/product")).toEqual([
+      { type: "jumbo/product", entry_id: "entry-1", sku: "A" },
+    ]);
+    expect(root(card).querySelector(".tabs")?.hasAttribute("hidden")).toBe(true);
+    const detail = root(card).querySelector("jumbo-product-detail");
+    expect(detail?.quantity).toBe(1);
+    const stepper = detail?.shadowRoot?.querySelector("jumbo-quantity-stepper");
+    stepper?.shadowRoot?.querySelector<HTMLElement>(".plus")?.click();
+    await settle();
+    expect(sentOfType(mock, "jumbo/basket/set_quantity")).toHaveLength(1);
+    expect(detail?.quantity).toBe(2);
+
+    detail?.shadowRoot?.querySelector<HTMLButtonElement>(".close")?.click();
+    await settle();
+    expect(root(card).querySelector("jumbo-product-detail")).toBeNull();
+    expect(root(card).querySelector(".tabs")?.hasAttribute("hidden")).toBe(false);
+    expect(focus).toHaveBeenCalledOnce();
   });
 
   it("rolls back and shows a message when the change fails", async () => {

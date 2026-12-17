@@ -4,6 +4,7 @@ import {
   EARLIER_SKUS,
   LISTS,
   productBySku,
+  productDetailBySku,
   searchProducts,
   suggest,
 } from "./fake-data";
@@ -103,6 +104,13 @@ export function createFakeHass(options: FakeHassOptions = {}): HomeAssistant {
           throw new WebsocketError("invalid", "Unknown list");
         }
         return { title: list.title, ...page(list.skus, message) };
+      }
+      case "jumbo/product": {
+        const detail = productDetailBySku(String(message.sku));
+        if (!detail) {
+          throw new WebsocketError("product_not_found", "Product not found");
+        }
+        return detail;
       }
       case "jumbo/basket/set_quantity": {
         if (scenario === "fail_changes") {

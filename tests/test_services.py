@@ -231,6 +231,110 @@ async def test_search_products(
 
 
 @pytest.mark.parametrize(
+    ("data", "barcode_lookups"),
+    [
+        pytest.param({JumboServiceArgument.SKU: "498518PAK"}, 0, id="sku"),
+        pytest.param({JumboServiceArgument.BARCODE: "8717228611711"}, 1, id="barcode"),
+    ],
+)
+async def test_get_product(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_jumbo: MagicMock,
+    snapshot: SnapshotAssertion,
+    data: dict[str, str],
+    barcode_lookups: int,
+) -> None:
+    """Test getting the details of a product by SKU or barcode."""
+    await setup_integration(hass, mock_config_entry)
+    mock_jumbo.find_product.return_value.sku = "498518PAK"
+
+    response = await hass.services.async_call(
+        DOMAIN,
+        JumboService.GET_PRODUCT,
+        {ATTR_CONFIG_ENTRY_ID: mock_config_entry.entry_id, **data},
+        blocking=True,
+        return_response=True,
+    )
+
+    assert response == snapshot
+    assert mock_jumbo.find_product.await_count == barcode_lookups
+    mock_jumbo.get_product.assert_awaited_once_with("498518PAK")
+
+
+@pytest.mark.parametrize(
+    ("data", "method", "return_value"),
+    [
+        pytest.param(
+            {JumboServiceArgument.SKU: "000000XXX"}, "get_product", None, id="sku"
+        ),
+        pytest.param(
+            {JumboServiceArgument.BARCODE: "0000000000000"},
+            "find_product",
+            None,
+            id="barcode",
+        ),
+    ],
+)
+async def test_get_product_not_found(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_jumbo: MagicMock,
+    data: dict[str, str],
+    method: str,
+    return_value: None,
+) -> None:
+    """Test getting a product Jumbo does not know."""
+    await setup_integration(hass, mock_config_entry)
+    getattr(mock_jumbo, method).return_value = return_value
+
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(
+            DOMAIN,
+            JumboService.GET_PRODUCT,
+            {ATTR_CONFIG_ENTRY_ID: mock_config_entry.entry_id, **data},
+            blocking=True,
+            return_response=True,
+        )
+
+    assert err.value.translation_key == "product_not_found"
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        pytest.param({}, id="none"),
+        pytest.param(
+            {
+                JumboServiceArgument.SKU: "498518PAK",
+                JumboServiceArgument.BARCODE: "8717228611711",
+            },
+            id="two",
+        ),
+    ],
+)
+async def test_get_product_invalid_input(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_jumbo: MagicMock,
+    data: dict[str, str],
+) -> None:
+    """Test that exactly one of SKU or barcode is needed."""
+    await setup_integration(hass, mock_config_entry)
+
+    with pytest.raises(probatio.Invalid):
+        await hass.services.async_call(
+            DOMAIN,
+            JumboService.GET_PRODUCT,
+            {ATTR_CONFIG_ENTRY_ID: mock_config_entry.entry_id, **data},
+            blocking=True,
+            return_response=True,
+        )
+
+    mock_jumbo.get_product.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
     ("service", "data", "method", "return_response"),
     [
         pytest.param(
@@ -256,6 +360,13 @@ async def test_search_products(
             "search",
             True,
             id="search_products",
+        ),
+        pytest.param(
+            JumboService.GET_PRODUCT,
+            {JumboServiceArgument.SKU: "498518PAK"},
+            "get_product",
+            True,
+            id="get_product",
         ),
     ],
 )
