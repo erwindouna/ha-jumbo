@@ -1,0 +1,249 @@
+# serializer version: 1
+# name: test_add_product[previously_bought]
+  dict({
+    'added': dict({
+      'available': True,
+      'on_promotion': False,
+      'price': '1.99',
+      'size': '800 g',
+      'sku': '498518PAK',
+      'title': 'Jumbo Volkoren Brood Heel',
+    }),
+    'alternatives': list([
+    ]),
+    'basket_total': '58.20',
+    'previously_bought': True,
+    'quantity': 1,
+  })
+# ---
+# name: test_add_product[searched]
+  dict({
+    'added': dict({
+      'available': True,
+      'on_promotion': False,
+      'price': '4.85',
+      'size': '6 x 1 L',
+      'sku': '305425PAK',
+      'title': 'Jumbo Houdbare Halfvolle Melk Voordeelverpakking 6 x 1 L',
+    }),
+    'alternatives': list([
+      dict({
+        'available': True,
+        'on_promotion': True,
+        'price': '0.99',
+        'size': '1 L',
+        'sku': '498518PAK',
+        'title': 'Jumbo Verse Halfvolle Melk 1 L',
+      }),
+      dict({
+        'available': True,
+        'on_promotion': False,
+        'price': '1.99',
+        'size': '2 L',
+        'sku': '771364CAN',
+        'title': 'Jumbo Halfvolle Melk 2 L',
+      }),
+    ]),
+    'basket_total': '58.20',
+    'previously_bought': False,
+    'quantity': 2,
+  })
+# ---
+# name: test_add_product[sku]
+  dict({
+    'added': dict({
+      'available': True,
+      'on_promotion': False,
+      'price': '1.99',
+      'size': '2 L',
+      'sku': '771364CAN',
+      'title': 'Jumbo Halfvolle Melk 2 L',
+    }),
+    'alternatives': list([
+    ]),
+    'basket_total': '58.20',
+    'previously_bought': False,
+    'quantity': 1,
+  })
+# ---
+# name: test_api
+  'Tools for the Jumbo supermarket account Jumbo. Use them to search products, to read and change the basket of the online shop, and to read the next delivery and the products bought before. You cannot place, change or cancel orders; tell the user to do that in the Jumbo app. After adding or removing a product, tell the user its title and price. Prices are in euros. If a name matches more than one product in the basket, ask the user which one.'
+# ---
+# name: test_read_tools[get_basket]
+  dict({
+    'products': list([
+      dict({
+        'available': True,
+        'on_promotion': False,
+        'price': '4.85',
+        'quantity': 2.0,
+        'size': '6 x 1 L',
+        'sku': '305425PAK',
+        'title': 'Jumbo Houdbare Halfvolle Melk Voordeelverpakking 6 x 1 L',
+      }),
+      dict({
+        'available': True,
+        'on_promotion': True,
+        'price': '0.99',
+        'quantity': 1.0,
+        'size': '1 L',
+        'sku': '498518PAK',
+        'title': 'Jumbo Verse Halfvolle Melk 1 L',
+      }),
+      dict({
+        'quantity': 3.0,
+        'sku': '000000XXX',
+        'title': '000000XXX',
+      }),
+    ]),
+    'total': '10.69',
+  })
+# ---
+# name: test_read_tools[get_next_delivery]
+  dict({
+    'next_order': dict({
+      'change_until': '2026-12-17T23:00:00+01:00',
+      'delivery_type': 'home_delivery',
+      'expected_arrival_end': '2026-12-18T18:40:00+01:00',
+      'expected_arrival_start': '2026-12-18T18:10:00+01:00',
+      'slot_end': '2026-12-18T19:00:00+01:00',
+      'slot_start': '2026-12-18T18:00:00+01:00',
+      'status': 'ready_for_delivery',
+      'stops_ahead': 3,
+      'total': '87.45',
+    }),
+  })
+# ---
+# name: test_read_tools[get_previously_bought]
+  dict({
+    'products': list([
+      dict({
+        'available': True,
+        'on_promotion': False,
+        'price': '4.85',
+        'size': '6 x 1 L',
+        'sku': '305425PAK',
+        'title': 'Jumbo Houdbare Halfvolle Melk Voordeelverpakking 6 x 1 L',
+      }),
+      dict({
+        'available': True,
+        'on_promotion': False,
+        'price': '1.99',
+        'size': '800 g',
+        'sku': '498518PAK',
+        'title': 'Jumbo Volkoren Brood Heel',
+      }),
+    ]),
+    'total': 2,
+  })
+# ---
+# name: test_read_tools[get_previously_bought_by_name]
+  dict({
+    'products': list([
+      dict({
+        'available': True,
+        'on_promotion': False,
+        'price': '1.99',
+        'size': '800 g',
+        'sku': '498518PAK',
+        'title': 'Jumbo Volkoren Brood Heel',
+      }),
+    ]),
+    'total': 1,
+  })
+# ---
+# name: test_read_tools[search_products]
+  dict({
+    'products': list([
+      dict({
+        'available': True,
+        'on_promotion': False,
+        'price': '4.85',
+        'size': '6 x 1 L',
+        'sku': '305425PAK',
+        'title': 'Jumbo Houdbare Halfvolle Melk Voordeelverpakking 6 x 1 L',
+      }),
+      dict({
+        'available': True,
+        'on_promotion': True,
+        'price': '0.99',
+        'size': '1 L',
+        'sku': '498518PAK',
+        'title': 'Jumbo Verse Halfvolle Melk 1 L',
+      }),
+      dict({
+        'available': False,
+        'on_promotion': False,
+        'price': '11.29',
+        'size': '6 x 1 L',
+        'sku': '47868DSL',
+        'title': 'Arla Bio Halfvolle Melk 1 L',
+      }),
+      dict({
+        'available': True,
+        'on_promotion': False,
+        'price': '1.99',
+        'size': '2 L',
+        'sku': '771364CAN',
+        'title': 'Jumbo Halfvolle Melk 2 L',
+      }),
+    ]),
+    'total': 40,
+  })
+# ---
+# name: test_remove_product[by_sku]
+  dict({
+    'basket_total': '58.20',
+    'left_in_basket': 0,
+    'quantity': 3,
+    'removed': dict({
+      'sku': '000000XXX',
+      'title': '000000XXX',
+    }),
+  })
+# ---
+# name: test_remove_product[by_title]
+  dict({
+    'basket_total': '58.20',
+    'left_in_basket': 0,
+    'quantity': 1,
+    'removed': dict({
+      'available': True,
+      'on_promotion': True,
+      'price': '0.99',
+      'size': '1 L',
+      'sku': '498518PAK',
+      'title': 'Jumbo Verse Halfvolle Melk 1 L',
+    }),
+  })
+# ---
+# name: test_remove_product[more]
+  dict({
+    'basket_total': '58.20',
+    'left_in_basket': 0,
+    'quantity': 2,
+    'removed': dict({
+      'available': True,
+      'on_promotion': False,
+      'price': '4.85',
+      'size': '6 x 1 L',
+      'sku': '305425PAK',
+      'title': 'Jumbo Houdbare Halfvolle Melk Voordeelverpakking 6 x 1 L',
+    }),
+  })
+# ---
+# name: test_remove_product[some]
+  dict({
+    'basket_total': '58.20',
+    'left_in_basket': 1,
+    'quantity': 1,
+    'removed': dict({
+      'available': True,
+      'on_promotion': False,
+      'price': '4.85',
+      'size': '6 x 1 L',
+      'sku': '305425PAK',
+      'title': 'Jumbo Houdbare Halfvolle Melk Voordeelverpakking 6 x 1 L',
+    }),
+  })
+# ---

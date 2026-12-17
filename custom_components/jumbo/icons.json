@@ -55,11 +55,17 @@
       },
       "next_order_total": {
         "default": "mdi:cash-register"
+      },
+      "spent_this_month": {
+        "default": "mdi:cash-multiple"
       }
     },
     "todo": {
       "basket": {
         "default": "mdi:cart"
+      },
+      "shopping_list": {
+        "default": "mdi:format-list-checks"
       }
     }
   },
