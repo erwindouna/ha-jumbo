@@ -79,7 +79,6 @@ ignore = [
     "TC",      # Home Assistant imports are needed at runtime in most places
     "ARG001",  # Home Assistant fixes the signature of handlers
     "ARG002",  # Home Assistant fixes the signature of handlers
-    "ARG004",  # Home Assistant fixes the signature of handlers
     "PLR0917", # Too many positional parameters
 
     # Conflicts with the Ruff formatter

@@ -52,7 +52,7 @@ class JumboConfigFlow(ConfigFlow, domain=DOMAIN):
 
     @staticmethod
     @callback
-    def async_get_options_flow(config_entry: ConfigEntry) -> JumboOptionsFlow:
+    def async_get_options_flow(_config_entry: ConfigEntry) -> JumboOptionsFlow:
         """Return the options flow."""
         return JumboOptionsFlow()
 
