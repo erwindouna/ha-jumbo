@@ -95,6 +95,9 @@
       },
       "last_order_total": {
         "name": "Totaal laatste bestelling"
+      },
+      "spent_this_month": {
+        "name": "Uitgegeven deze maand"
       }
     },
     "todo": {

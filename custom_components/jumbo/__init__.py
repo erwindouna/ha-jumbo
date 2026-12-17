@@ -14,6 +14,7 @@ from .coordinator import (
     JumboConfigEntry,
     JumboData,
     JumboOrdersCoordinator,
+    JumboSpendingCoordinator,
 )
 from .services import async_setup_services
 from .websocket_api import async_setup_websocket_api
@@ -47,10 +48,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> boo
     )
     basket = JumboBasketCoordinator(hass, entry, client)
     orders = JumboOrdersCoordinator(hass, entry, client)
+    spending = JumboSpendingCoordinator(hass, entry, client)
     await basket.async_config_entry_first_refresh()
     await orders.async_config_entry_first_refresh()
+    await spending.async_config_entry_first_refresh()
 
-    entry.runtime_data = JumboData(client=client, basket=basket, orders=orders)
+    entry.runtime_data = JumboData(
+        client=client, basket=basket, spending=spending, orders=orders
+    )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 

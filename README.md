@@ -15,6 +15,7 @@ orders as sensors, actions for automations and a shop card for your dashboard.
 - Follows your next order: status, delivery slot, total and, on the day of a home delivery, the expected
   time of arrival.
 - Shows the date and total of your last order.
+- Keeps track of what you spend on online orders, per day, for statistics graphs.
 - Adds a dashboard card to search products (with images), browse what you bought before and your lists,
   and fill your basket.
 
@@ -74,10 +75,25 @@ All entities belong to one service device named after the config entry.
 | Next order stops ahead | Sensor | The number of deliveries before yours. |
 | Last order date | Sensor | The delivery date of your last order. |
 | Last order total | Sensor | The amount of your last order, in euros. |
+| Spent this month | Sensor | What your completed online orders of this month cost, in euros. |
 
 The next order is the order that is being processed or on its way; without one, it is the first order
 you can still change. The expected arrival and the stops ahead are only known shortly before and during a
 home delivery.
+
+### Spending statistics
+
+The integration imports what you spend on online orders into the long-term statistics of Home Assistant,
+as the statistic **Jumbo online orders** (`jumbo:spent_<config entry id>`). Show it with a
+**Statistics graph** card, with the period set to day, week or month and the type set to change.
+
+- Only completed orders count, with the amount you paid. Cancelled, rejected and uncollected orders do not.
+- An order counts on the day it was delivered or collected, as a Dutch date. The rows are placed at
+  midnight in the time zone of Home Assistant, so a graph shows the order on that same date.
+- The first time, all your orders are imported. After that, the orders of this month and last month are
+  read and imported again every hour, so a late change is picked up without counting anything twice.
+- In-store purchases are not included.
+- The statistics need the recorder, which is on by default. Without it, only the sensor is available.
 
 ### The basket as a to-do list
 

@@ -95,6 +95,9 @@
       },
       "last_order_total": {
         "name": "Last order total"
+      },
+      "spent_this_month": {
+        "name": "Spent this month"
       }
     },
     "todo": {
