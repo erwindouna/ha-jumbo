@@ -83,10 +83,10 @@ class JumboBasketTodoList(JumboEntity[JumboBasketCoordinator], TodoListEntity):
         if TYPE_CHECKING:
             assert item.summary is not None
         with jumbo_errors(self.hass, self.coordinator.config_entry):
-            product = await async_resolve_product(
+            match = await async_resolve_product(
                 self.coordinator.config_entry, item.summary.strip()
             )
-            await self.coordinator.async_add_product(product.sku, 1)
+            await self.coordinator.async_add_product(match.product.sku, 1)
 
     async def async_update_todo_item(self, item: TodoItem) -> None:
         """Remove a product from the basket when its item is completed."""

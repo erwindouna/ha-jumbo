@@ -45,16 +45,26 @@ def _score(name_words: list[str], title: str) -> float:
     return score / len(name_words)
 
 
-def match_previously_bought(products: list[Product], name: str) -> list[Product]:
-    """Return the available products bought before that match a name, best first.
+def match_products(products: list[Product], name: str) -> list[Product]:
+    """Return the products that match a name, best first.
 
-    Products with the same score keep their order, which is most bought first.
+    Products with the same score keep their order.
     """
     if not (name_words := _words(name)):
         return []
     scored = [
         (score, product)
         for product in products
-        if is_available(product) and (score := _score(name_words, product.title))
+        if (score := _score(name_words, product.title))
     ]
     return [product for _, product in sorted(scored, key=lambda item: -item[0])]
+
+
+def match_previously_bought(products: list[Product], name: str) -> list[Product]:
+    """Return the available products bought before that match a name, best first.
+
+    Products with the same score keep their order, which is most bought first.
+    """
+    return match_products(
+        [product for product in products if is_available(product)], name
+    )
