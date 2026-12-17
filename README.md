@@ -12,11 +12,13 @@ orders as sensors, actions for automations and a shop card for your dashboard.
 
 - Shows your basket in Home Assistant and lets you add and remove products, from a to-do list, from
   automations, with your voice assistant or from the dashboard card.
+- Shows the shopping list of the Jumbo app as a to-do list, to tick off in the store.
 - Follows your next order: status, delivery slot, total and, on the day of a home delivery, the expected
   time of arrival.
 - Tells you until when you can still change your order, with a blueprint that reminds you before the
   deadline.
 - Shows the date and total of your last order.
+- Keeps track of what you spend on online orders, per day, for statistics graphs.
 - Adds a dashboard card to search products (with images), browse what you bought before and your lists,
   and fill your basket.
 
@@ -36,26 +38,57 @@ folder of your Home Assistant configuration and restart Home Assistant.
 
 ## Logging in
 
-Jumbo has no login for other apps, so you log in the way the Jumbo app does and hand the result to Home
-Assistant. Do this on a computer; you need the developer tools of your browser.
+Jumbo has no login for other apps. You log in on Jumbo's own login page, the same one the Jumbo app uses,
+and give Home Assistant the address the login ends on. That address holds a one-time code; Home Assistant
+swaps it for a login and keeps that login valid by itself.
 
-1. Go to **Settings** > **Devices & services** > **Add integration** and choose **Jumbo**.
-2. Open the developer tools of your browser (F12) and select the **Network** tab. Enable **Preserve log**
-   (Chrome, Edge) or **Persist logs** (Firefox).
-3. Select the **Jumbo login page** link in the dialog. It opens in a new tab: open the developer tools
-   there as well, before you log in.
-4. Log in with your Jumbo account.
-5. The login ends on an address that starts with `jumbo://callbacks/login?code=`. Only the Jumbo app can
-   open it, so the browser shows nothing or an error. Find the address in the network tab (the last
-   request, shown as cancelled or blocked, or the `Location` header of the response before it) or in the
-   console, and copy the full address.
-6. Paste the address in the dialog in Home Assistant and submit.
+The login ends on an address that starts with `jumbo://callbacks/login?code=`. Only the Jumbo app can open
+it, so your browser stays on the login page and seems to do nothing. You copy the address from the
+browser's developer tools. This takes about a minute and works only on a computer, not on a phone or
+tablet. The computer does not have to be the one running Home Assistant.
 
-The address can be used once and only for a short time. If Home Assistant does not accept it, select the
-link again and paste the new address.
+### Chrome or Edge
 
-Home Assistant keeps the login valid by itself. If Jumbo ends the session, Home Assistant asks you to log
-in again; use the same Jumbo account.
+1. In Home Assistant, go to **Settings** > **Devices & services** > **Add integration** and choose
+   **Jumbo**. Keep the dialog open.
+2. Select the **Jumbo login page** link in the dialog. It opens in a new tab.
+3. In that new tab, press **F12** (or **Ctrl+Shift+I**, on a Mac **Cmd+Option+I**) and select the
+   **Network** tab in the panel that opens. Do this before you log in: the panel records only what
+   happens while it is open.
+4. Log in with your Jumbo account. After logging in, the page seems to do nothing. That is expected.
+5. In the list on the Network tab, find the last row. It is red and its name starts with `login?code=`.
+   If the list is long, type `code=` in the **Filter** box at the top of the panel.
+6. Right-click that row and choose **Copy** > **Copy URL**.
+7. Go back to the dialog in Home Assistant, paste the address in **Copied address** and submit.
+
+### Firefox
+
+1. Do steps 1 to 4 above. In Firefox the developer tools also open with **F12**; select **Network**.
+2. Type `code=` in the **Filter URLs** box. Select the last request to `auth.jumbo.com`, with status
+   **302**.
+3. In the **Headers** pane, under **Response Headers**, find **Location**. Its value starts with
+   `jumbo://callbacks/login?code=`. Right-click it, choose **Copy Value** and paste it in Home Assistant.
+
+### Tips
+
+- The dialog accepts the address with extra text around it, quotes, or only the part after `code=`. You
+  do not have to trim it.
+- The address works once and only for a few minutes. If Home Assistant refuses it, select the link in the
+  dialog again, log in again and copy the new address.
+- If you opened the developer tools after logging in, the row is missing. Keep the developer tools open,
+  select the link in the dialog again and log in again. Jumbo may log you in right away without asking for
+  your password; the new row still appears.
+- If the row is still missing, enable **Preserve log** (Chrome, Edge) or **Persist Logs** (Firefox, in
+  the gear menu of the Network tab) and try again.
+
+| Message in the dialog | What to do |
+| --- | --- |
+| Jumbo did not accept this address | The code was used or expired. Log in again with the link and paste the new address. |
+| This address is from an earlier attempt | You pasted an address from an older login. Use the link in the dialog that is open now. |
+| Failed to connect to Jumbo | Home Assistant could not reach Jumbo. Check its internet connection and try again. |
+
+Home Assistant keeps the login valid by itself. If Jumbo ends the session, for example after you change
+your password, Home Assistant asks you to log in again. Use the same steps with the same Jumbo account.
 
 ## Entities
 
@@ -64,6 +97,7 @@ All entities belong to one service device named after the config entry.
 | Entity | Type | Description |
 | --- | --- | --- |
 | Basket | To-do list | The products in your basket. |
+| Shopping list | To-do list | The shopping list of the Jumbo app, for shopping in the store. |
 | Basket products | Sensor | The number of different products in your basket. |
 | Basket total | Sensor | What the basket costs, in euros. |
 | Minimum order amount reached | Binary sensor | Whether the basket is large enough for home delivery. |
@@ -78,6 +112,7 @@ All entities belong to one service device named after the config entry.
 | Next order stops ahead | Sensor | The number of deliveries before yours. |
 | Last order date | Sensor | The delivery date of your last order. |
 | Last order total | Sensor | The amount of your last order, in euros. |
+| Spent this month | Sensor | What your completed online orders of this month cost, in euros. |
 
 The next order is the order that is being processed or on its way; without one, it is the first order
 you can still change. The expected arrival and the stops ahead are only known shortly before and during a
@@ -86,17 +121,63 @@ home delivery.
 The first open order is the first order you have placed that has not been processed yet. Jumbo starts
 processing it at the deadline; until then you can change it in the Jumbo app or on the website.
 
+### Spending statistics
+
+The integration imports what you spend on online orders into the long-term statistics of Home Assistant,
+as the statistic **Jumbo online orders** (`jumbo:spent_<Jumbo customer id>`). Show it with a
+**Statistics graph** card, with the period set to day, week or month and the type set to change.
+
+- Only completed orders count, with the amount you paid. Cancelled, rejected and uncollected orders do not.
+- An order counts on the day it was delivered or collected, as a Dutch date. The rows are placed at
+  midnight in the time zone of Home Assistant, so a graph shows the order on that same date.
+- The first time, all your orders are imported. After that, the orders of this month and last month are
+  read and imported again every hour, so a late change is picked up without counting anything twice.
+- The statistic belongs to your Jumbo account, so its history stays when you remove the integration and
+  add the same account again.
+- In-store purchases are not included.
+- The statistics need the recorder, which is on by default. Without it, only the sensor is available.
+
 ### The basket as a to-do list
 
-- Add an item to put a product in your basket. Type a name ("halfvolle melk"), a barcode or a SKU; for a
-  name the first product Jumbo finds is added.
+- Add an item to put a product in your basket. Type a name ("halfvolle melk"), a barcode or a SKU. For a
+  name, a product you bought before is picked when one matches (see [Matching names](#matching-names));
+  otherwise the first product Jumbo finds is added.
 - Complete or delete an item to remove the product from your basket.
 - Items cannot be renamed.
 
+### Matching names
+
+When you add a product by name, from the to-do list or with `jumbo.add_product`, the integration first
+looks at the products you bought before:
+
+- Every word of the name must be in the title of the product, as a whole word ("melk" in "Halfvolle
+  Melk") or as part of a word ("melk" in "Karnemelk", for words of 3 letters or more). Case and accents
+  do not matter.
+- Whole words count more than parts of words. Between equally good matches, the product you bought most
+  often wins.
+- Products that cannot be ordered right now are skipped.
+
+Without a match, Jumbo's search is used and the first product that can be ordered is added. Turn this off
+under **Settings > Devices & services > Jumbo > Configure** ("Prefer products you bought before"), or per
+action with `prefer_previously_bought`.
+
+### The shopping list
+
+The shopping list is the list you tick off in the store with the Jumbo app. It is separate from your
+basket: nothing on it is ordered.
+
+- Add an item to put free text on the list ("bakpapier").
+- Check or uncheck an item to tick it off, the way the app does.
+- Rename an item to change its text. A product on the list becomes free text when you rename it.
+- Delete an item to remove it from the list.
+
+Home Assistant never switches the Jumbo app between the shopping list and online ordering.
+
 ### Updates
 
-The basket is read every 5 minutes. Orders are read every 30 minutes, every 15 minutes while there is an
-order you can still change, and every 5 minutes while an order is being processed or on its way. Changes
+The basket and the shopping list are read every 5 minutes. Orders are read every 30 minutes, every 15
+minutes while there is an order you can still change, and every 5 minutes while an order is being processed
+or on its way. The products you bought before are read every 12 hours (the 240 you bought most). Changes
 you make through Home Assistant show at once.
 
 ## Actions
@@ -105,7 +186,7 @@ Every action needs the Jumbo account (`config_entry_id`) to use.
 
 | Action | Description |
 | --- | --- |
-| `jumbo.add_product` | Adds a product to the basket. Pass exactly one of `sku`, `barcode` or `name`, and optionally `quantity` (default 1). |
+| `jumbo.add_product` | Adds a product to the basket. Pass exactly one of `sku`, `barcode` or `name`, and optionally `quantity` (default 1) and `prefer_previously_bought` (default: the option). Returns the product it added, whether it was bought before, and up to 5 other matches as `alternatives`. |
 | `jumbo.remove_product` | Removes the product with `sku` from the basket. |
 | `jumbo.empty_basket` | Removes everything from the basket. |
 | `jumbo.search_products` | Searches for `query` and returns up to `limit` (default 10) products as response data. |
@@ -118,6 +199,39 @@ data:
   config_entry_id: 01JXXXXXXXXXXXXXXXXXXXXXXX
   barcode: "{{ trigger.event.data.barcode }}"
 ```
+
+Example: add bread and tell which one was picked.
+
+```yaml
+- action: jumbo.add_product
+  data:
+    config_entry_id: 01JXXXXXXXXXXXXXXXXXXXXXXX
+    name: volkoren brood
+  response_variable: added
+- action: notify.mobile_app_phone
+  data:
+    message: >-
+      Added {{ added.product.title }}{{ " (bought before)" if added.previously_bought }}.
+```
+
+## Voice assistants
+
+Each Jumbo account offers tools to conversation agents that work with an LLM (for example OpenAI,
+Anthropic, Google Generative AI or Ollama). Open the agent under **Settings > Devices & services**,
+choose **Configure** and select the Jumbo account (it is listed with the title of the entry) under
+**Control Home Assistant**, next to or instead of Assist. Then ask, for example, "Put two cartons of milk
+in my Jumbo basket" or "When does my groceries delivery arrive?".
+
+| Tool | What it does |
+| --- | --- |
+| `search_products` | Searches Jumbo's products. |
+| `get_basket` | Reads the basket with quantities, prices and the total. |
+| `add_product` | Adds a product by name, barcode or SKU; matches products you bought before first, like the to-do list. |
+| `remove_product` | Removes a product, or a number of it, from the basket by its title or SKU. When the name fits more than one product, the agent asks which one. |
+| `get_next_delivery` | Reads the status, slot, "change until" time, total and expected arrival of the next order. |
+| `get_previously_bought` | Reads the products you bought before, most bought first, optionally only those that match a name. |
+
+The tools only change the basket. They cannot place, change or cancel orders; do that in the Jumbo app.
 
 ## Blueprints
 

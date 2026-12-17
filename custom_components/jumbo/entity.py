@@ -1,16 +1,16 @@
 """Base entity for the Jumbo integration."""
 
+from typing import Any
+
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
-from .coordinator import JumboBasketCoordinator, JumboOrdersCoordinator
+from .coordinator import JumboCoordinator
 
 
-class JumboEntity[CoordinatorT: JumboBasketCoordinator | JumboOrdersCoordinator](
-    CoordinatorEntity[CoordinatorT]
-):
+class JumboEntity[CoordinatorT: JumboCoordinator[Any]](CoordinatorEntity[CoordinatorT]):
     """Base entity for Jumbo."""
 
     _attr_has_entity_name = True

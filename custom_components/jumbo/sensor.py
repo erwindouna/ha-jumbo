@@ -23,6 +23,8 @@ from .coordinator import (
     JumboConfigEntry,
     JumboOrders,
     JumboOrdersCoordinator,
+    JumboSpending,
+    JumboSpendingCoordinator,
 )
 from .entity import JumboEntity
 
@@ -43,6 +45,13 @@ class JumboOrdersSensorEntityDescription(SensorEntityDescription):
     """Describes a sensor of the orders."""
 
     value_fn: Callable[[JumboOrders], SensorValue]
+
+
+@dataclass(frozen=True, kw_only=True)
+class JumboSpendingSensorEntityDescription(SensorEntityDescription):
+    """Describes a sensor of the money spent."""
+
+    value_fn: Callable[[JumboSpending], SensorValue]
 
 
 def _amount(money: Money | None) -> Decimal | None:
@@ -176,6 +185,17 @@ ORDERS_SENSORS: tuple[JumboOrdersSensorEntityDescription, ...] = (
     ),
 )
 
+SPENDING_SENSORS: tuple[JumboSpendingSensorEntityDescription, ...] = (
+    JumboSpendingSensorEntityDescription(
+        key="spent_this_month",
+        translation_key="spent_this_month",
+        device_class=SensorDeviceClass.MONETARY,
+        native_unit_of_measurement=CURRENCY_EURO,
+        suggested_display_precision=2,
+        value_fn=lambda spending: spending.this_month,
+    ),
+)
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -193,6 +213,10 @@ async def async_setup_entry(
             *(
                 JumboOrdersSensor(data.orders, description)
                 for description in ORDERS_SENSORS
+            ),
+            *(
+                JumboSpendingSensor(data.spending, description)
+                for description in SPENDING_SENSORS
             ),
         ]
     )
@@ -213,6 +237,17 @@ class JumboOrdersSensor(JumboEntity[JumboOrdersCoordinator], SensorEntity):
     """A sensor of the orders."""
 
     entity_description: JumboOrdersSensorEntityDescription
+
+    @property
+    def native_value(self) -> SensorValue:
+        """Return the value of the sensor."""
+        return self.entity_description.value_fn(self.coordinator.data)
+
+
+class JumboSpendingSensor(JumboEntity[JumboSpendingCoordinator], SensorEntity):
+    """A sensor of the money spent."""
+
+    entity_description: JumboSpendingSensorEntityDescription
 
     @property
     def native_value(self) -> SensorValue:
