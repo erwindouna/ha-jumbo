@@ -12,6 +12,7 @@ orders as sensors, actions for automations and a shop card for your dashboard.
 
 - Shows your basket in Home Assistant and lets you add and remove products, from a to-do list, from
   automations, with your voice assistant or from the dashboard card.
+- Shows the shopping list of the Jumbo app as a to-do list, to tick off in the store.
 - Follows your next order: status, delivery slot, total and, on the day of a home delivery, the expected
   time of arrival.
 - Shows the date and total of your last order.
@@ -93,6 +94,7 @@ All entities belong to one service device named after the config entry.
 | Entity | Type | Description |
 | --- | --- | --- |
 | Basket | To-do list | The products in your basket. |
+| Shopping list | To-do list | The shopping list of the Jumbo app, for shopping in the store. |
 | Basket products | Sensor | The number of different products in your basket. |
 | Basket total | Sensor | What the basket costs, in euros. |
 | Minimum order amount reached | Binary sensor | Whether the basket is large enough for home delivery. |
@@ -117,11 +119,23 @@ home delivery.
 - Complete or delete an item to remove the product from your basket.
 - Items cannot be renamed.
 
+### The shopping list
+
+The shopping list is the list you tick off in the store with the Jumbo app. It is separate from your
+basket: nothing on it is ordered.
+
+- Add an item to put free text on the list ("bakpapier").
+- Check or uncheck an item to tick it off, the way the app does.
+- Rename an item to change its text. A product on the list becomes free text when you rename it.
+- Delete an item to remove it from the list.
+
+Home Assistant never switches the Jumbo app between the shopping list and online ordering.
+
 ### Updates
 
-The basket is read every 5 minutes. Orders are read every 30 minutes, every 15 minutes while there is an
-order you can still change, and every 5 minutes while an order is being processed or on its way. Changes
-you make through Home Assistant show at once.
+The basket and the shopping list are read every 5 minutes. Orders are read every 30 minutes, every 15
+minutes while there is an order you can still change, and every 5 minutes while an order is being processed
+or on its way. Changes you make through Home Assistant show at once.
 
 ## Actions
 
