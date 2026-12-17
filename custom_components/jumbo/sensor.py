@@ -116,6 +116,12 @@ ORDERS_SENSORS: tuple[JumboOrdersSensorEntityDescription, ...] = (
         ),
     ),
     JumboOrdersSensorEntityDescription(
+        key="editable_order_cutoff",
+        translation_key="editable_order_cutoff",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        value_fn=lambda orders: orders.editable_order_cutoff,
+    ),
+    JumboOrdersSensorEntityDescription(
         key="next_order_total",
         translation_key="next_order_total",
         device_class=SensorDeviceClass.MONETARY,

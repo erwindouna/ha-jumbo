@@ -157,6 +157,25 @@
       'version': 1,
     }),
     'orders': dict({
+      'editable_order': dict({
+        'creation_time': '2026-12-10T09:30:00.000Z',
+        'customer_id': '**REDACTED**',
+        'delivery_address': '**REDACTED**',
+        'delivery_date': '2026-12-20T00:00:00.000Z',
+        'fulfilment_type': 'HOME_DELIVERY',
+        'order_id': '**REDACTED**',
+        'reservation': dict({
+          'cutoff_date_time': '2026-12-19T22:00:00.000Z',
+          'end_date_time': '2026-12-20T18:00:00.000Z',
+          'start_date_time': '2026-12-20T17:00:00.000Z',
+        }),
+        'reservation_id': '**REDACTED**',
+        'status': 'OPEN',
+        'total_to_pay': dict({
+          'amount': '54.31',
+          'currency': 'EUR',
+        }),
+      }),
       'eta': dict({
         'estimated_delivery_window': dict({
           'end_date_time': '2026-12-18T17:40:00.000Z',

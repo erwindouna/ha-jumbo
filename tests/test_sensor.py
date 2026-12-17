@@ -28,6 +28,7 @@ from custom_components.jumbo.const import DOMAIN
 from . import setup_integration
 
 ORDER_SENSORS = [
+    "sensor.jumbo_order_changeable_until",
     "sensor.jumbo_next_order_status",
     "sensor.jumbo_next_order_delivery_start",
     "sensor.jumbo_next_order_delivery_end",
