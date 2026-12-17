@@ -126,7 +126,7 @@
   "services": {
     "add_product": {
       "name": "Product toevoegen",
-      "description": "Voegt een product toe aan het winkelmandje. Geef precies één van SKU, barcode of naam op.",
+      "description": "Voegt een product toe aan het winkelmandje. Geef precies één van SKU, barcode of naam op. Geeft het product terug en hoeveel er nu in het mandje zitten.",
       "fields": {
         "config_entry_id": {
           "name": "Jumbo-account",
@@ -152,7 +152,7 @@
     },
     "remove_product": {
       "name": "Product verwijderen",
-      "description": "Verwijdert een product uit het winkelmandje.",
+      "description": "Verwijdert een product uit het winkelmandje, of een deel ervan.",
       "fields": {
         "config_entry_id": {
           "name": "Jumbo-account",
@@ -161,6 +161,10 @@
         "sku": {
           "name": "SKU",
           "description": "De SKU van het product dat wordt verwijderd."
+        },
+        "quantity": {
+          "name": "Aantal",
+          "description": "Hoeveel er af moeten; laat leeg om het product helemaal te verwijderen."
         }
       }
     },

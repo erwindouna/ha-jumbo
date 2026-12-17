@@ -1,0 +1,200 @@
+"""Tests for the blueprints of the Jumbo integration."""
+
+import asyncio
+from datetime import timedelta
+from pathlib import Path
+from typing import Any
+from unittest.mock import MagicMock
+
+from freezegun.api import FrozenDateTimeFactory
+from homeassistant.components.blueprint.models import Blueprint, BlueprintInputs
+from homeassistant.components.blueprint.schemas import BLUEPRINT_SCHEMA
+from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.setup import async_setup_component
+from homeassistant.util.yaml import load_yaml_dict
+import pytest
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
+
+from . import setup_integration
+
+BLUEPRINTS = Path(__file__).parents[1] / "blueprints" / "automation" / "jumbo"
+TAG_ID = "coffee-jar"
+
+
+def _notify_as_service(node: Any) -> Any:
+    """Turn the mobile_app notify device actions into calls of test.notify.
+
+    The companion app cannot be set up in these tests; the notification content is what matters.
+    """
+    if isinstance(node, list):
+        return [_notify_as_service(item) for item in node]
+    if isinstance(node, dict):
+        if node.get("domain") == "mobile_app":
+            fields = ("title", "message", "data")
+            return {
+                "action": "test.notify",
+                "data": {key: node[key] for key in fields if key in node},
+            }
+        return {key: _notify_as_service(value) for key, value in node.items()}
+    return node
+
+
+class Notifications:
+    """The calls of test.notify, to wait for while an automation run waits for Undo."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        """Register test.notify."""
+        self.calls: list[ServiceCall] = []
+        self._new = asyncio.Event()
+        hass.services.async_register("test", "notify", self._notify)
+
+    async def _notify(self, call: ServiceCall) -> None:
+        self.calls.append(call)
+        self._new.set()
+
+    async def wait_for(self, count: int) -> list[dict[str, Any]]:
+        """Wait until there are count notifications and return their data."""
+        while len(self.calls) < count:
+            self._new.clear()
+            await asyncio.wait_for(self._new.wait(), 5)
+        return [call.data for call in self.calls]
+
+
+async def _setup_scan_automation(
+    hass: HomeAssistant, entry: MockConfigEntry, product: str
+) -> Notifications:
+    """Set up the integration and an automation from the scan blueprint."""
+    await setup_integration(hass, entry)
+    notifications = Notifications(hass)
+    blueprint = Blueprint(
+        load_yaml_dict(BLUEPRINTS / "scan_tag_add_product.yaml"),
+        expected_domain="automation",
+        schema=BLUEPRINT_SCHEMA,
+    )
+    inputs = BlueprintInputs(
+        blueprint,
+        {
+            "use_blueprint": {
+                "path": "jumbo/scan_tag_add_product.yaml",
+                "input": {
+                    "jumbo_account": entry.entry_id,
+                    "tag": TAG_ID,
+                    "product": product,
+                    "notify_device": "phone",
+                },
+            }
+        },
+    )
+    inputs.validate()
+    config = _notify_as_service(inputs.async_substitute())
+    assert await async_setup_component(hass, "automation", {"automation": config})
+    await hass.async_block_till_done()
+    return notifications
+
+
+def _scan(hass: HomeAssistant) -> None:
+    hass.bus.async_fire("tag_scanned", {"tag_id": TAG_ID, "device_id": None})
+
+
+@pytest.mark.parametrize(
+    ("product", "lookup", "lookup_args"),
+    [
+        pytest.param(" 8718452066810 ", "find_product", ("8718452066810",), id="ean13"),
+        pytest.param("87654321", "find_product", ("87654321",), id="ean8"),
+        pytest.param("305425PAK", "get_products", (["305425PAK"],), id="sku"),
+    ],
+)
+async def test_scan_adds_product(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_jumbo: MagicMock,
+    product: str,
+    lookup: str,
+    lookup_args: tuple[object, ...],
+) -> None:
+    """Test that scanning the tag adds the product by barcode or SKU and notifies."""
+    mock_jumbo.get_products.return_value = [mock_jumbo.find_product.return_value]
+    notifications = await _setup_scan_automation(hass, mock_config_entry, product)
+
+    _scan(hass)
+    [notification] = await notifications.wait_for(1)
+
+    getattr(mock_jumbo, lookup).assert_awaited_once_with(*lookup_args)
+    mock_jumbo.update_basket_line.assert_awaited_once_with("line-1", 3)
+    assert notification["title"] == "Added to your Jumbo basket"
+    assert notification["message"] == (
+        "1x Jumbo Houdbare Halfvolle Melk Voordeelverpakking 6 x 1 L (12 in basket)"
+    )
+    assert notification["data"]["image"] == "https://example.com/305425PAK.png"
+    assert notification["data"]["actions"][0]["title"] == "Undo"
+
+
+async def test_scan_undo(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_jumbo: MagicMock
+) -> None:
+    """Test that the Undo button of the notification takes the product off again."""
+    notifications = await _setup_scan_automation(
+        hass, mock_config_entry, "8718452066810"
+    )
+    _scan(hass)
+    [notification] = await notifications.wait_for(1)
+
+    hass.bus.async_fire(
+        "mobile_app_notification_action",
+        {"action": notification["data"]["actions"][0]["action"]},
+    )
+    _, undone = await notifications.wait_for(2)
+
+    mock_jumbo.set_basket_quantity.assert_awaited_once_with("305425PAK", 11)
+    assert undone["data"]["tag"] == notification["data"]["tag"]
+    assert undone["message"] == (
+        "Jumbo Houdbare Halfvolle Melk Voordeelverpakking 6 x 1 L is off your basket again."
+    )
+
+
+async def test_scan_undo_expires(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_jumbo: MagicMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Test that the Undo button stops working after the undo window."""
+    notifications = await _setup_scan_automation(
+        hass, mock_config_entry, "8718452066810"
+    )
+    _scan(hass)
+    [notification] = await notifications.wait_for(1)
+
+    freezer.tick(timedelta(minutes=11))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    hass.bus.async_fire(
+        "mobile_app_notification_action",
+        {"action": notification["data"]["actions"][0]["action"]},
+    )
+    await hass.async_block_till_done()
+
+    mock_jumbo.set_basket_quantity.assert_not_awaited()
+    assert len(notifications.calls) == 1
+
+
+async def test_scan_unknown_product(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_jumbo: MagicMock
+) -> None:
+    """Test the notification when Jumbo does not know the product."""
+    mock_jumbo.find_product.return_value = None
+    notifications = await _setup_scan_automation(
+        hass, mock_config_entry, "0000000000000"
+    )
+
+    _scan(hass)
+    [notification] = await notifications.wait_for(1)
+    await hass.async_block_till_done()
+
+    mock_jumbo.update_basket_line.assert_not_awaited()
+    mock_jumbo.add_to_basket.assert_not_awaited()
+    assert notification["message"] == "Could not add 0000000000000 to your basket."
+    assert len(notifications.calls) == 1

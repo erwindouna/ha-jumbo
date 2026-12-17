@@ -126,7 +126,7 @@
   "services": {
     "add_product": {
       "name": "Add product",
-      "description": "Adds a product to the basket. Pass exactly one of SKU, barcode or name.",
+      "description": "Adds a product to the basket. Pass exactly one of SKU, barcode or name. Returns the product and how many are in the basket now.",
       "fields": {
         "config_entry_id": {
           "name": "Jumbo account",
@@ -152,7 +152,7 @@
     },
     "remove_product": {
       "name": "Remove product",
-      "description": "Removes a product from the basket.",
+      "description": "Removes a product from the basket, or only some of it.",
       "fields": {
         "config_entry_id": {
           "name": "Jumbo account",
@@ -161,6 +161,10 @@
         "sku": {
           "name": "SKU",
           "description": "The SKU of the product to remove."
+        },
+        "quantity": {
+          "name": "Quantity",
+          "description": "How many to take off; leave empty to remove the product completely."
         }
       }
     },

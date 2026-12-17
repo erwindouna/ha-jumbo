@@ -166,6 +166,68 @@ async def test_remove_product(
     assert hass.states.get("sensor.jumbo_basket_products").state == "1"
 
 
+@pytest.mark.parametrize(
+    ("data", "response_quantity"),
+    [
+        pytest.param({JumboServiceArgument.BARCODE: "8718452066810"}, 12, id="barcode"),
+        pytest.param({JumboServiceArgument.SKU: "771364CAN"}, 0, id="not_in_answer"),
+    ],
+)
+async def test_add_product_response(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_jumbo: MagicMock,
+    snapshot: SnapshotAssertion,
+    data: dict[str, str],
+    response_quantity: int,
+) -> None:
+    """Test that adding a product returns it with the quantity in the basket."""
+    await setup_integration(hass, mock_config_entry)
+
+    response = await hass.services.async_call(
+        DOMAIN,
+        JumboService.ADD_PRODUCT,
+        {ATTR_CONFIG_ENTRY_ID: mock_config_entry.entry_id, **data},
+        blocking=True,
+        return_response=True,
+    )
+
+    assert response is not None
+    assert response["quantity"] == response_quantity
+    assert response["product"] == snapshot
+
+
+@pytest.mark.parametrize(
+    ("quantity", "left"),
+    [
+        pytest.param(1, 1, id="some"),
+        pytest.param(5, 0, id="more_than_in_basket"),
+    ],
+)
+async def test_remove_product_quantity(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_jumbo: MagicMock,
+    quantity: int,
+    left: int,
+) -> None:
+    """Test taking only some of a product off the basket."""
+    await setup_integration(hass, mock_config_entry)
+
+    await hass.services.async_call(
+        DOMAIN,
+        JumboService.REMOVE_PRODUCT,
+        {
+            ATTR_CONFIG_ENTRY_ID: mock_config_entry.entry_id,
+            JumboServiceArgument.SKU: "305425PAK",
+            JumboServiceArgument.QUANTITY: quantity,
+        },
+        blocking=True,
+    )
+
+    mock_jumbo.set_basket_quantity.assert_awaited_once_with("305425PAK", left)
+
+
 async def test_remove_product_not_in_basket(
     hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_jumbo: MagicMock
 ) -> None:
