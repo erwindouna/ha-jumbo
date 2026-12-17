@@ -177,6 +177,8 @@ async def test_paging_stops_at_lookback(
 ) -> None:
     """Test that later updates only read the orders since the lookback date."""
     await setup_integration(hass, mock_config_entry)
+    # The next update looks up the statistics the first one imported
+    await async_wait_recording_done(hass)
     orders[OrderStatusCategory.CLOSED] = OrderPage(
         orders=[
             _order(order_id, "2026-10-01T00:00:00.000Z", "1.00")
