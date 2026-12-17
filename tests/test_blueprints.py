@@ -27,7 +27,8 @@ TAG_ID = "coffee-jar"
 def _notify_as_service(node: Any) -> Any:
     """Turn the mobile_app notify device actions into calls of test.notify.
 
-    The companion app cannot be set up in these tests; the notification content is what matters.
+    The companion app cannot be set up in these tests; the notification content is
+    what matters.
     """
     if isinstance(node, list):
         return [_notify_as_service(item) for item in node]
@@ -151,7 +152,8 @@ async def test_scan_undo(
     mock_jumbo.set_basket_quantity.assert_awaited_once_with("305425PAK", 11)
     assert undone["data"]["tag"] == notification["data"]["tag"]
     assert undone["message"] == (
-        "Jumbo Houdbare Halfvolle Melk Voordeelverpakking 6 x 1 L is off your basket again."
+        "Jumbo Houdbare Halfvolle Melk Voordeelverpakking 6 x 1 L"
+        " is off your basket again."
     )
 
 

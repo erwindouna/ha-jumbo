@@ -1,3 +1,4 @@
+---
 blueprint:
   name: Jumbo - scan a tag to add a product
   description: >
@@ -90,7 +91,8 @@ actions:
     device_id: !input notify_device
     title: Added to your Jumbo basket
     message: >
-      {{ quantity | int }}x {{ added.product.title }}{{ ' (' ~ added.quantity ~ ' in basket)' if added.quantity > quantity | int else '' }}
+      {%- set extra = ' (' ~ added.quantity ~ ' in basket)' if added.quantity > quantity | int else '' -%}
+      {{ quantity | int }}x {{ added.product.title }}{{ extra }}
     data:
       tag: "{{ notification_tag }}"
       image: "{{ added.product.image }}"
