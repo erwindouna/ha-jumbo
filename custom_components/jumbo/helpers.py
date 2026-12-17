@@ -15,6 +15,7 @@ from aiojumbo import (
     MinimumOrderValue,
     Money,
     Product,
+    ProductDetail,
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -74,6 +75,17 @@ async def async_get_product(client: Jumbo, sku: str) -> Product:
     if not (products := await client.get_products([sku])):
         raise _not_found(sku)
     return products[0]
+
+
+async def async_get_product_detail(client: Jumbo, sku: str) -> ProductDetail:
+    """Return the details of the product with a SKU."""
+    if (product := await client.get_product(sku)) is None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="product_not_found",
+            translation_placeholders={"product": sku},
+        )
+    return product
 
 
 def prefers_previously_bought(entry: JumboConfigEntry) -> bool:
@@ -151,6 +163,29 @@ def product_to_json(product: Product) -> dict[str, Any]:
             if quantity
             else None
         ),
+    }
+
+
+def product_detail_to_json(product: ProductDetail) -> dict[str, Any]:
+    """Return a product with its details, for the detail view and the actions."""
+    allergens = product.allergens
+    nutri_score = product.nutri_score
+    return {
+        **product_to_json(product),
+        "ean": product.ean,
+        "description": product.description,
+        "ingredients": product.ingredients or [],
+        "allergens": {
+            "contains": (allergens.contains if allergens else None) or [],
+            "may_contain": (allergens.may_contain if allergens else None) or [],
+        },
+        "nutri_score": (
+            nutri_score.value.upper() if nutri_score and nutri_score.value else None
+        ),
+        "storage": product.storage,
+        "preparation": product.preparation_and_usage,
+        "origin": product.origin,
+        "safety_warning": product.safety_warning,
     }
 
 

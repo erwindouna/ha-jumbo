@@ -14,11 +14,12 @@ import probatio
 
 from .const import DOMAIN
 from .coordinator import JumboConfigEntry
-from .helpers import basket_to_json, product_to_json
+from .helpers import basket_to_json, product_detail_to_json, product_to_json
 
 ERR_AUTH_FAILED = "auth_failed"
 ERR_INVALID = "invalid"
 ERR_NOT_FOUND = "not_found"
+ERR_PRODUCT_NOT_FOUND = "product_not_found"
 ERR_UNAVAILABLE = "unavailable"
 
 DEFAULT_PAGE_SIZE = 24
@@ -134,6 +135,28 @@ async def ws_suggestions(
     connection.send_result(
         msg["id"], {"suggestions": [keyword.query for keyword in result.keywords]}
     )
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "jumbo/product",
+        probatio.Required("entry_id"): cv.string,
+        probatio.Required("sku"): cv.string,
+    }
+)
+@websocket_api.async_response
+@_with_entry
+async def ws_product(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    entry: JumboConfigEntry,
+) -> None:
+    """Return a product with its details."""
+    if (product := await entry.runtime_data.client.get_product(msg["sku"])) is None:
+        connection.send_error(msg["id"], ERR_PRODUCT_NOT_FOUND, "Product not found")
+        return
+    connection.send_result(msg["id"], product_detail_to_json(product))
 
 
 @websocket_api.websocket_command(
@@ -293,6 +316,7 @@ def async_setup_websocket_api(hass: HomeAssistant) -> None:
     """Register the websocket commands."""
     websocket_api.async_register_command(hass, ws_search)
     websocket_api.async_register_command(hass, ws_suggestions)
+    websocket_api.async_register_command(hass, ws_product)
     websocket_api.async_register_command(hass, ws_basket_subscribe)
     websocket_api.async_register_command(hass, ws_basket_set_quantity)
     websocket_api.async_register_command(hass, ws_earlier_bought)

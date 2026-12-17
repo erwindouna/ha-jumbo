@@ -73,6 +73,18 @@ const SHOTS = [
     },
   },
   {
+    name: "detail",
+    run: async (page) => {
+      await page.locator("#tab-earlier").click();
+      await page
+        .locator("jumbo-earlier-view jumbo-product-tile")
+        .first()
+        .locator(".title button")
+        .click();
+      await page.locator("jumbo-product-detail .ingredients").waitFor();
+    },
+  },
+  {
     name: "lists",
     run: async (page) => {
       await page.locator("#tab-lists").click();

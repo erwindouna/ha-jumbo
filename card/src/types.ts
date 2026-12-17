@@ -25,6 +25,24 @@ export interface Product {
   quantity: QuantitySpec | null;
 }
 
+export interface Allergens {
+  contains: string[];
+  may_contain: string[];
+}
+
+/** A product with the details Jumbo shows on its product page. */
+export interface ProductDetail extends Product {
+  ean: string | null;
+  description: string | null;
+  ingredients: string[];
+  allergens: Allergens;
+  nutri_score: string | null;
+  storage: string | null;
+  preparation: string | null;
+  origin: string | null;
+  safety_warning: string | null;
+}
+
 export interface BasketLine {
   id: string;
   sku: string;
@@ -105,9 +123,17 @@ export interface SetQuantityDetail {
   quantity: number;
 }
 
+export interface OpenProductDetail {
+  sku: string;
+  /** What the opener already knows, shown while the details load. */
+  product: Product | null;
+}
+
 declare global {
   interface HTMLElementEventMap {
     "jumbo-set-quantity": CustomEvent<SetQuantityDetail>;
+    "jumbo-open-product": CustomEvent<OpenProductDetail>;
+    "jumbo-close-product": CustomEvent<undefined>;
     "jumbo-load-more": CustomEvent<undefined>;
   }
   interface Window {

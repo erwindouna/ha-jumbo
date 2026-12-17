@@ -20,7 +20,7 @@ orders as sensors, actions for automations and a shop card for your dashboard.
 - Shows the date and total of your last order.
 - Keeps track of what you spend on online orders, per day, for statistics graphs.
 - Adds a dashboard card to search products (with images), browse what you bought before and your lists,
-  and fill your basket.
+  and fill your basket. Tap a product for its details: price, ingredients, allergens and Nutri-Score.
 
 The integration never places an order. Checking out is done in the Jumbo app or on the website.
 
@@ -230,6 +230,7 @@ Every action needs the Jumbo account (`config_entry_id`) to use.
 | `jumbo.remove_product` | Removes the product with `sku` from the basket. |
 | `jumbo.empty_basket` | Removes everything from the basket. |
 | `jumbo.search_products` | Searches for `query` and returns up to `limit` (default 10) products as response data. |
+| `jumbo.get_product` | Returns the details of a product as response data: price, image, ingredients, allergens (`contains`, `may_contain`), Nutri-Score, description, storage, origin and barcode. Pass exactly one of `sku` or `barcode`. |
 
 Example: add milk when you scan the empty carton.
 
@@ -312,6 +313,10 @@ With more than one Jumbo account, tell the card which one to use:
 type: custom:jumbo-card
 entry_id: 01JXXXXXXXXXXXXXXXXXXXXXXX
 ```
+
+Tap the name or image of a product, in the search results, your basket, previously bought or a list,
+to open its details: image, price, Nutri-Score, allergens, ingredients, description and storage, with
+a stepper to change the quantity in your basket. Jumbo does not have a Nutri-Score for every product.
 
 If the card does not show after installing or updating, refresh your browser.
 

@@ -245,6 +245,51 @@
     ]),
   })
 # ---
+# name: test_commands[product]
+  dict({
+    'allergens': dict({
+      'contains': list([
+        'melk',
+        'lactose',
+      ]),
+      'may_contain': list([
+        'soja',
+      ]),
+    }),
+    'available': True,
+    'brand': 'Jumbo',
+    'description': '''
+      Halfvolle melk, lekker en gezond!
+      Halfvolle melk is van nature rijk aan calcium en eiwit. Calcium is van belang voor het behoud van sterke botten en sterke tanden en eiwitten voor het herstel van de spieren na fysieke inspanning.
+    ''',
+    'ean': '8717228611711',
+    'image': 'https://www.jumbo.com/dam-images/fit-in/360x360/Products/10092026_1789058721732_1789058729056_8717228611711_596.png',
+    'ingredients': list([
+      'Halfvolle MELK',
+    ]),
+    'link': 'https://www.jumbo.com/producten/jumbo-verse-halfvolle-melk-1-l-498518PAK',
+    'nutri_score': 'B',
+    'origin': 'Nederland',
+    'preparation': None,
+    'price': 129,
+    'promo_price': 109,
+    'quantity': dict({
+      'default': 1.0,
+      'max': 99.0,
+      'min': 1.0,
+      'step': 1.0,
+    }),
+    'safety_warning': None,
+    'sku': '498518PAK',
+    'storage': 'Gekoeld bewaren (max. 7°C). Na openen beperkt houdbaar.',
+    'subtitle': '1 L',
+    'title': 'Jumbo Verse Halfvolle Melk 1 L',
+    'unit_price': dict({
+      'price': 129,
+      'unit': 'l',
+    }),
+  })
+# ---
 # name: test_commands[search]
   dict({
     'products': list([

@@ -20,9 +20,11 @@ from .helpers import (
     ProductMatch,
     async_find_product,
     async_get_product,
+    async_get_product_detail,
     async_match_product,
     jumbo_errors,
     prefers_previously_bought,
+    product_detail_to_json,
     product_to_json,
 )
 
@@ -34,6 +36,7 @@ class JumboService(StrEnum):
     REMOVE_PRODUCT = "remove_product"
     EMPTY_BASKET = "empty_basket"
     SEARCH_PRODUCTS = "search_products"
+    GET_PRODUCT = "get_product"
 
 
 class JumboServiceArgument(StrEnum):
@@ -83,6 +86,17 @@ SEARCH_PRODUCTS_SCHEMA = probatio.Schema(
             probatio.Coerce(int), probatio.Range(min=1, max=50)
         ),
     }
+)
+
+GET_PRODUCT_SCHEMA = probatio.All(
+    probatio.Schema(
+        {
+            **ENTRY_SCHEMA,
+            probatio.Optional(JumboServiceArgument.SKU): cv.string,
+            probatio.Optional(JumboServiceArgument.BARCODE): cv.string,
+        }
+    ),
+    probatio.ExactlyOne(JumboServiceArgument.SKU, JumboServiceArgument.BARCODE),
 )
 
 
@@ -158,6 +172,19 @@ async def _async_search_products(call: ServiceCall) -> ServiceResponse:
     return {"products": [product_to_json(product) for product in result.products]}
 
 
+async def _async_get_product(call: ServiceCall) -> ServiceResponse:
+    entry = _entry(call)
+    client = entry.runtime_data.client
+    with jumbo_errors(call.hass, entry):
+        if JumboServiceArgument.SKU in call.data:
+            sku = call.data[JumboServiceArgument.SKU]
+        else:
+            barcode = call.data[JumboServiceArgument.BARCODE]
+            sku = (await async_find_product(client, barcode)).sku
+        product = await async_get_product_detail(client, sku)
+    return product_detail_to_json(product)
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the actions of the Jumbo integration."""
@@ -185,5 +212,12 @@ def async_setup_services(hass: HomeAssistant) -> None:
         JumboService.SEARCH_PRODUCTS,
         _async_search_products,
         schema=SEARCH_PRODUCTS_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        JumboService.GET_PRODUCT,
+        _async_get_product,
+        schema=GET_PRODUCT_SCHEMA,
         supports_response=SupportsResponse.ONLY,
     )

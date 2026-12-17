@@ -250,6 +250,24 @@
           "description": "Het maximale aantal producten in het resultaat."
         }
       }
+    },
+    "get_product": {
+      "name": "Product ophalen",
+      "description": "Geeft de details van een product: prijs, ingrediënten, allergenen en Nutri-Score. Geef precies één van SKU of barcode op.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo-account",
+          "description": "Het Jumbo-account om te gebruiken."
+        },
+        "sku": {
+          "name": "SKU",
+          "description": "De SKU van het product."
+        },
+        "barcode": {
+          "name": "Barcode",
+          "description": "De barcode (EAN) van het product."
+        }
+      }
     }
   }
 }

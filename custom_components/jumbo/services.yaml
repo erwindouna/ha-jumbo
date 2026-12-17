@@ -54,3 +54,14 @@ search_products:
           min: 1
           max: 50
           mode: box
+get_product:
+  fields:
+    config_entry_id: *config_entry_id
+    sku:
+      example: "498518PAK"
+      selector:
+        text:
+    barcode:
+      example: "8717228611711"
+      selector:
+        text:

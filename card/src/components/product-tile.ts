@@ -2,6 +2,7 @@ import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { sharedStyles } from "../styles";
 import type { Product } from "../types";
+import { openProduct } from "./open-product";
 import { hasPromo, renderPrice, renderUnitPrice } from "./price";
 import "./product-image";
 import "./quantity-stepper";
@@ -20,7 +21,15 @@ export class JumboProductTile extends LitElement {
     const unavailable = product.available === false;
     return html`<article class=${unavailable ? "unavailable" : ""} aria-label=${product.title}>
       <div class="media">
-        <jumbo-product-image .src=${product.image} .alt=${product.title}></jumbo-product-image>
+        <button
+          type="button"
+          class="open-image"
+          tabindex="-1"
+          aria-hidden="true"
+          @click=${this.open}
+        >
+          <jumbo-product-image .src=${product.image} .alt=${product.title}></jumbo-product-image>
+        </button>
         ${
           hasPromo(product)
             ? html`<span class="badge">${i18n.localize("product.promo")}</span>`
@@ -42,13 +51,14 @@ export class JumboProductTile extends LitElement {
       </div>
       <div class="info">
         <h3 class="title">
-          ${
-            product.link?.startsWith("https://")
-              ? html`<a href=${product.link} target="_blank" rel="noopener noreferrer"
-                  >${product.title}</a
-                >`
-              : product.title
-          }
+          <button
+            type="button"
+            class="open"
+            title=${i18n.localize("product.details", { title: product.title })}
+            @click=${this.open}
+          >
+            ${product.title}
+          </button>
         </h3>
         ${product.subtitle ? html`<p class="subtitle">${product.subtitle}</p>` : nothing}
         <p class="prices">${renderPrice(product, i18n)}</p>
@@ -60,6 +70,10 @@ export class JumboProductTile extends LitElement {
       </div>
     </article>`;
   }
+
+  private readonly open = (event: Event): void => {
+    openProduct(event, this.product.sku, this.product);
+  };
 
   static styles = [
     sharedStyles,
@@ -128,12 +142,16 @@ export class JumboProductTile extends LitElement {
         overflow-wrap: anywhere;
       }
 
-      .title a {
-        color: inherit;
-        text-decoration: none;
+      .open-image {
+        display: block;
+        width: 100%;
       }
 
-      .title a:hover {
+      .open {
+        text-align: start;
+      }
+
+      .open:hover {
         text-decoration: underline;
       }
 

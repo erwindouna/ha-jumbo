@@ -2,6 +2,7 @@ import type {
   Basket,
   ConfigEntry,
   HomeAssistant,
+  ProductDetail,
   ProductListPage,
   ProductListSummary,
   ProductPage,
@@ -19,6 +20,7 @@ export type ErrorKind =
   | "auth_failed"
   | "unavailable"
   | "invalid"
+  | "product_not_found"
   | "unknown";
 
 export class JumboError extends Error {
@@ -36,6 +38,7 @@ const CODE_TO_KIND: Record<string, ErrorKind> = {
   auth_failed: "auth_failed",
   unavailable: "unavailable",
   invalid: "invalid",
+  product_not_found: "product_not_found",
   // Home Assistant answers this when the integration has not registered its commands.
   unknown_command: "not_set_up",
 };
@@ -92,6 +95,10 @@ export class JumboApi {
   async suggestions(query: string): Promise<string[]> {
     const result = await this.send<{ suggestions: string[] }>("jumbo/suggestions", { query });
     return result.suggestions;
+  }
+
+  product(sku: string): Promise<ProductDetail> {
+    return this.send<ProductDetail>("jumbo/product", { sku });
   }
 
   setQuantity(sku: string, quantity: number): Promise<Basket> {

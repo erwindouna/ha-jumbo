@@ -250,6 +250,24 @@
           "description": "The maximum number of products to return."
         }
       }
+    },
+    "get_product": {
+      "name": "Get product",
+      "description": "Returns the details of a product: price, ingredients, allergens and Nutri-Score. Pass exactly one of SKU or barcode.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo account",
+          "description": "The Jumbo account to use."
+        },
+        "sku": {
+          "name": "SKU",
+          "description": "The SKU of the product."
+        },
+        "barcode": {
+          "name": "Barcode",
+          "description": "The barcode (EAN) of the product."
+        }
+      }
     }
   }
 }

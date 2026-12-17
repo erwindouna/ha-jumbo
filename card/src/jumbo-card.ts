@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import "./components/basket-view";
 import "./components/earlier-view";
 import "./components/lists-view";
+import "./components/product-detail";
 import "./components/search-view";
 import { errorText, type I18n, renderError } from "./components/state";
 import { JumboApi, JumboError, resolveEntryId, toJumboError } from "./data/api";
@@ -10,7 +11,13 @@ import { type BasketSnapshot, BasketStore } from "./data/basket-store";
 import { createLocalize, hassLanguage } from "./i18n";
 import { icon, type IconName } from "./icons";
 import { sharedStyles } from "./styles";
-import type { HomeAssistant, JumboCardConfig, SetQuantityDetail, TabId } from "./types";
+import type {
+  HomeAssistant,
+  JumboCardConfig,
+  OpenProductDetail,
+  SetQuantityDetail,
+  TabId,
+} from "./types";
 
 const TABS: { id: TabId; icon: IconName }[] = [
   { id: "search", icon: "search" },
@@ -36,6 +43,11 @@ export class JumboCard extends LitElement {
   @state() private setupError: JumboError | undefined;
 
   @state() private toast: string | undefined;
+
+  @state() private detail: OpenProductDetail | undefined;
+
+  /** Gets the focus back when the details close. */
+  private detailOpener: HTMLElement | undefined;
 
   private store: BasketStore | undefined;
 
@@ -134,9 +146,11 @@ export class JumboCard extends LitElement {
     const { api, snapshot } = this;
     const quantities = snapshot?.quantities ?? new Map<string, number>();
     const count = snapshot?.lineCount ?? 0;
+    const detail = this.detail;
     return html`<div
         class="tabs"
         role="tablist"
+        ?hidden=${detail !== undefined}
         aria-label=${i18n.localize("card.name")}
         @keydown=${this.onTabKeydown}
       >
@@ -171,7 +185,12 @@ export class JumboCard extends LitElement {
           </button>`;
         })}
       </div>
-      <div class="content" @jumbo-set-quantity=${this.onSetQuantity}>
+      <div
+        class="content"
+        ?hidden=${detail !== undefined}
+        @jumbo-set-quantity=${this.onSetQuantity}
+        @jumbo-open-product=${this.onOpenProduct}
+      >
         ${
           api && snapshot
             ? html`<div
@@ -225,7 +244,24 @@ export class JumboCard extends LitElement {
                 <div class="skeleton block"></div>
               </div>`
         }
-      </div>`;
+      </div>
+      ${
+        api && detail
+          ? html`<div
+              class="content"
+              @jumbo-set-quantity=${this.onSetQuantity}
+              @jumbo-close-product=${this.closeProduct}
+            >
+              <jumbo-product-detail
+                .api=${api}
+                .sku=${detail.sku}
+                .preview=${detail.product}
+                .quantity=${quantities.get(detail.sku) ?? 0}
+                .i18n=${i18n}
+              ></jumbo-product-detail>
+            </div>`
+          : nothing
+      }`;
   }
 
   private async setup(): Promise<void> {
@@ -239,6 +275,7 @@ export class JumboCard extends LitElement {
     this.setupError = undefined;
     this.api = undefined;
     this.snapshot = undefined;
+    this.detail = undefined;
     let entryId: string;
     try {
       entryId = config.entry_id || (await resolveEntryId(hass));
@@ -285,6 +322,19 @@ export class JumboCard extends LitElement {
   private onSetQuantity(event: CustomEvent<SetQuantityDetail>): void {
     this.store?.setQuantity(event.detail.sku, event.detail.quantity);
   }
+
+  private onOpenProduct(event: CustomEvent<OpenProductDetail>): void {
+    const [origin] = event.composedPath();
+    this.detailOpener = origin instanceof HTMLElement ? origin : undefined;
+    this.detail = event.detail;
+  }
+
+  private readonly closeProduct = (): void => {
+    this.detail = undefined;
+    const opener = this.detailOpener;
+    this.detailOpener = undefined;
+    void this.updateComplete.then(() => opener?.focus());
+  };
 
   private showToast(error: JumboError): void {
     const { localize } = this.i18n;
