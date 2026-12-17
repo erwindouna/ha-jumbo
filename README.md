@@ -35,26 +35,57 @@ folder of your Home Assistant configuration and restart Home Assistant.
 
 ## Logging in
 
-Jumbo has no login for other apps, so you log in the way the Jumbo app does and hand the result to Home
-Assistant. Do this on a computer; you need the developer tools of your browser.
+Jumbo has no login for other apps. You log in on Jumbo's own login page, the same one the Jumbo app uses,
+and give Home Assistant the address the login ends on. That address holds a one-time code; Home Assistant
+swaps it for a login and keeps that login valid by itself.
 
-1. Go to **Settings** > **Devices & services** > **Add integration** and choose **Jumbo**.
-2. Open the developer tools of your browser (F12) and select the **Network** tab. Enable **Preserve log**
-   (Chrome, Edge) or **Persist logs** (Firefox).
-3. Select the **Jumbo login page** link in the dialog. It opens in a new tab: open the developer tools
-   there as well, before you log in.
-4. Log in with your Jumbo account.
-5. The login ends on an address that starts with `jumbo://callbacks/login?code=`. Only the Jumbo app can
-   open it, so the browser shows nothing or an error. Find the address in the network tab (the last
-   request, shown as cancelled or blocked, or the `Location` header of the response before it) or in the
-   console, and copy the full address.
-6. Paste the address in the dialog in Home Assistant and submit.
+The login ends on an address that starts with `jumbo://callbacks/login?code=`. Only the Jumbo app can open
+it, so your browser stays on the login page and seems to do nothing. You copy the address from the
+browser's developer tools. This takes about a minute and works only on a computer, not on a phone or
+tablet. The computer does not have to be the one running Home Assistant.
 
-The address can be used once and only for a short time. If Home Assistant does not accept it, select the
-link again and paste the new address.
+### Chrome or Edge
 
-Home Assistant keeps the login valid by itself. If Jumbo ends the session, Home Assistant asks you to log
-in again; use the same Jumbo account.
+1. In Home Assistant, go to **Settings** > **Devices & services** > **Add integration** and choose
+   **Jumbo**. Keep the dialog open.
+2. Select the **Jumbo login page** link in the dialog. It opens in a new tab.
+3. In that new tab, press **F12** (or **Ctrl+Shift+I**, on a Mac **Cmd+Option+I**) and select the
+   **Network** tab in the panel that opens. Do this before you log in: the panel records only what
+   happens while it is open.
+4. Log in with your Jumbo account. After logging in, the page seems to do nothing. That is expected.
+5. In the list on the Network tab, find the last row. It is red and its name starts with `login?code=`.
+   If the list is long, type `code=` in the **Filter** box at the top of the panel.
+6. Right-click that row and choose **Copy** > **Copy URL**.
+7. Go back to the dialog in Home Assistant, paste the address in **Copied address** and submit.
+
+### Firefox
+
+1. Do steps 1 to 4 above. In Firefox the developer tools also open with **F12**; select **Network**.
+2. Type `code=` in the **Filter URLs** box. Select the last request to `auth.jumbo.com`, with status
+   **302**.
+3. In the **Headers** pane, under **Response Headers**, find **Location**. Its value starts with
+   `jumbo://callbacks/login?code=`. Right-click it, choose **Copy Value** and paste it in Home Assistant.
+
+### Tips
+
+- The dialog accepts the address with extra text around it, quotes, or only the part after `code=`. You
+  do not have to trim it.
+- The address works once and only for a few minutes. If Home Assistant refuses it, select the link in the
+  dialog again, log in again and copy the new address.
+- If you opened the developer tools after logging in, the row is missing. Keep the developer tools open,
+  select the link in the dialog again and log in again. Jumbo may log you in right away without asking for
+  your password; the new row still appears.
+- If the row is still missing, enable **Preserve log** (Chrome, Edge) or **Persist Logs** (Firefox, in
+  the gear menu of the Network tab) and try again.
+
+| Message in the dialog | What to do |
+| --- | --- |
+| Jumbo did not accept this address | The code was used or expired. Log in again with the link and paste the new address. |
+| This address is from an earlier attempt | You pasted an address from an older login. Use the link in the dialog that is open now. |
+| Failed to connect to Jumbo | Home Assistant could not reach Jumbo. Check its internet connection and try again. |
+
+Home Assistant keeps the login valid by itself. If Jumbo ends the session, for example after you change
+your password, Home Assistant asks you to log in again. Use the same steps with the same Jumbo account.
 
 ## Entities
 
