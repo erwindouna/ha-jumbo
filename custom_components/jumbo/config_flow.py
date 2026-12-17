@@ -12,17 +12,35 @@ from aiojumbo import (
     async_request_tokens,
     create_authorization_request,
 )
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
 from homeassistant.const import CONF_TOKEN
+from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.selector import TextSelector
+from homeassistant.helpers.selector import BooleanSelector, TextSelector
 import probatio
 
-from .const import DOMAIN, LOGGER
+from .const import (
+    CONF_PREFER_PREVIOUSLY_BOUGHT,
+    DEFAULT_PREFER_PREVIOUSLY_BOUGHT,
+    DOMAIN,
+    LOGGER,
+)
 
 CONF_REDIRECT = "redirect"
 
 STEP_LOGIN_SCHEMA = probatio.Schema({probatio.Required(CONF_REDIRECT): TextSelector()})
+OPTIONS_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(
+            CONF_PREFER_PREVIOUSLY_BOUGHT, default=DEFAULT_PREFER_PREVIOUSLY_BOUGHT
+        ): BooleanSelector()
+    }
+)
 
 
 class JumboConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -31,6 +49,12 @@ class JumboConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     _request: AuthorizationRequest | None = None
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> JumboOptionsFlow:
+        """Return the options flow."""
+        return JumboOptionsFlow()
 
     async def _async_login(
         self, user_input: dict[str, Any], errors: dict[str, str]
@@ -108,3 +132,20 @@ class JumboConfigFlow(ConfigFlow, domain=DOMAIN):
                 data_updates={CONF_TOKEN: tokens.to_dict()},
             )
         return self._async_show_login("reauth_confirm", errors)
+
+
+class JumboOptionsFlow(OptionsFlow):
+    """Handle the options of a Jumbo entry."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Let the user choose how names are matched with products."""
+        if user_input is not None:
+            return self.async_create_entry(data=user_input)
+        return self.async_show_form(
+            step_id="init",
+            data_schema=self.add_suggested_values_to_schema(
+                OPTIONS_SCHEMA, self.config_entry.options
+            ),
+        )

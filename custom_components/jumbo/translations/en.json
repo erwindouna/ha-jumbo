@@ -33,6 +33,19 @@
       "wrong_account": "You logged in with another Jumbo account. Log in with the account of this entry."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Jumbo options",
+        "data": {
+          "prefer_previously_bought": "Prefer products you bought before"
+        },
+        "data_description": {
+          "prefer_previously_bought": "When you add a product by name, from the to-do list or an action, pick a product you bought before that matches the name, before searching all of Jumbo."
+        }
+      }
+    }
+  },
   "entity": {
     "binary_sensor": {
       "minimum_order_amount_reached": {
@@ -142,11 +155,15 @@
         },
         "name": {
           "name": "Name",
-          "description": "The name to search for; the first product found is added."
+          "description": "The name to search for; the best match is added, and the other matches are returned as alternatives."
         },
         "quantity": {
           "name": "Quantity",
           "description": "How many to add."
+        },
+        "prefer_previously_bought": {
+          "name": "Prefer products bought before",
+          "description": "Pick a product you bought before that matches the name, before searching all of Jumbo. Defaults to the option of the integration."
         }
       }
     },

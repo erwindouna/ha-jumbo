@@ -72,7 +72,7 @@ class JumboBasketTodoList(JumboEntity[JumboBasketCoordinator], TodoListEntity):
             assert item.summary is not None
         with jumbo_errors(self.hass, self.coordinator.config_entry):
             product = await async_resolve_product(
-                self.coordinator.client, item.summary.strip()
+                self.coordinator.config_entry, item.summary.strip()
             )
             await self.coordinator.async_add_product(product.sku, 1)
 

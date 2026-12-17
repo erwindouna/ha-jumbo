@@ -17,7 +17,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.jumbo.config_flow import CONF_REDIRECT
-from custom_components.jumbo.const import DOMAIN
+from custom_components.jumbo.const import CONF_PREFER_PREVIOUSLY_BOUGHT, DOMAIN
 
 from .conftest import AUTHORIZATION_REQUEST, CUSTOMER_ID, REDIRECT, TOKENS
 
@@ -189,3 +189,22 @@ async def test_reauth_flow_wrong_account(
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "wrong_account"
     assert mock_config_entry.data == {CONF_TOKEN: TOKENS.to_dict()}
+
+
+@pytest.mark.usefixtures("mock_setup_entry")
+async def test_options_flow(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test turning off the preference for products bought before."""
+    mock_config_entry.add_to_hass(hass)
+
+    result = await hass.config_entries.options.async_init(mock_config_entry.entry_id)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "init"
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_PREFER_PREVIOUSLY_BOUGHT: False}
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert mock_config_entry.options == {CONF_PREFER_PREVIOUSLY_BOUGHT: False}

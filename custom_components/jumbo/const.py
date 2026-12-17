@@ -10,5 +10,9 @@ BASKET_UPDATE_INTERVAL = timedelta(minutes=5)
 ORDERS_UPDATE_INTERVAL = timedelta(minutes=30)
 ORDERS_UPDATE_INTERVAL_OPEN = timedelta(minutes=15)
 ORDERS_UPDATE_INTERVAL_PROCESSING = timedelta(minutes=5)
+EARLIER_BOUGHT_UPDATE_INTERVAL = timedelta(hours=12)
+
+CONF_PREFER_PREVIOUSLY_BOUGHT = "prefer_previously_bought"
+DEFAULT_PREFER_PREVIOUSLY_BOUGHT = True
 
 WEBSITE_URL = "https://www.jumbo.com"

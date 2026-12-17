@@ -13,6 +13,7 @@ from .coordinator import (
     JumboBasketCoordinator,
     JumboConfigEntry,
     JumboData,
+    JumboEarlierBoughtCoordinator,
     JumboOrdersCoordinator,
 )
 from .services import async_setup_services
@@ -47,10 +48,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> boo
     )
     basket = JumboBasketCoordinator(hass, entry, client)
     orders = JumboOrdersCoordinator(hass, entry, client)
+    earlier_bought = JumboEarlierBoughtCoordinator(hass, entry, client)
     await basket.async_config_entry_first_refresh()
     await orders.async_config_entry_first_refresh()
+    await earlier_bought.async_config_entry_first_refresh()
+    # No entity listens to this cache; a coordinator without listeners stops refreshing
+    entry.async_on_unload(earlier_bought.async_add_listener(lambda: None))
 
-    entry.runtime_data = JumboData(client=client, basket=basket, orders=orders)
+    entry.runtime_data = JumboData(
+        client=client, basket=basket, orders=orders, earlier_bought=earlier_bought
+    )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 

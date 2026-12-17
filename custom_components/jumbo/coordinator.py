@@ -14,6 +14,7 @@ from aiojumbo import (
     OrderStatus,
     OrderStatusCategory,
     OrderSummary,
+    Product,
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -23,6 +24,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from .const import (
     BASKET_UPDATE_INTERVAL,
     DOMAIN,
+    EARLIER_BOUGHT_UPDATE_INTERVAL,
     LOGGER,
     ORDERS_UPDATE_INTERVAL,
     ORDERS_UPDATE_INTERVAL_OPEN,
@@ -31,6 +33,8 @@ from .const import (
 
 CLOSED_ORDERS_LIMIT = 5
 UNFULFILLED_STATUSES = {OrderStatus.CANCELLED, OrderStatus.REJECTED}
+EARLIER_BOUGHT_PAGE_SIZE = 24
+EARLIER_BOUGHT_MAX_PAGES = 10
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -49,6 +53,7 @@ class JumboData:
     client: Jumbo
     basket: JumboBasketCoordinator
     orders: JumboOrdersCoordinator
+    earlier_bought: JumboEarlierBoughtCoordinator
 
 
 type JumboConfigEntry = ConfigEntry[JumboData]
@@ -200,3 +205,33 @@ class JumboOrdersCoordinator(JumboCoordinator[JumboOrders]):
                 None,
             ),
         )
+
+
+class JumboEarlierBoughtCoordinator(JumboCoordinator[list[Product]]):
+    """Coordinator for the products bought before, most bought first."""
+
+    def __init__(
+        self, hass: HomeAssistant, config_entry: JumboConfigEntry, client: Jumbo
+    ) -> None:
+        """Initialize the coordinator."""
+        super().__init__(
+            hass,
+            config_entry,
+            client,
+            name="earlier_bought",
+            update_interval=EARLIER_BOUGHT_UPDATE_INTERVAL,
+        )
+
+    async def _async_fetch(self) -> list[Product]:
+        products: list[Product] = []
+        for page in range(EARLIER_BOUGHT_MAX_PAGES):
+            result = await self.client.get_earlier_bought_products(
+                offset=page * EARLIER_BOUGHT_PAGE_SIZE, limit=EARLIER_BOUGHT_PAGE_SIZE
+            )
+            products.extend(result.products)
+            if len(result.products) < EARLIER_BOUGHT_PAGE_SIZE or (
+                result.products_count is not None
+                and len(products) >= result.products_count
+            ):
+                break
+        return products

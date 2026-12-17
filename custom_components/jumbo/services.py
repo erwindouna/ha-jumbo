@@ -17,9 +17,12 @@ import probatio
 from .const import DOMAIN
 from .coordinator import JumboConfigEntry
 from .helpers import (
+    ProductMatch,
     async_find_product,
     async_get_product,
+    async_match_product,
     jumbo_errors,
+    prefers_previously_bought,
     product_to_json,
 )
 
@@ -40,6 +43,7 @@ class JumboServiceArgument(StrEnum):
     BARCODE = "barcode"
     NAME = "name"
     QUANTITY = "quantity"
+    PREFER_PREVIOUSLY_BOUGHT = "prefer_previously_bought"
     QUERY = "query"
     LIMIT = "limit"
 
@@ -56,6 +60,9 @@ ADD_PRODUCT_SCHEMA = probatio.All(
             probatio.Optional(JumboServiceArgument.QUANTITY, default=1): probatio.All(
                 probatio.Coerce(int), probatio.Range(min=1, max=99)
             ),
+            probatio.Optional(
+                JumboServiceArgument.PREFER_PREVIOUSLY_BOUGHT
+            ): cv.boolean,
         }
     ),
     probatio.ExactlyOne(
@@ -86,22 +93,39 @@ def _entry(call: ServiceCall) -> JumboConfigEntry:
     return entry
 
 
-async def _async_add_product(call: ServiceCall) -> None:
+async def _async_add_product(call: ServiceCall) -> ServiceResponse:
     entry = _entry(call)
     data = entry.runtime_data
     with jumbo_errors(call.hass, entry):
-        product = (
-            await async_get_product(data.client, call.data[JumboServiceArgument.SKU])
-            if JumboServiceArgument.SKU in call.data
-            else await async_find_product(
-                data.client,
-                call.data.get(JumboServiceArgument.BARCODE)
-                or call.data[JumboServiceArgument.NAME],
+        if JumboServiceArgument.NAME in call.data:
+            match = await async_match_product(
+                entry,
+                call.data[JumboServiceArgument.NAME],
+                prefer_previously_bought=call.data.get(
+                    JumboServiceArgument.PREFER_PREVIOUSLY_BOUGHT,
+                    prefers_previously_bought(entry),
+                ),
             )
-        )
+        elif JumboServiceArgument.SKU in call.data:
+            match = ProductMatch(
+                product=await async_get_product(
+                    data.client, call.data[JumboServiceArgument.SKU]
+                )
+            )
+        else:
+            match = ProductMatch(
+                product=await async_find_product(
+                    data.client, call.data[JumboServiceArgument.BARCODE]
+                )
+            )
         await data.basket.async_add_product(
-            product.sku, call.data[JumboServiceArgument.QUANTITY]
+            match.product.sku, call.data[JumboServiceArgument.QUANTITY]
         )
+    return {
+        "product": product_to_json(match.product),
+        "previously_bought": match.previously_bought,
+        "alternatives": [product_to_json(product) for product in match.alternatives],
+    }
 
 
 async def _async_remove_product(call: ServiceCall) -> None:
@@ -138,7 +162,11 @@ async def _async_search_products(call: ServiceCall) -> ServiceResponse:
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the actions of the Jumbo integration."""
     hass.services.async_register(
-        DOMAIN, JumboService.ADD_PRODUCT, _async_add_product, schema=ADD_PRODUCT_SCHEMA
+        DOMAIN,
+        JumboService.ADD_PRODUCT,
+        _async_add_product,
+        schema=ADD_PRODUCT_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
     )
     hass.services.async_register(
         DOMAIN,
