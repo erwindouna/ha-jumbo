@@ -5,10 +5,14 @@ from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
 from aiojumbo import (
+    EtaState,
     JumboAuthenticationError,
     JumboConnectionError,
     JumboResponseError,
+    OrderEta,
     OrderPage,
+    OrderReservation,
+    OrderStatus,
     OrderStatusCategory,
 )
 from freezegun.api import FrozenDateTimeFactory
@@ -28,6 +32,10 @@ from custom_components.jumbo.const import DOMAIN
 
 from . import setup_integration
 
+SLOT = OrderReservation(
+    start_date_time="2026-12-18T17:00:00.000Z",
+    end_date_time="2026-12-18T18:00:00.000Z",
+)
 ORDER_SENSORS = [
     "sensor.jumbo_order_changeable_until",
     "sensor.jumbo_next_order_status",
@@ -117,14 +125,68 @@ async def test_sensors_without_orders(
 
 
 @pytest.mark.parametrize(
-    ("empty_categories", "interval"),
+    ("empty_categories", "status", "eta", "reservation", "now", "interval"),
     [
-        pytest.param([], timedelta(minutes=5), id="processing"),
         pytest.param(
-            [OrderStatusCategory.PROCESSING], timedelta(minutes=15), id="open"
+            [],
+            OrderStatus.READY_FOR_DELIVERY,
+            None,
+            SLOT,
+            "2026-12-18 12:00:00+00:00",
+            timedelta(minutes=1),
+            id="out_for_delivery",
+        ),
+        pytest.param(
+            [],
+            OrderStatus.PLACED,
+            OrderEta(state=EtaState.ALMOST_THERE),
+            SLOT,
+            "2026-12-18 12:00:00+00:00",
+            timedelta(minutes=1),
+            id="almost_there",
+        ),
+        pytest.param(
+            [],
+            OrderStatus.PLACED,
+            None,
+            SLOT,
+            "2026-12-18 17:10:00+00:00",
+            timedelta(minutes=1),
+            id="delivery_slot",
+        ),
+        pytest.param(
+            [],
+            OrderStatus.PLACED,
+            OrderEta(state=EtaState.PLANNED),
+            SLOT,
+            "2026-12-18 12:00:00+00:00",
+            timedelta(minutes=5),
+            id="processing",
+        ),
+        pytest.param(
+            [],
+            OrderStatus.PLACED,
+            None,
+            None,
+            "2026-12-18 17:10:00+00:00",
+            timedelta(minutes=5),
+            id="processing_without_slot",
+        ),
+        pytest.param(
+            [OrderStatusCategory.PROCESSING],
+            OrderStatus.PLACED,
+            None,
+            SLOT,
+            "2026-12-18 12:00:00+00:00",
+            timedelta(minutes=15),
+            id="open",
         ),
         pytest.param(
             [OrderStatusCategory.PROCESSING, OrderStatusCategory.OPEN],
+            OrderStatus.PLACED,
+            None,
+            SLOT,
+            "2026-12-18 12:00:00+00:00",
             timedelta(minutes=30),
             id="no_order",
         ),
@@ -137,10 +199,19 @@ async def test_orders_update_interval(
     orders: dict[OrderStatusCategory, OrderPage],
     freezer: FrozenDateTimeFactory,
     empty_categories: list[OrderStatusCategory],
+    status: OrderStatus,
+    eta: OrderEta | None,
+    reservation: OrderReservation | None,
+    now: str,
     interval: timedelta,
 ) -> None:
     """Test that the orders are read more often while an order is coming."""
+    freezer.move_to(now)
+    order = orders[OrderStatusCategory.PROCESSING].orders[0]
+    order.status = status
+    order.reservation = reservation
     orders.update(dict.fromkeys(empty_categories, OrderPage()))
+    mock_jumbo.get_order_eta.return_value = eta
     await setup_integration(hass, mock_config_entry)
     # The first refresh ran with the default interval, the next one with the new one
     freezer.tick(timedelta(minutes=30))

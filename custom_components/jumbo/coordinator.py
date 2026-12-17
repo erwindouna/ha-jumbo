@@ -4,10 +4,12 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from enum import StrEnum
 from functools import partial
 
 from aiojumbo import (
     Basket,
+    EtaState,
     FulfilmentType,
     Jumbo,
     JumboAuthenticationError,
@@ -43,14 +45,15 @@ from .const import (
     DOMAIN,
     LOGGER,
     ORDERS_UPDATE_INTERVAL,
+    ORDERS_UPDATE_INTERVAL_ARRIVING,
     ORDERS_UPDATE_INTERVAL_OPEN,
     ORDERS_UPDATE_INTERVAL_PROCESSING,
     SHOPPING_LIST_UPDATE_INTERVAL,
 )
 
-CLOSED_ORDERS_LIMIT = 5
-PROCESSING_ORDERS_LIMIT = 5
+ORDERS_LIMIT = 5
 UNFULFILLED_STATUSES = {OrderStatus.CANCELLED, OrderStatus.REJECTED}
+ARRIVING_ETA_STATES = {EtaState.SEE_YOU_SOON, EtaState.ALMOST_THERE}
 EARLIER_BOUGHT_PAGE_SIZE = 24
 EARLIER_BOUGHT_MAX_PAGES = 10
 
@@ -61,6 +64,43 @@ SPENT_STATUSES = {OrderStatus.COMPLETED}
 JUMBO_TIME_ZONE = dt_util.get_time_zone("Europe/Amsterdam")
 
 
+class OrderStage(StrEnum):
+    """Stage of an order, as the Jumbo app groups its statuses."""
+
+    OPEN = "open"
+    PROCESSING = "processing"
+    OUT_FOR_DELIVERY = "out_for_delivery"
+    READY_FOR_COLLECTION = "ready_for_collection"
+    DELIVERED = "delivered"
+    COLLECTED = "collected"
+    CANCELLED = "cancelled"
+    NOT_DELIVERED = "not_delivered"
+    NOT_COLLECTED = "not_collected"
+
+
+ORDER_STAGES = {
+    OrderStatus.OPEN: OrderStage.OPEN,
+    OrderStatus.NEW: OrderStage.OPEN,
+    OrderStatus.PLACED: OrderStage.PROCESSING,
+    OrderStatus.PLANNED_BUT_NOT_PICKED: OrderStage.PROCESSING,
+    OrderStatus.DISPATCHED: OrderStage.PROCESSING,
+    OrderStatus.ALLOCATED_TO_VAN: OrderStage.PROCESSING,
+    OrderStatus.WAITING_CUSTOMER: OrderStage.OUT_FOR_DELIVERY,
+    OrderStatus.READY_FOR_DELIVERY: OrderStage.OUT_FOR_DELIVERY,
+    OrderStatus.RETRIEVAL_IN_PROGRESS: OrderStage.OUT_FOR_DELIVERY,
+    OrderStatus.REVIEW_WITH_CUSTOMER: OrderStage.OUT_FOR_DELIVERY,
+    OrderStatus.COMPLETED: OrderStage.DELIVERED,
+    OrderStatus.CANCELLED: OrderStage.CANCELLED,
+    OrderStatus.UNCOLLECTED: OrderStage.NOT_DELIVERED,
+    OrderStatus.REJECTED: OrderStage.NOT_DELIVERED,
+}
+COLLECTION_STAGES = {
+    OrderStage.OUT_FOR_DELIVERY: OrderStage.READY_FOR_COLLECTION,
+    OrderStage.DELIVERED: OrderStage.COLLECTED,
+    OrderStage.NOT_DELIVERED: OrderStage.NOT_COLLECTED,
+}
+
+
 @dataclass(frozen=True, kw_only=True)
 class JumboOrders:
     """The orders the entities are built on."""
@@ -69,6 +109,7 @@ class JumboOrders:
     editable_order: OrderSummary | None
     eta: OrderEta | None
     last_order: OrderSummary | None
+    orders: tuple[OrderSummary, ...]
 
     @property
     def editable_order_cutoff(self) -> datetime | None:
@@ -79,7 +120,7 @@ class JumboOrders:
             or not self.editable_order.reservation.cutoff_date_time
         ):
             return None
-        return dt_util.parse_datetime(self.editable_order.reservation.cutoff_date_time)
+        return _parse_timestamp(self.editable_order.reservation.cutoff_date_time)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -353,22 +394,20 @@ class JumboOrdersCoordinator(JumboCoordinator[JumboOrders]):
             update_interval=ORDERS_UPDATE_INTERVAL,
         )
 
-    async def _async_first_order(
+    async def _async_orders(
         self, status_category: OrderStatusCategory
-    ) -> OrderSummary | None:
-        page = await self.client.get_orders(status_category, limit=1)
-        return next(iter(page.orders), None)
-
-    async def _async_next_processing_order(self) -> OrderSummary | None:
-        # Processing orders come latest delivery first; the next one is the last
-        page = await self.client.get_orders(
-            OrderStatusCategory.PROCESSING, limit=PROCESSING_ORDERS_LIMIT
-        )
-        return page.orders[-1] if page.orders else None
+    ) -> list[OrderSummary]:
+        return (
+            await self.client.get_orders(status_category, limit=ORDERS_LIMIT)
+        ).orders
 
     async def _async_fetch(self) -> JumboOrders:
-        processing = await self._async_next_processing_order()
-        editable = await self._async_first_order(OrderStatusCategory.OPEN)
+        processing_orders = await self._async_orders(OrderStatusCategory.PROCESSING)
+        open_orders = await self._async_orders(OrderStatusCategory.OPEN)
+        closed_orders = await self._async_orders(OrderStatusCategory.CLOSED)
+        # Processing orders come latest delivery first; the next one is the last
+        processing = processing_orders[-1] if processing_orders else None
+        editable = next(iter(open_orders), None)
         next_order = processing or editable
         eta = (
             await self.client.get_order_eta(processing.order_id)
@@ -376,11 +415,10 @@ class JumboOrdersCoordinator(JumboCoordinator[JumboOrders]):
             and processing.fulfilment_type is FulfilmentType.HOME_DELIVERY
             else None
         )
-        closed = await self.client.get_orders(
-            OrderStatusCategory.CLOSED, limit=CLOSED_ORDERS_LIMIT
-        )
 
-        if processing is not None:
+        if processing is not None and _is_arriving(processing, eta):
+            self.update_interval = ORDERS_UPDATE_INTERVAL_ARRIVING
+        elif processing is not None:
             self.update_interval = ORDERS_UPDATE_INTERVAL_PROCESSING
         elif next_order is not None:
             self.update_interval = ORDERS_UPDATE_INTERVAL_OPEN
@@ -394,12 +432,38 @@ class JumboOrdersCoordinator(JumboCoordinator[JumboOrders]):
             last_order=next(
                 (
                     order
-                    for order in closed.orders
+                    for order in closed_orders
                     if order.status not in UNFULFILLED_STATUSES
                 ),
                 None,
             ),
+            orders=(*processing_orders, *open_orders, *closed_orders),
         )
+
+
+def order_stage(order: OrderSummary) -> OrderStage | None:
+    """Return the stage of an order."""
+    if order.status is None or (stage := ORDER_STAGES.get(order.status)) is None:
+        return None
+    if order.fulfilment_type is FulfilmentType.COLLECTION:
+        return COLLECTION_STAGES.get(stage, stage)
+    return stage
+
+
+def _is_arriving(order: OrderSummary, eta: OrderEta | None) -> bool:
+    if order_stage(order) is OrderStage.OUT_FOR_DELIVERY or (
+        eta is not None and eta.state in ARRIVING_ETA_STATES
+    ):
+        return True
+    if order.reservation is None:
+        return False
+    start = _parse_timestamp(order.reservation.start_date_time)
+    end = _parse_timestamp(order.reservation.end_date_time)
+    return start is not None and end is not None and start <= dt_util.utcnow() <= end
+
+
+def _parse_timestamp(value: str | None) -> datetime | None:
+    return dt_util.parse_datetime(value) if value else None
 
 
 class JumboEarlierBoughtCoordinator(JumboCoordinator[list[Product]]):

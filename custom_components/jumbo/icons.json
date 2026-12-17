@@ -14,6 +14,11 @@
         }
       }
     },
+    "event": {
+      "order": {
+        "default": "mdi:package-variant-closed"
+      }
+    },
     "sensor": {
       "basket_lines": {
         "default": "mdi:cart-outline"

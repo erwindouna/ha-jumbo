@@ -56,6 +56,32 @@
         "name": "Bestelling aan te passen"
       }
     },
+    "event": {
+      "order": {
+        "name": "Bestelling",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "open": "Open",
+              "processing": "In behandeling",
+              "out_for_delivery": "Onderweg",
+              "ready_for_collection": "Klaar voor ophalen",
+              "delivered": "Bezorgd",
+              "collected": "Opgehaald",
+              "cancelled": "Geannuleerd",
+              "not_delivered": "Niet bezorgd",
+              "not_collected": "Niet opgehaald"
+            }
+          },
+          "order_id": {
+            "name": "Bestelnummer"
+          },
+          "status": {
+            "name": "Status"
+          }
+        }
+      }
+    },
     "sensor": {
       "basket_lines": {
         "name": "Producten in winkelmandje",
