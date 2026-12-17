@@ -1,7 +1,10 @@
 """Data update coordinators for the Jumbo integration."""
 
+from collections import defaultdict
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, timedelta
+from decimal import Decimal
+from functools import partial
 
 from aiojumbo import (
     Basket,
@@ -16,10 +19,23 @@ from aiojumbo import (
     OrderSummary,
     ShoppingList,
 )
+from homeassistant.components.recorder import get_instance
+from homeassistant.components.recorder.models import (
+    StatisticData,
+    StatisticMeanType,
+    StatisticMetaData,
+)
+from homeassistant.components.recorder.statistics import (
+    async_add_external_statistics,
+    get_last_statistics,
+    statistics_during_period,
+)
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CURRENCY_EURO
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util, slugify
 
 from .const import (
     BASKET_UPDATE_INTERVAL,
@@ -34,6 +50,12 @@ from .const import (
 CLOSED_ORDERS_LIMIT = 5
 UNFULFILLED_STATUSES = {OrderStatus.CANCELLED, OrderStatus.REJECTED}
 
+SPENDING_UPDATE_INTERVAL = timedelta(hours=1)
+SPENDING_PAGE_SIZE = 50
+SPENT_STATUSES = {OrderStatus.COMPLETED}
+# Jumbo delivers in the Netherlands; the dates of its orders are Dutch dates
+JUMBO_TIME_ZONE = dt_util.get_time_zone("Europe/Amsterdam")
+
 
 @dataclass(frozen=True, kw_only=True)
 class JumboOrders:
@@ -44,12 +66,20 @@ class JumboOrders:
     last_order: OrderSummary | None
 
 
+@dataclass(frozen=True, kw_only=True)
+class JumboSpending:
+    """What was spent on completed online orders."""
+
+    this_month: Decimal
+
+
 @dataclass(kw_only=True)
 class JumboData:
     """Runtime data of a Jumbo config entry."""
 
     client: Jumbo
     basket: JumboBasketCoordinator
+    spending: JumboSpendingCoordinator
     orders: JumboOrdersCoordinator
     shopping_list: JumboShoppingListCoordinator
 
@@ -99,6 +129,149 @@ class JumboCoordinator[DataT](DataUpdateCoordinator[DataT]):
 
     async def _async_fetch(self) -> DataT:
         raise NotImplementedError
+
+
+def _order_date(order: OrderSummary) -> date | None:
+    """Return the Dutch date an order was delivered or collected on."""
+    reservation = order.reservation
+    value = order.delivery_date or (
+        reservation.start_date_time if reservation else None
+    )
+    if value is None or (moment := dt_util.parse_datetime(value)) is None:
+        return None
+    return moment.astimezone(JUMBO_TIME_ZONE).date()
+
+
+class JumboSpendingCoordinator(JumboCoordinator[JumboSpending]):
+    """Coordinator for the money spent on online orders, imported as statistics.
+
+    Every update writes one row per day, at midnight in the time zone of Home
+    Assistant, from a lookback date until today. The rows are written again on the
+    next update with the same values, so importing the same days twice does not
+    count them twice. Older rows are left alone.
+    """
+
+    def __init__(
+        self, hass: HomeAssistant, config_entry: JumboConfigEntry, client: Jumbo
+    ) -> None:
+        """Initialize the coordinator."""
+        super().__init__(
+            hass,
+            config_entry,
+            client,
+            name="spending",
+            update_interval=SPENDING_UPDATE_INTERVAL,
+        )
+        # Keyed on the customer id so the history survives adding the account again
+        self.statistic_id = f"{DOMAIN}:spent_{slugify(str(config_entry.unique_id))}"
+
+    async def _async_spent_per_day(self, since: date | None) -> dict[date, Decimal]:
+        """Return what completed orders cost per day, from a date or of all orders."""
+        spent: defaultdict[date, Decimal] = defaultdict(Decimal)
+        offset = 0
+        while True:
+            page = await self.client.get_orders(
+                OrderStatusCategory.CLOSED, offset=offset, limit=SPENDING_PAGE_SIZE
+            )
+            for order in page.orders:
+                day = _order_date(order)
+                if (
+                    day is not None
+                    and (since is None or day >= since)
+                    and order.status in SPENT_STATUSES
+                    and order.total_to_pay is not None
+                ):
+                    spent[day] += order.total_to_pay.amount
+            # Closed orders come newest first
+            oldest = _order_date(page.orders[-1]) if page.orders else None
+            if (
+                len(page.orders) < SPENDING_PAGE_SIZE
+                or page.has_next is False
+                or (since is not None and oldest is not None and oldest < since)
+            ):
+                return spent
+            offset += SPENDING_PAGE_SIZE
+
+    async def _async_last_statistic_date(self) -> date | None:
+        last = await get_instance(self.hass).async_add_executor_job(
+            partial(
+                get_last_statistics,
+                self.hass,
+                1,
+                self.statistic_id,
+                convert_units=False,
+                types=set(),
+            )
+        )
+        if not (rows := last.get(self.statistic_id)):
+            return None
+        return dt_util.as_local(dt_util.utc_from_timestamp(rows[0]["start"])).date()
+
+    async def _async_sum_before(self, day: date) -> float:
+        start = dt_util.start_of_local_day(day - timedelta(days=1))
+        stats = await get_instance(self.hass).async_add_executor_job(
+            statistics_during_period,
+            self.hass,
+            start,
+            start + timedelta(hours=1),
+            {self.statistic_id},
+            "hour",
+            None,
+            {"sum"},
+        )
+        rows = stats.get(self.statistic_id)
+        return (rows[0].get("sum") or 0.0) if rows else 0.0
+
+    async def _async_fetch(self) -> JumboSpending:
+        today = dt_util.now(JUMBO_TIME_ZONE).date()
+        month_start = today.replace(day=1)
+        # Last month too, for orders that were completed or corrected late
+        lookback = (month_start - timedelta(days=1)).replace(day=1)
+        recorder = "recorder" in self.hass.config.components
+        since: date | None = lookback
+        if recorder:
+            last = await self._async_last_statistic_date()
+            # Without statistics yet, all orders are imported
+            since = min(lookback, last) if last else None
+
+        spent = await self._async_spent_per_day(since)
+        if recorder and (first := since or min(spent, default=None)) is not None:
+            await self._async_import(first, today, spent)
+        return JumboSpending(
+            this_month=sum(
+                (amount for day, amount in spent.items() if day >= month_start),
+                Decimal(0),
+            )
+        )
+
+    async def _async_import(
+        self, first: date, today: date, spent: dict[date, Decimal]
+    ) -> None:
+        total = await self._async_sum_before(first)
+        statistics: list[StatisticData] = []
+        day = first
+        while day <= today:
+            amount = float(spent.get(day, 0))
+            total = round(total + amount, 2)
+            statistics.append(
+                StatisticData(
+                    start=dt_util.start_of_local_day(day), state=amount, sum=total
+                )
+            )
+            day += timedelta(days=1)
+        async_add_external_statistics(
+            self.hass,
+            StatisticMetaData(
+                mean_type=StatisticMeanType.NONE,
+                has_sum=True,
+                name=f"{self.config_entry.title} online orders",
+                source=DOMAIN,
+                statistic_id=self.statistic_id,
+                unit_class=None,
+                unit_of_measurement=CURRENCY_EURO,
+            ),
+            statistics,
+        )
 
 
 class JumboBasketCoordinator(JumboCoordinator[Basket]):
