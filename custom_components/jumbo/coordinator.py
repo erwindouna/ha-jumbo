@@ -226,7 +226,8 @@ class JumboOrdersCoordinator(JumboCoordinator[JumboOrders]):
         processing_orders = await self._async_orders(OrderStatusCategory.PROCESSING)
         open_orders = await self._async_orders(OrderStatusCategory.OPEN)
         closed_orders = await self._async_orders(OrderStatusCategory.CLOSED)
-        processing = next(iter(processing_orders), None)
+        # Processing orders come latest delivery first; the next one is the last
+        processing = processing_orders[-1] if processing_orders else None
         editable = next(iter(open_orders), None)
         next_order = processing or editable
         eta = (
