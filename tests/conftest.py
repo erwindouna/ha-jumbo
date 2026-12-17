@@ -20,6 +20,8 @@ from aiojumbo import (
 from homeassistant.const import CONF_TOKEN
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.syrupy import HomeAssistantSnapshotExtension
+from syrupy.assertion import SnapshotAssertion
 
 from custom_components.jumbo.const import DOMAIN
 
@@ -38,6 +40,15 @@ AUTHORIZATION_REQUEST = AuthorizationRequest(
     code_verifier="verifier-1",
 )
 REDIRECT = "jumbo://callbacks/login?code=code-1&state=state-1"
+
+
+@pytest.fixture
+def snapshot(snapshot: SnapshotAssertion) -> SnapshotAssertion:
+    """Return the snapshot assertion with the Home Assistant extension.
+
+    Which of the two plugins that define this fixture wins depends on their load order.
+    """
+    return snapshot.use_extension(HomeAssistantSnapshotExtension)
 
 
 @pytest.fixture(autouse=True)
