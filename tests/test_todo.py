@@ -1,5 +1,6 @@
-"""Tests for the Jumbo basket to-do list."""
+"""Tests for the Jumbo to-do lists."""
 
+from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
 from aiojumbo import (
@@ -7,6 +8,7 @@ from aiojumbo import (
     JumboBasketError,
     JumboConnectionError,
 )
+from freezegun.api import FrozenDateTimeFactory
 from homeassistant.components.todo import (
     ATTR_ITEM,
     ATTR_RENAME,
@@ -22,6 +24,7 @@ from homeassistant.helpers import entity_registry as er
 import pytest
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
+    async_fire_time_changed,
     snapshot_platform,
 )
 from syrupy.assertion import SnapshotAssertion
@@ -31,6 +34,7 @@ from custom_components.jumbo.const import DOMAIN
 from . import setup_integration
 
 ENTITY_ID = "todo.jumbo_basket"
+SHOPPING_LIST_ENTITY_ID = "todo.jumbo_shopping_list"
 
 
 @pytest.mark.usefixtures("mock_jumbo")
@@ -40,7 +44,7 @@ async def test_todo(
     entity_registry: er.EntityRegistry,
     snapshot: SnapshotAssertion,
 ) -> None:
-    """Test the basket and its items."""
+    """Test the to-do lists and their items."""
     with patch("custom_components.jumbo.PLATFORMS", [Platform.TODO]):
         await setup_integration(hass, mock_config_entry)
 
@@ -49,7 +53,7 @@ async def test_todo(
         await hass.services.async_call(
             TODO_DOMAIN,
             TodoServices.GET_ITEMS,
-            {ATTR_ENTITY_ID: ENTITY_ID},
+            {ATTR_ENTITY_ID: [ENTITY_ID, SHOPPING_LIST_ENTITY_ID]},
             blocking=True,
             return_response=True,
         )
@@ -62,6 +66,8 @@ async def test_add_item_by_name(
 ) -> None:
     """Test adding a product that is already in the basket by its name."""
     await setup_integration(hass, mock_config_entry)
+    # Setup looks up the products of the shopping list
+    mock_jumbo.get_products.reset_mock()
 
     await hass.services.async_call(
         TODO_DOMAIN,
@@ -81,6 +87,8 @@ async def test_add_item_by_sku(
 ) -> None:
     """Test adding a new product by its SKU."""
     await setup_integration(hass, mock_config_entry)
+    # Setup looks up the products of the shopping list
+    mock_jumbo.get_products.reset_mock()
 
     await hass.services.async_call(
         TODO_DOMAIN,
@@ -220,3 +228,140 @@ async def test_errors(
     assert err.value.translation_key == translation_key
     flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
     assert [flow["context"]["source"] for flow in flows] == reauth_sources
+
+
+async def test_shopping_list_product_titles(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_jumbo: MagicMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Test that only products without a known title are looked up again."""
+    await setup_integration(hass, mock_config_entry)
+    mock_jumbo.get_products.assert_awaited_once_with(["771364CAN", "999999ZZZ"])
+    mock_jumbo.get_products.reset_mock()
+
+    freezer.tick(timedelta(minutes=5))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    mock_jumbo.get_products.assert_awaited_once_with(["999999ZZZ"])
+
+
+async def test_shopping_list_add_item(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_jumbo: MagicMock
+) -> None:
+    """Test adding a free text item to the shopping list."""
+    await setup_integration(hass, mock_config_entry)
+    mock_jumbo.get_shopping_list.reset_mock()
+
+    await hass.services.async_call(
+        TODO_DOMAIN,
+        TodoServices.ADD_ITEM,
+        {ATTR_ENTITY_ID: SHOPPING_LIST_ENTITY_ID, ATTR_ITEM: " afwasmiddel "},
+        blocking=True,
+    )
+
+    mock_jumbo.add_shopping_list_item.assert_awaited_once_with(term="afwasmiddel")
+    mock_jumbo.get_shopping_list.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    ("data", "expected"),
+    [
+        pytest.param(
+            {ATTR_ITEM: "sl-1", ATTR_STATUS: "completed"},
+            {"completed": True, "term": "bakpapier", "sku": None},
+            id="check",
+        ),
+        pytest.param(
+            {ATTR_ITEM: "sl-2", ATTR_STATUS: "needs_action"},
+            {"completed": False, "term": None, "sku": "771364CAN"},
+            id="uncheck_product",
+        ),
+        pytest.param(
+            {ATTR_ITEM: "sl-2", ATTR_RENAME: " Melk "},
+            {"completed": True, "term": "Melk", "sku": None},
+            id="rename_product",
+        ),
+        pytest.param(
+            {ATTR_ITEM: "sl-1", ATTR_RENAME: "bakpapier"},
+            {"completed": False, "term": "bakpapier", "sku": None},
+            id="same_name",
+        ),
+    ],
+)
+async def test_shopping_list_update_item(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_jumbo: MagicMock,
+    data: dict[str, str],
+    expected: dict[str, bool | str | None],
+) -> None:
+    """Test checking, unchecking and renaming items of the shopping list."""
+    await setup_integration(hass, mock_config_entry)
+
+    await hass.services.async_call(
+        TODO_DOMAIN,
+        TodoServices.UPDATE_ITEM,
+        {ATTR_ENTITY_ID: SHOPPING_LIST_ENTITY_ID, **data},
+        blocking=True,
+    )
+
+    mock_jumbo.update_shopping_list_item.assert_awaited_once_with(
+        data[ATTR_ITEM], **expected
+    )
+
+
+async def test_shopping_list_delete_items(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_jumbo: MagicMock
+) -> None:
+    """Test removing items from the shopping list."""
+    await setup_integration(hass, mock_config_entry)
+
+    await hass.services.async_call(
+        TODO_DOMAIN,
+        TodoServices.REMOVE_ITEM,
+        {ATTR_ENTITY_ID: SHOPPING_LIST_ENTITY_ID, ATTR_ITEM: ["sl-1", "sl-3"]},
+        blocking=True,
+    )
+
+    mock_jumbo.remove_shopping_list_items.assert_awaited_once_with(["sl-1", "sl-3"])
+    mock_jumbo.toggle_shopping_list.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("side_effect", "error", "translation_key"),
+    [
+        pytest.param(
+            ValueError,
+            ServiceValidationError,
+            "shopping_list_item_too_long",
+            id="too_long",
+        ),
+        pytest.param(
+            JumboConnectionError, HomeAssistantError, "cannot_connect", id="connection"
+        ),
+    ],
+)
+async def test_shopping_list_errors(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_jumbo: MagicMock,
+    side_effect: type[Exception],
+    error: type[HomeAssistantError],
+    translation_key: str,
+) -> None:
+    """Test the errors while changing the shopping list."""
+    await setup_integration(hass, mock_config_entry)
+    mock_jumbo.add_shopping_list_item.side_effect = side_effect
+
+    with pytest.raises(error) as err:
+        await hass.services.async_call(
+            TODO_DOMAIN,
+            TodoServices.ADD_ITEM,
+            {ATTR_ENTITY_ID: SHOPPING_LIST_ENTITY_ID, ATTR_ITEM: "afwasmiddel"},
+            blocking=True,
+        )
+
+    assert err.value.translation_key == translation_key

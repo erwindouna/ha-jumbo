@@ -46,6 +46,9 @@
     "todo": {
       "basket": {
         "default": "mdi:cart"
+      },
+      "shopping_list": {
+        "default": "mdi:format-list-checks"
       }
     }
   },

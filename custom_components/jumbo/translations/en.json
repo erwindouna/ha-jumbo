@@ -100,6 +100,9 @@
     "todo": {
       "basket": {
         "name": "Basket"
+      },
+      "shopping_list": {
+        "name": "Shopping list"
       }
     }
   },
@@ -121,6 +124,9 @@
     },
     "item_update_not_supported": {
       "message": "Items of the basket cannot be changed. Complete or delete an item to remove it from the basket."
+    },
+    "shopping_list_item_too_long": {
+      "message": "An item of the shopping list can be at most 90 characters long."
     }
   },
   "services": {
