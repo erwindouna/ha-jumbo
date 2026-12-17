@@ -5,10 +5,11 @@ from homeassistant.const import CONF_TOKEN, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 
 from .card import async_setup_card
-from .const import DOMAIN
+from .const import DOMAIN, EARLIER_BOUGHT_UPDATE_INTERVAL
 from .coordinator import (
     JumboBasketCoordinator,
     JumboConfigEntry,
@@ -53,8 +54,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> boo
     await basket.async_config_entry_first_refresh()
     await orders.async_config_entry_first_refresh()
     await earlier_bought.async_config_entry_first_refresh()
-    # No entity listens to this cache; a coordinator without listeners stops refreshing
-    entry.async_on_unload(earlier_bought.async_add_listener(lambda: None))
+    entry.async_on_unload(
+        async_track_time_interval(
+            hass,
+            earlier_bought.async_scheduled_refresh,
+            EARLIER_BOUGHT_UPDATE_INTERVAL,
+            name="Jumbo products bought before refresh",
+            cancel_on_shutdown=True,
+        )
+    )
 
     entry.runtime_data = JumboData(
         client=client, basket=basket, orders=orders, earlier_bought=earlier_bought

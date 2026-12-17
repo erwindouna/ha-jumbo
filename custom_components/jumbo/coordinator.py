@@ -1,7 +1,7 @@
 """Data update coordinators for the Jumbo integration."""
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from aiojumbo import (
     Basket,
@@ -24,7 +24,6 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from .const import (
     BASKET_UPDATE_INTERVAL,
     DOMAIN,
-    EARLIER_BOUGHT_UPDATE_INTERVAL,
     LOGGER,
     ORDERS_UPDATE_INTERVAL,
     ORDERS_UPDATE_INTERVAL_OPEN,
@@ -71,7 +70,7 @@ class JumboCoordinator[DataT](DataUpdateCoordinator[DataT]):
         client: Jumbo,
         *,
         name: str,
-        update_interval: timedelta,
+        update_interval: timedelta | None,
     ) -> None:
         """Initialize the coordinator."""
         super().__init__(
@@ -219,8 +218,12 @@ class JumboEarlierBoughtCoordinator(JumboCoordinator[list[Product]]):
             config_entry,
             client,
             name="earlier_bought",
-            update_interval=EARLIER_BOUGHT_UPDATE_INTERVAL,
+            update_interval=None,
         )
+
+    async def async_scheduled_refresh(self, now: datetime) -> None:
+        """Refresh the cache; no entity listens to schedule it."""
+        await self.async_refresh()
 
     async def _async_fetch(self) -> list[Product]:
         products: list[Product] = []
