@@ -2,8 +2,8 @@
 
 from unittest.mock import MagicMock
 
-from aiojumbo import JumboConnectionError
-from homeassistant.const import ATTR_CONFIG_ENTRY_ID
+from aiojumbo import JumboConnectionError, ProductSearch
+from homeassistant.const import ATTR_CONFIG_ENTRY_ID, CONF_TOKEN
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 import probatio
@@ -11,10 +11,11 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from syrupy.assertion import SnapshotAssertion
 
-from custom_components.jumbo.const import DOMAIN
+from custom_components.jumbo.const import CONF_PREFER_PREVIOUSLY_BOUGHT, DOMAIN
 from custom_components.jumbo.services import JumboService, JumboServiceArgument
 
 from . import setup_integration
+from .conftest import CUSTOMER_ID, TOKENS
 
 
 @pytest.mark.parametrize(
@@ -38,11 +39,11 @@ from . import setup_integration
         ),
         pytest.param(
             {
-                JumboServiceArgument.NAME: "Halfvolle melk",
+                JumboServiceArgument.NAME: "Halfvolle melk 2 L",
                 JumboServiceArgument.QUANTITY: 4,
             },
-            "find_product",
-            ("Halfvolle melk",),
+            "search",
+            ("Halfvolle melk 2 L",),
             "update_basket_line",
             ("line-1", 6),
             id="name_and_quantity",
@@ -61,6 +62,8 @@ async def test_add_product(
 ) -> None:
     """Test adding a product by SKU, barcode or name."""
     await setup_integration(hass, mock_config_entry)
+    # Setup looks up the products of the shopping list
+    mock_jumbo.get_products.reset_mock()
 
     await hass.services.async_call(
         DOMAIN,
@@ -72,6 +75,103 @@ async def test_add_product(
     getattr(mock_jumbo, lookup).assert_awaited_once_with(*lookup_args)
     getattr(mock_jumbo, change).assert_awaited_once_with(*change_args)
     assert hass.states.get("sensor.jumbo_basket_total").state == "58.20"
+
+
+@pytest.mark.parametrize(
+    ("data", "previously_bought", "quantity"),
+    [
+        pytest.param(
+            {JumboServiceArgument.NAME: "volkoren brood"},
+            True,
+            0,
+            id="previously_bought",
+        ),
+        pytest.param(
+            {JumboServiceArgument.NAME: "halfvolle melk 2 l"},
+            False,
+            12,
+            id="search",
+        ),
+        pytest.param(
+            {JumboServiceArgument.BARCODE: "8718452066810"}, False, 12, id="barcode"
+        ),
+        pytest.param({JumboServiceArgument.SKU: "771364CAN"}, False, 0, id="sku"),
+    ],
+)
+async def test_add_product_response(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_jumbo: MagicMock,
+    snapshot: SnapshotAssertion,
+    data: dict[str, str],
+    previously_bought: bool,
+    quantity: int,
+) -> None:
+    """Test the added product, its quantity in the basket and the alternatives."""
+    await setup_integration(hass, mock_config_entry)
+
+    response = await hass.services.async_call(
+        DOMAIN,
+        JumboService.ADD_PRODUCT,
+        {ATTR_CONFIG_ENTRY_ID: mock_config_entry.entry_id, **data},
+        blocking=True,
+        return_response=True,
+    )
+
+    assert response == snapshot
+    assert response["previously_bought"] is previously_bought
+    assert response["quantity"] == quantity
+
+
+@pytest.mark.parametrize(
+    ("options", "data", "searched"),
+    [
+        pytest.param({}, {}, False, id="default"),
+        pytest.param({CONF_PREFER_PREVIOUSLY_BOUGHT: False}, {}, True, id="option_off"),
+        pytest.param(
+            {CONF_PREFER_PREVIOUSLY_BOUGHT: False},
+            {JumboServiceArgument.PREFER_PREVIOUSLY_BOUGHT: True},
+            False,
+            id="field_on",
+        ),
+        pytest.param(
+            {CONF_PREFER_PREVIOUSLY_BOUGHT: True},
+            {JumboServiceArgument.PREFER_PREVIOUSLY_BOUGHT: False},
+            True,
+            id="field_off",
+        ),
+    ],
+)
+async def test_add_product_prefer_previously_bought(
+    hass: HomeAssistant,
+    mock_jumbo: MagicMock,
+    options: dict[str, bool],
+    data: dict[str, bool],
+    searched: bool,
+) -> None:
+    """Test that the option and the action field decide where a name is looked up."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Jumbo",
+        unique_id=CUSTOMER_ID,
+        data={CONF_TOKEN: TOKENS.to_dict()},
+        options=options,
+    )
+    await setup_integration(hass, entry)
+
+    await hass.services.async_call(
+        DOMAIN,
+        JumboService.ADD_PRODUCT,
+        {
+            ATTR_CONFIG_ENTRY_ID: entry.entry_id,
+            JumboServiceArgument.NAME: "halfvolle melk",
+            **data,
+        },
+        blocking=True,
+    )
+
+    assert mock_jumbo.search.await_count == int(searched)
+    mock_jumbo.update_basket_line.assert_awaited_once_with("line-1", 3)
 
 
 @pytest.mark.parametrize(
@@ -118,7 +218,16 @@ async def test_add_product_invalid_input(
             {JumboServiceArgument.SKU: "000000XXX"}, "get_products", [], id="sku"
         ),
         pytest.param(
-            {JumboServiceArgument.NAME: "eenhoorn"}, "find_product", None, id="name"
+            {JumboServiceArgument.BARCODE: "0000000000000"},
+            "find_product",
+            None,
+            id="barcode",
+        ),
+        pytest.param(
+            {JumboServiceArgument.NAME: "eenhoorn"},
+            "search",
+            ProductSearch(count=0),
+            id="name",
         ),
     ],
 )
@@ -128,7 +237,7 @@ async def test_add_product_not_found(
     mock_jumbo: MagicMock,
     data: dict[str, str],
     method: str,
-    return_value: list[object] | None,
+    return_value: list[object] | ProductSearch | None,
 ) -> None:
     """Test adding a product Jumbo does not know."""
     await setup_integration(hass, mock_config_entry)
@@ -164,37 +273,6 @@ async def test_remove_product(
 
     mock_jumbo.set_basket_quantity.assert_awaited_once_with("498518PAK", 0)
     assert hass.states.get("sensor.jumbo_basket_products").state == "1"
-
-
-@pytest.mark.parametrize(
-    ("data", "response_quantity"),
-    [
-        pytest.param({JumboServiceArgument.BARCODE: "8718452066810"}, 12, id="barcode"),
-        pytest.param({JumboServiceArgument.SKU: "771364CAN"}, 0, id="not_in_answer"),
-    ],
-)
-async def test_add_product_response(
-    hass: HomeAssistant,
-    mock_config_entry: MockConfigEntry,
-    mock_jumbo: MagicMock,
-    snapshot: SnapshotAssertion,
-    data: dict[str, str],
-    response_quantity: int,
-) -> None:
-    """Test that adding a product returns it with the quantity in the basket."""
-    await setup_integration(hass, mock_config_entry)
-
-    response = await hass.services.async_call(
-        DOMAIN,
-        JumboService.ADD_PRODUCT,
-        {ATTR_CONFIG_ENTRY_ID: mock_config_entry.entry_id, **data},
-        blocking=True,
-        return_response=True,
-    )
-
-    assert response is not None
-    assert response["quantity"] == response_quantity
-    assert response["product"] == snapshot
 
 
 @pytest.mark.parametrize(
@@ -401,8 +479,8 @@ async def test_get_product_invalid_input(
     [
         pytest.param(
             JumboService.ADD_PRODUCT,
-            {JumboServiceArgument.NAME: "melk"},
-            "find_product",
+            {JumboServiceArgument.NAME: "eenhoorn"},
+            "search",
             False,
             id="add_product",
         ),

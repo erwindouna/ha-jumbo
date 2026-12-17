@@ -1,7 +1,9 @@
 """Config flow for the Jumbo integration."""
 
 from collections.abc import Mapping
+import re
 from typing import TYPE_CHECKING, Any
+from urllib.parse import unquote
 
 from aiojumbo import (
     AuthorizationRequest,
@@ -12,17 +14,57 @@ from aiojumbo import (
     async_request_tokens,
     create_authorization_request,
 )
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
 from homeassistant.const import CONF_TOKEN
+from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.selector import TextSelector
+from homeassistant.helpers.selector import (
+    BooleanSelector,
+    TextSelector,
+    TextSelectorConfig,
+)
 import probatio
 
-from .const import DOMAIN, LOGGER
+from .const import (
+    CONF_PREFER_PREVIOUSLY_BOUGHT,
+    DEFAULT_PREFER_PREVIOUSLY_BOUGHT,
+    DOMAIN,
+    LOGGER,
+)
 
 CONF_REDIRECT = "redirect"
+HELP_URL = "https://github.com/erwindouna/ha-jumbo#logging-in"
 
-STEP_LOGIN_SCHEMA = probatio.Schema({probatio.Required(CONF_REDIRECT): TextSelector()})
+STEP_LOGIN_SCHEMA = probatio.Schema(
+    {probatio.Required(CONF_REDIRECT): TextSelector(TextSelectorConfig(multiline=True))}
+)
+OPTIONS_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(
+            CONF_PREFER_PREVIOUSLY_BOUGHT, default=DEFAULT_PREFER_PREVIOUSLY_BOUGHT
+        ): BooleanSelector()
+    }
+)
+
+_PARAMETER = r"[?&]{}=([^&#\s'\"<>]+)"
+_CODE = re.compile(_PARAMETER.format("code"))
+_STATE = re.compile(_PARAMETER.format("state"))
+
+
+def _code_and_state(pasted: str) -> tuple[str, str | None]:
+    """Find the login code in whatever was copied from the browser.
+
+    Without an address in the text, the text itself is taken as the code.
+    """
+    if (code := _CODE.search(pasted)) is None:
+        return pasted.strip().strip("'\"`"), None
+    state = _STATE.search(pasted)
+    return unquote(code[1]), unquote(state[1]) if state else None
 
 
 class JumboConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -32,17 +74,25 @@ class JumboConfigFlow(ConfigFlow, domain=DOMAIN):
 
     _request: AuthorizationRequest | None = None
 
+    @staticmethod
+    @callback
+    def async_get_options_flow(_config_entry: ConfigEntry) -> JumboOptionsFlow:
+        """Return the options flow."""
+        return JumboOptionsFlow()
+
     async def _async_login(
         self, user_input: dict[str, Any], errors: dict[str, str]
     ) -> Tokens | None:
         """Finish the login with the address the browser ended on."""
         if TYPE_CHECKING:
             assert self._request is not None
+        code, state = _code_and_state(user_input[CONF_REDIRECT])
+        if state is not None and state != self._request.state:
+            errors["base"] = "wrong_state"
+            return None
         try:
             tokens = await async_request_tokens(
-                async_get_clientsession(self.hass),
-                self._request,
-                user_input[CONF_REDIRECT],
+                async_get_clientsession(self.hass), self._request, code
             )
         except JumboAuthenticationError:
             # A code can be used once; the next attempt needs a new login
@@ -68,7 +118,7 @@ class JumboConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id=step_id,
             data_schema=STEP_LOGIN_SCHEMA,
-            description_placeholders={"url": self._request.url},
+            description_placeholders={"url": self._request.url, "help_url": HELP_URL},
             errors=errors,
         )
 
@@ -108,3 +158,20 @@ class JumboConfigFlow(ConfigFlow, domain=DOMAIN):
                 data_updates={CONF_TOKEN: tokens.to_dict()},
             )
         return self._async_show_login("reauth_confirm", errors)
+
+
+class JumboOptionsFlow(OptionsFlow):
+    """Handle the options of a Jumbo entry."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Let the user choose how names are matched with products."""
+        if user_input is not None:
+            return self.async_create_entry(data=user_input)
+        return self.async_show_form(
+            step_id="init",
+            data_schema=self.add_suggested_values_to_schema(
+                OPTIONS_SCHEMA, self.config_entry.options
+            ),
+        )

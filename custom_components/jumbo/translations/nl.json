@@ -3,27 +3,28 @@
     "step": {
       "user": {
         "title": "Inloggen bij Jumbo",
-        "description": "1. Open de [inlogpagina van Jumbo]({url}) op een computer, met de ontwikkelhulpmiddelen van je browser open op het tabblad **Netwerk**.\n2. Log in met je Jumbo-account.\n3. Het inloggen eindigt op een adres dat begint met `jumbo://callbacks/login?code=`, dat je browser niet kan openen. Zoek het op in het netwerktabblad (of in de console) en kopieer het volledige adres.\n4. Plak het adres hieronder.",
+        "description": "1. Open de [inlogpagina van Jumbo]({url}). Die opent in een nieuw tabblad. Gebruik Chrome of Edge op een computer.\n2. Druk in dat nieuwe tabblad op **F12** en klik op **Netwerk** in het paneel dat opent. Doe dit voordat je inlogt.\n3. Log in met je Jumbo-account. Na het inloggen lijkt de pagina niets te doen; dat klopt.\n4. Klik op het tabblad Netwerk met de rechtermuisknop op de laatste regel. Die is rood en begint met `login?code=`. Typ `code=` in het filtervak om hem sneller te vinden. Kies **Kopiëren** en dan **URL kopiëren**.\n5. Plak het hieronder.\n\nHet adres werkt één keer en maar een paar minuten. Wordt het geweigerd, begin dan opnieuw met de link bij stap 1. Voor Firefox en meer hulp, zie de [instructies]({help_url}).",
         "data": {
-          "redirect": "Adres waarop het inloggen eindigde"
+          "redirect": "Gekopieerd adres"
         },
         "data_description": {
-          "redirect": "Het volledige adres dat begint met `jumbo://callbacks/login?code=`."
+          "redirect": "Plak wat je hebt gekopieerd. Extra tekst rond het adres is geen probleem."
         }
       },
       "reauth_confirm": {
         "title": "Opnieuw inloggen bij Jumbo",
-        "description": "1. Open de [inlogpagina van Jumbo]({url}) op een computer, met de ontwikkelhulpmiddelen van je browser open op het tabblad **Netwerk**.\n2. Log in met je Jumbo-account.\n3. Het inloggen eindigt op een adres dat begint met `jumbo://callbacks/login?code=`, dat je browser niet kan openen. Zoek het op in het netwerktabblad (of in de console) en kopieer het volledige adres.\n4. Plak het adres hieronder.",
+        "description": "1. Open de [inlogpagina van Jumbo]({url}). Die opent in een nieuw tabblad. Gebruik Chrome of Edge op een computer.\n2. Druk in dat nieuwe tabblad op **F12** en klik op **Netwerk** in het paneel dat opent. Doe dit voordat je inlogt.\n3. Log in met je Jumbo-account. Na het inloggen lijkt de pagina niets te doen; dat klopt.\n4. Klik op het tabblad Netwerk met de rechtermuisknop op de laatste regel. Die is rood en begint met `login?code=`. Typ `code=` in het filtervak om hem sneller te vinden. Kies **Kopiëren** en dan **URL kopiëren**.\n5. Plak het hieronder.\n\nHet adres werkt één keer en maar een paar minuten. Wordt het geweigerd, begin dan opnieuw met de link bij stap 1. Voor Firefox en meer hulp, zie de [instructies]({help_url}).",
         "data": {
-          "redirect": "Adres waarop het inloggen eindigde"
+          "redirect": "Gekopieerd adres"
         },
         "data_description": {
-          "redirect": "Het volledige adres dat begint met `jumbo://callbacks/login?code=`."
+          "redirect": "Plak wat je hebt gekopieerd. Extra tekst rond het adres is geen probleem."
         }
       }
     },
     "error": {
       "invalid_auth": "Jumbo accepteerde dit adres niet. Log opnieuw in via de link hierboven en plak het nieuwe adres.",
+      "wrong_state": "Dit adres hoort bij een eerdere poging. Log opnieuw in via de link hierboven en plak het nieuwe adres.",
       "cannot_connect": "Kan geen verbinding maken met Jumbo.",
       "unknown": "Onverwachte fout."
     },
@@ -33,10 +34,52 @@
       "wrong_account": "Je bent ingelogd met een ander Jumbo-account. Log in met het account van dit item."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Jumbo-opties",
+        "data": {
+          "prefer_previously_bought": "Eerder gekochte producten voorrang geven"
+        },
+        "data_description": {
+          "prefer_previously_bought": "Als je een product op naam toevoegt, via de takenlijst of een actie, kies dan eerst een eerder gekocht product dat bij de naam past, voordat heel Jumbo wordt doorzocht."
+        }
+      }
+    }
+  },
   "entity": {
     "binary_sensor": {
       "minimum_order_amount_reached": {
         "name": "Minimaal bestelbedrag bereikt"
+      },
+      "order_editable": {
+        "name": "Bestelling aan te passen"
+      }
+    },
+    "event": {
+      "order": {
+        "name": "Bestelling",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "open": "Open",
+              "processing": "In behandeling",
+              "out_for_delivery": "Onderweg",
+              "ready_for_collection": "Klaar voor ophalen",
+              "delivered": "Bezorgd",
+              "collected": "Opgehaald",
+              "cancelled": "Geannuleerd",
+              "not_delivered": "Niet bezorgd",
+              "not_collected": "Niet opgehaald"
+            }
+          },
+          "order_id": {
+            "name": "Bestelnummer"
+          },
+          "status": {
+            "name": "Status"
+          }
+        }
       }
     },
     "sensor": {
@@ -77,6 +120,9 @@
       "next_order_delivery_end": {
         "name": "Einde bezorgmoment volgende bestelling"
       },
+      "editable_order_cutoff": {
+        "name": "Bestelling aan te passen tot"
+      },
       "next_order_total": {
         "name": "Totaal volgende bestelling"
       },
@@ -95,11 +141,17 @@
       },
       "last_order_total": {
         "name": "Totaal laatste bestelling"
+      },
+      "spent_this_month": {
+        "name": "Uitgegeven deze maand"
       }
     },
     "todo": {
       "basket": {
         "name": "Winkelmandje"
+      },
+      "shopping_list": {
+        "name": "Boodschappenlijst"
       }
     }
   },
@@ -121,6 +173,9 @@
     },
     "item_update_not_supported": {
       "message": "Items in het winkelmandje kunnen niet worden gewijzigd. Rond een item af of verwijder het om het uit het winkelmandje te halen."
+    },
+    "shopping_list_item_too_long": {
+      "message": "Een item op de boodschappenlijst mag maximaal 90 tekens lang zijn."
     }
   },
   "services": {
@@ -142,11 +197,15 @@
         },
         "name": {
           "name": "Naam",
-          "description": "De naam om op te zoeken; het eerste gevonden product wordt toegevoegd."
+          "description": "De naam om op te zoeken; de beste match wordt toegevoegd en de andere matches komen terug als alternatieven."
         },
         "quantity": {
           "name": "Aantal",
           "description": "Hoeveel er worden toegevoegd."
+        },
+        "prefer_previously_bought": {
+          "name": "Eerder gekochte producten voorrang geven",
+          "description": "Kies eerst een eerder gekocht product dat bij de naam past, voordat heel Jumbo wordt doorzocht. Standaard volgens de optie van de integratie."
         }
       }
     },

@@ -1,0 +1,73 @@
+---
+blueprint:
+  name: Jumbo order change reminder
+  description: >-
+    Reminds you a while before you can no longer change your next Jumbo order, so you can
+    still add what you forgot.
+  domain: automation
+  author: Erwin Douna
+  source_url: https://github.com/erwindouna/ha-jumbo/blob/main/blueprints/automation/jumbo/order_change_reminder.yaml
+  input:
+    cutoff_sensor:
+      name: Order changeable until
+      description: The "Order changeable until" sensor of your Jumbo account.
+      selector:
+        entity:
+          filter:
+            - integration: jumbo
+              domain: sensor
+              device_class: timestamp
+    editable_sensor:
+      name: Order changeable
+      description: The "Order changeable" binary sensor of your Jumbo account.
+      selector:
+        entity:
+          filter:
+            - integration: jumbo
+              domain: binary_sensor
+    hours_before:
+      name: Hours before
+      description: How many hours before the deadline to remind you.
+      default: 2
+      selector:
+        number:
+          min: 0.5
+          max: 48
+          step: 0.5
+          unit_of_measurement: h
+    actions:
+      name: Actions
+      description: >-
+        What to do, for example send a notification to your phone. The time of the deadline is
+        available as `{{ cutoff_time }}`.
+      default:
+        - action: persistent_notification.create
+          data:
+            title: Jumbo
+            message: >-
+              You can change your Jumbo order until {{ cutoff_time }}.
+      selector:
+        action: {}
+
+mode: single
+
+trigger_variables:
+  cutoff_sensor: !input cutoff_sensor
+  hours_before: !input hours_before
+
+triggers:
+  - trigger: template
+    value_template: >-
+      {% set cutoff = states(cutoff_sensor) | as_datetime(none) %}
+      {{ cutoff is not none
+         and cutoff - timedelta(hours=hours_before | float) <= now() < cutoff }}
+
+conditions:
+  - condition: state
+    entity_id: !input editable_sensor
+    state: "on"
+
+variables:
+  cutoff_time: "{{ (states(cutoff_sensor) | as_datetime | as_local).strftime('%H:%M') }}"
+
+actions: !input actions

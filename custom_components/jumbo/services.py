@@ -17,10 +17,13 @@ import probatio
 from .const import DOMAIN
 from .coordinator import JumboConfigEntry
 from .helpers import (
+    ProductMatch,
     async_find_product,
     async_get_product,
     async_get_product_detail,
+    async_match_product,
     jumbo_errors,
+    prefers_previously_bought,
     product_detail_to_json,
     product_to_json,
 )
@@ -43,6 +46,7 @@ class JumboServiceArgument(StrEnum):
     BARCODE = "barcode"
     NAME = "name"
     QUANTITY = "quantity"
+    PREFER_PREVIOUSLY_BOUGHT = "prefer_previously_bought"
     QUERY = "query"
     LIMIT = "limit"
 
@@ -59,6 +63,9 @@ ADD_PRODUCT_SCHEMA = probatio.All(
             probatio.Optional(JumboServiceArgument.QUANTITY, default=1): probatio.All(
                 probatio.Coerce(int), probatio.Range(min=1, max=99)
             ),
+            probatio.Optional(
+                JumboServiceArgument.PREFER_PREVIOUSLY_BOUGHT
+            ): cv.boolean,
         }
     ),
     probatio.ExactlyOne(
@@ -110,22 +117,36 @@ async def _async_add_product(call: ServiceCall) -> ServiceResponse:
     entry = _entry(call)
     data = entry.runtime_data
     with jumbo_errors(call.hass, entry):
-        product = (
-            await async_get_product(data.client, call.data[JumboServiceArgument.SKU])
-            if JumboServiceArgument.SKU in call.data
-            else await async_find_product(
-                data.client,
-                call.data.get(JumboServiceArgument.BARCODE)
-                or call.data[JumboServiceArgument.NAME],
+        if JumboServiceArgument.NAME in call.data:
+            match = await async_match_product(
+                entry,
+                call.data[JumboServiceArgument.NAME],
+                prefer_previously_bought=call.data.get(
+                    JumboServiceArgument.PREFER_PREVIOUSLY_BOUGHT,
+                    prefers_previously_bought(entry),
+                ),
             )
-        )
+        elif JumboServiceArgument.SKU in call.data:
+            match = ProductMatch(
+                product=await async_get_product(
+                    data.client, call.data[JumboServiceArgument.SKU]
+                )
+            )
+        else:
+            match = ProductMatch(
+                product=await async_find_product(
+                    data.client, call.data[JumboServiceArgument.BARCODE]
+                )
+            )
         basket = await data.basket.async_add_product(
-            product.sku, call.data[JumboServiceArgument.QUANTITY]
+            match.product.sku, call.data[JumboServiceArgument.QUANTITY]
         )
-    line = basket.line_for_sku(product.sku)
+    line = basket.line_for_sku(match.product.sku)
     return {
-        "product": product_to_json(product),
+        "product": product_to_json(match.product),
         "quantity": int(line.quantity) if line else 0,
+        "previously_bought": match.previously_bought,
+        "alternatives": [product_to_json(product) for product in match.alternatives],
     }
 
 
