@@ -102,9 +102,9 @@ Home Assistant never switches the Jumbo app between the shopping list and online
 
 ### Updates
 
-The basket and the shopping list are read every 5 minutes. Orders are read every 30 minutes, every 15 minutes while there is an
-order you can still change, and every 5 minutes while an order is being processed or on its way. Changes
-you make through Home Assistant show at once.
+The basket and the shopping list are read every 5 minutes. Orders are read every 30 minutes, every 15
+minutes while there is an order you can still change, and every 5 minutes while an order is being processed
+or on its way. Changes you make through Home Assistant show at once.
 
 ## Actions
 
