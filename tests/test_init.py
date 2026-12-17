@@ -59,7 +59,7 @@ async def test_refreshed_tokens_are_stored(
     assert mock_config_entry.data == {CONF_TOKEN: new_tokens.to_dict()}
 
 
-@pytest.mark.parametrize("method", ["get_basket", "get_orders"])
+@pytest.mark.parametrize("method", ["get_basket", "get_orders", "get_shopping_list"])
 @pytest.mark.parametrize(
     ("side_effect", "state"),
     [

@@ -1,7 +1,9 @@
 """Config flow for the Jumbo integration."""
 
 from collections.abc import Mapping
+import re
 from typing import TYPE_CHECKING, Any
+from urllib.parse import unquote
 
 from aiojumbo import (
     AuthorizationRequest,
@@ -15,14 +17,32 @@ from aiojumbo import (
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_TOKEN
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
-from homeassistant.helpers.selector import TextSelector
+from homeassistant.helpers.selector import TextSelector, TextSelectorConfig
 import probatio
 
 from .const import DOMAIN, LOGGER
 
 CONF_REDIRECT = "redirect"
+HELP_URL = "https://github.com/erwindouna/ha-jumbo#logging-in"
 
-STEP_LOGIN_SCHEMA = probatio.Schema({probatio.Required(CONF_REDIRECT): TextSelector()})
+STEP_LOGIN_SCHEMA = probatio.Schema(
+    {probatio.Required(CONF_REDIRECT): TextSelector(TextSelectorConfig(multiline=True))}
+)
+
+_PARAMETER = r"[?&]{}=([^&#\s'\"<>]+)"
+_CODE = re.compile(_PARAMETER.format("code"))
+_STATE = re.compile(_PARAMETER.format("state"))
+
+
+def _code_and_state(pasted: str) -> tuple[str, str | None]:
+    """Find the login code in whatever was copied from the browser.
+
+    Without an address in the text, the text itself is taken as the code.
+    """
+    if (code := _CODE.search(pasted)) is None:
+        return pasted.strip().strip("'\"`"), None
+    state = _STATE.search(pasted)
+    return unquote(code[1]), unquote(state[1]) if state else None
 
 
 class JumboConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -38,11 +58,13 @@ class JumboConfigFlow(ConfigFlow, domain=DOMAIN):
         """Finish the login with the address the browser ended on."""
         if TYPE_CHECKING:
             assert self._request is not None
+        code, state = _code_and_state(user_input[CONF_REDIRECT])
+        if state is not None and state != self._request.state:
+            errors["base"] = "wrong_state"
+            return None
         try:
             tokens = await async_request_tokens(
-                async_get_clientsession(self.hass),
-                self._request,
-                user_input[CONF_REDIRECT],
+                async_get_clientsession(self.hass), self._request, code
             )
         except JumboAuthenticationError:
             # A code can be used once; the next attempt needs a new login
@@ -68,7 +90,7 @@ class JumboConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id=step_id,
             data_schema=STEP_LOGIN_SCHEMA,
-            description_placeholders={"url": self._request.url},
+            description_placeholders={"url": self._request.url, "help_url": HELP_URL},
             errors=errors,
         )
 

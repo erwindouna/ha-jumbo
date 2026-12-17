@@ -41,6 +41,7 @@ ORDER_SENSORS = [
 ]
 
 
+@pytest.mark.freeze_time("2026-12-17 12:00:00+00:00")
 @pytest.mark.usefixtures("mock_jumbo")
 async def test_sensors(
     hass: HomeAssistant,
