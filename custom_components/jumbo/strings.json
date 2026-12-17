@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Log in at Jumbo",
-        "description": "1. Open the [Jumbo login page]({url}) in Chrome or Edge on a computer.\n2. Press **F12** and click **Network** in the panel that opens.\n3. Log in with your Jumbo account. After logging in the page seems to do nothing; that is expected.\n4. In the list on the Network tab, right-click the last row. It is shown in red and starts with `login?code=`. Choose **Copy** and then **Copy URL**.\n5. Paste it below.\n\nThe address works once and only for a few minutes. If it is refused, start again with the link in step 1. In another browser, look on its network tab for the address that starts with `jumbo://callbacks/login?code=`.",
+        "description": "1. Open the [Jumbo login page]({url}). It opens in a new tab. Use Chrome or Edge on a computer.\n2. In that new tab, press **F12** and click **Network** in the panel that opens. Do this before you log in.\n3. Log in with your Jumbo account. After logging in the page seems to do nothing; that is expected.\n4. On the Network tab, right-click the last row. It is shown in red and starts with `login?code=`. Typing `code=` in the filter box helps find it. Choose **Copy** and then **Copy URL**.\n5. Paste it below.\n\nThe address works once and only for a few minutes. If it is refused, start again with the link in step 1. For Firefox and other help, see the [instructions](https://github.com/erwindouna/ha-jumbo#logging-in).",
         "data": {
           "redirect": "Copied address"
         },
@@ -13,7 +13,7 @@
       },
       "reauth_confirm": {
         "title": "Log in at Jumbo again",
-        "description": "1. Open the [Jumbo login page]({url}) in Chrome or Edge on a computer.\n2. Press **F12** and click **Network** in the panel that opens.\n3. Log in with your Jumbo account. After logging in the page seems to do nothing; that is expected.\n4. In the list on the Network tab, right-click the last row. It is shown in red and starts with `login?code=`. Choose **Copy** and then **Copy URL**.\n5. Paste it below.\n\nThe address works once and only for a few minutes. If it is refused, start again with the link in step 1. In another browser, look on its network tab for the address that starts with `jumbo://callbacks/login?code=`.",
+        "description": "1. Open the [Jumbo login page]({url}). It opens in a new tab. Use Chrome or Edge on a computer.\n2. In that new tab, press **F12** and click **Network** in the panel that opens. Do this before you log in.\n3. Log in with your Jumbo account. After logging in the page seems to do nothing; that is expected.\n4. On the Network tab, right-click the last row. It is shown in red and starts with `login?code=`. Typing `code=` in the filter box helps find it. Choose **Copy** and then **Copy URL**.\n5. Paste it below.\n\nThe address works once and only for a few minutes. If it is refused, start again with the link in step 1. For Firefox and other help, see the [instructions](https://github.com/erwindouna/ha-jumbo#logging-in).",
         "data": {
           "redirect": "Copied address"
         },
