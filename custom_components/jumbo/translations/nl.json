@@ -51,6 +51,9 @@
     "binary_sensor": {
       "minimum_order_amount_reached": {
         "name": "Minimaal bestelbedrag bereikt"
+      },
+      "order_editable": {
+        "name": "Bestelling aan te passen"
       }
     },
     "sensor": {
@@ -90,6 +93,9 @@
       },
       "next_order_delivery_end": {
         "name": "Einde bezorgmoment volgende bestelling"
+      },
+      "editable_order_cutoff": {
+        "name": "Bestelling aan te passen tot"
       },
       "next_order_total": {
         "name": "Totaal volgende bestelling"

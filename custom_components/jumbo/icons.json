@@ -6,6 +6,12 @@
         "state": {
           "off": "mdi:cart-remove"
         }
+      },
+      "order_editable": {
+        "default": "mdi:pencil",
+        "state": {
+          "off": "mdi:pencil-off"
+        }
       }
     },
     "sensor": {
@@ -14,6 +20,9 @@
       },
       "basket_total": {
         "default": "mdi:cart-variant"
+      },
+      "editable_order_cutoff": {
+        "default": "mdi:clock-alert-outline"
       },
       "last_order_date": {
         "default": "mdi:calendar-check"

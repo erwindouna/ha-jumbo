@@ -15,6 +15,8 @@ orders as sensors, actions for automations and a shop card for your dashboard.
 - Shows the shopping list of the Jumbo app as a to-do list, to tick off in the store.
 - Follows your next order: status, delivery slot, total and, on the day of a home delivery, the expected
   time of arrival.
+- Tells you until when you can still change your order, with a blueprint that reminds you before the
+  deadline.
 - Shows the date and total of your last order.
 - Keeps track of what you spend on online orders, per day, for statistics graphs.
 - Adds a dashboard card to search products (with images), browse what you bought before and your lists,
@@ -99,6 +101,8 @@ All entities belong to one service device named after the config entry.
 | Basket products | Sensor | The number of different products in your basket. |
 | Basket total | Sensor | What the basket costs, in euros. |
 | Minimum order amount reached | Binary sensor | Whether the basket is large enough for home delivery. |
+| Order changeable | Binary sensor | Whether you can still change your first open order. Turns off at the deadline. |
+| Order changeable until | Sensor | The deadline to change your first open order. |
 | Next order status | Sensor | The status of your next order, for example open or ready for delivery. |
 | Next order delivery start | Sensor | The start of the delivery or collection slot. |
 | Next order delivery end | Sensor | The end of the delivery or collection slot. |
@@ -113,6 +117,9 @@ All entities belong to one service device named after the config entry.
 The next order is the order that is being processed or on its way; without one, it is the first order
 you can still change. The expected arrival and the stops ahead are only known shortly before and during a
 home delivery.
+
+The first open order is the first order you have placed that has not been processed yet. Jumbo starts
+processing it at the deadline; until then you can change it in the Jumbo app or on the website.
 
 ### Spending statistics
 
@@ -226,6 +233,29 @@ in my Jumbo basket" or "When does my groceries delivery arrive?".
 
 The tools only change the basket. They cannot place, change or cancel orders; do that in the Jumbo app.
 
+## Blueprints
+
+### Order change reminder
+
+[![Import the blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Ferwindouna%2Fha-jumbo%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fjumbo%2Forder_change_reminder.yaml)
+
+[`order_change_reminder.yaml`](blueprints/automation/jumbo/order_change_reminder.yaml) runs your actions a
+set number of hours (default 2) before the deadline to change your order, while the order can still be
+changed. Choose the **Order changeable until** sensor and the **Order changeable** binary sensor of your
+account, and what to do, for example a notification to your phone. By default it creates a
+notification in Home Assistant. The time of the deadline is available as `{{ cutoff_time }}`:
+
+```yaml
+action: notify.mobile_app_your_phone
+data:
+  title: Jumbo
+  message: "Anything to add? You can change your order until {{ cutoff_time }}."
+```
+
+To import it by hand, go to **Settings** > **Automations & scenes** > **Blueprints** > **Import blueprint**
+and paste `https://github.com/erwindouna/ha-jumbo/blob/main/blueprints/automation/jumbo/order_change_reminder.yaml`.
+
+## Dashboard card
 
 ![Searching products in the card](docs/images/card-search.png)
 

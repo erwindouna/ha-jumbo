@@ -66,8 +66,20 @@ class JumboOrders:
     """The orders the entities are built on."""
 
     next_order: OrderSummary | None
+    editable_order: OrderSummary | None
     eta: OrderEta | None
     last_order: OrderSummary | None
+
+    @property
+    def editable_order_cutoff(self) -> datetime | None:
+        """Return the deadline to change the first open order."""
+        if (
+            self.editable_order is None
+            or self.editable_order.reservation is None
+            or not self.editable_order.reservation.cutoff_date_time
+        ):
+            return None
+        return dt_util.parse_datetime(self.editable_order.reservation.cutoff_date_time)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -356,9 +368,8 @@ class JumboOrdersCoordinator(JumboCoordinator[JumboOrders]):
 
     async def _async_fetch(self) -> JumboOrders:
         processing = await self._async_next_processing_order()
-        next_order = processing or await self._async_first_order(
-            OrderStatusCategory.OPEN
-        )
+        editable = await self._async_first_order(OrderStatusCategory.OPEN)
+        next_order = processing or editable
         eta = (
             await self.client.get_order_eta(processing.order_id)
             if processing is not None
@@ -378,6 +389,7 @@ class JumboOrdersCoordinator(JumboCoordinator[JumboOrders]):
 
         return JumboOrders(
             next_order=next_order,
+            editable_order=editable,
             eta=eta,
             last_order=next(
                 (
