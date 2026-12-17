@@ -62,8 +62,9 @@ repos:
         name: ✅ Check YAML files
         language: system
         types: [yaml]
-        # Blueprints use the !input tag of Home Assistant
-        entry: uv run check-yaml --unsafe
+        # Blueprints use the !input tag of Home Assistant; yamllint checks them
+        exclude: ^blueprints/
+        entry: uv run check-yaml
       - id: codespell
         name: ✅ Check code for common misspellings
         language: system
