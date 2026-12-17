@@ -67,7 +67,8 @@ async def test_refreshed_tokens_are_stored(
 
 
 @pytest.mark.parametrize(
-    "method", ["get_basket", "get_orders", "get_earlier_bought_products"]
+    "method",
+    ["get_basket", "get_orders", "get_earlier_bought_products", "get_shopping_list"],
 )
 @pytest.mark.parametrize(
     ("side_effect", "state"),
