@@ -30,6 +30,7 @@ from .const import (
 )
 
 CLOSED_ORDERS_LIMIT = 5
+PROCESSING_ORDERS_LIMIT = 5
 UNFULFILLED_STATUSES = {OrderStatus.CANCELLED, OrderStatus.REJECTED}
 
 
@@ -166,8 +167,15 @@ class JumboOrdersCoordinator(JumboCoordinator[JumboOrders]):
         page = await self.client.get_orders(status_category, limit=1)
         return next(iter(page.orders), None)
 
+    async def _async_next_processing_order(self) -> OrderSummary | None:
+        # Processing orders come latest delivery first; the next one is the last
+        page = await self.client.get_orders(
+            OrderStatusCategory.PROCESSING, limit=PROCESSING_ORDERS_LIMIT
+        )
+        return page.orders[-1] if page.orders else None
+
     async def _async_fetch(self) -> JumboOrders:
-        processing = await self._async_first_order(OrderStatusCategory.PROCESSING)
+        processing = await self._async_next_processing_order()
         next_order = processing or await self._async_first_order(
             OrderStatusCategory.OPEN
         )
