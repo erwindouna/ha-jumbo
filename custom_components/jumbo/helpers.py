@@ -111,17 +111,15 @@ async def async_match_product(
     return ProductMatch(product=found[0], alternatives=found[1 : MAX_ALTERNATIVES + 1])
 
 
-async def async_resolve_product(entry: JumboConfigEntry, text: str) -> Product:
+async def async_resolve_product(entry: JumboConfigEntry, text: str) -> ProductMatch:
     """Return the product for free text: a SKU, a barcode or a name."""
     if SKU_PATTERN.fullmatch(text) and (
         products := await entry.runtime_data.client.get_products([text])
     ):
-        return products[0]
-    return (
-        await async_match_product(
-            entry, text, prefer_previously_bought=prefers_previously_bought(entry)
-        )
-    ).product
+        return ProductMatch(product=products[0])
+    return await async_match_product(
+        entry, text, prefer_previously_bought=prefers_previously_bought(entry)
+    )
 
 
 def product_to_json(product: Product) -> dict[str, Any]:

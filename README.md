@@ -144,7 +144,25 @@ Example: add bread and tell which one was picked.
       Added {{ added.product.title }}{{ " (bought before)" if added.previously_bought }}.
 ```
 
-## Dashboard card
+## Voice assistants
+
+Each Jumbo account offers tools to conversation agents that work with an LLM (for example OpenAI,
+Anthropic, Google Generative AI or Ollama). Open the agent under **Settings > Devices & services**,
+choose **Configure** and select the Jumbo account (it is listed with the title of the entry) under
+**Control Home Assistant**, next to or instead of Assist. Then ask, for example, "Put two cartons of milk
+in my Jumbo basket" or "When does my groceries delivery arrive?".
+
+| Tool | What it does |
+| --- | --- |
+| `search_products` | Searches Jumbo's products. |
+| `get_basket` | Reads the basket with quantities, prices and the total. |
+| `add_product` | Adds a product by name, barcode or SKU; matches products you bought before first, like the to-do list. |
+| `remove_product` | Removes a product, or a number of it, from the basket by its title or SKU. When the name fits more than one product, the agent asks which one. |
+| `get_next_delivery` | Reads the status, slot, "change until" time, total and expected arrival of the next order. |
+| `get_previously_bought` | Reads the products you bought before, most bought first, optionally only those that match a name. |
+
+The tools only change the basket. They cannot place, change or cancel orders; do that in the Jumbo app.
+
 
 ![Searching products in the card](docs/images/card-search.png)
 

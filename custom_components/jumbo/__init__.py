@@ -16,6 +16,7 @@ from .coordinator import (
     JumboEarlierBoughtCoordinator,
     JumboOrdersCoordinator,
 )
+from .llm_api import async_register_llm_api
 from .services import async_setup_services
 from .websocket_api import async_setup_websocket_api
 
@@ -59,6 +60,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> boo
         client=client, basket=basket, orders=orders, earlier_bought=earlier_bought
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(async_register_llm_api(hass, entry))
     return True
 
 
