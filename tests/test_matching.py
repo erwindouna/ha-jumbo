@@ -45,6 +45,4 @@ PRODUCTS = [
 )
 def test_match_previously_bought(name: str, skus: list[str]) -> None:
     """Test which products bought before match a name, best first."""
-    assert [
-        product.sku for product in match_previously_bought(PRODUCTS, name)
-    ] == skus
+    assert [product.sku for product in match_previously_bought(PRODUCTS, name)] == skus
