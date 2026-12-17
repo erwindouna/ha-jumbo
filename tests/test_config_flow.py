@@ -29,9 +29,25 @@ NEW_TOKENS = Tokens(
 )
 
 
+@pytest.mark.parametrize(
+    "pasted",
+    [
+        pytest.param(REDIRECT, id="address"),
+        pytest.param(f"  '{REDIRECT}'\n", id="quoted_with_whitespace"),
+        pytest.param(f"Request URL {REDIRECT} failed", id="surrounding_text"),
+        pytest.param(
+            "jumbo://callbacks/login?state=state-1&code=code-1", id="state_first"
+        ),
+        pytest.param("jumbo://callbacks/login?code=code-1", id="no_state"),
+        pytest.param(" code-1 ", id="code_only"),
+        pytest.param('"code-1"', id="quoted_code"),
+    ],
+)
 @pytest.mark.usefixtures("mock_setup_entry")
-async def test_user_flow(hass: HomeAssistant, mock_login: AsyncMock) -> None:
-    """Test logging in and creating the entry."""
+async def test_user_flow(
+    hass: HomeAssistant, mock_login: AsyncMock, pasted: str
+) -> None:
+    """Test logging in with what can be copied from the browser."""
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
     )
@@ -41,14 +57,39 @@ async def test_user_flow(hass: HomeAssistant, mock_login: AsyncMock) -> None:
     assert result["description_placeholders"] == {"url": AUTHORIZATION_REQUEST.url}
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_REDIRECT: REDIRECT}
+        result["flow_id"], {CONF_REDIRECT: pasted}
     )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Jumbo"
     assert result["data"] == {CONF_TOKEN: TOKENS.to_dict()}
     assert result["result"].unique_id == CUSTOMER_ID
-    assert mock_login.await_args.args[1:] == (AUTHORIZATION_REQUEST, REDIRECT)
+    assert mock_login.await_args.args[1:] == (AUTHORIZATION_REQUEST, "code-1")
+
+
+@pytest.mark.usefixtures("mock_setup_entry")
+async def test_user_flow_address_of_earlier_attempt(
+    hass: HomeAssistant, mock_login: AsyncMock
+) -> None:
+    """Test an address of another login is refused without using up the login."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {CONF_REDIRECT: "jumbo://callbacks/login?code=code-0&state=state-0"},
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "wrong_state"}
+    assert result["description_placeholders"] == {"url": AUTHORIZATION_REQUEST.url}
+    mock_login.assert_not_awaited()
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_REDIRECT: REDIRECT}
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
 
 
 @pytest.mark.parametrize(
