@@ -1,0 +1,196 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Inloggen bij Jumbo",
+        "description": "1. Open de [inlogpagina van Jumbo]({url}) op een computer, met de ontwikkelhulpmiddelen van je browser open op het tabblad **Netwerk**.\n2. Log in met je Jumbo-account.\n3. Het inloggen eindigt op een adres dat begint met `jumbo://callbacks/login?code=`, dat je browser niet kan openen. Zoek het op in het netwerktabblad (of in de console) en kopieer het volledige adres.\n4. Plak het adres hieronder.",
+        "data": {
+          "redirect": "Adres waarop het inloggen eindigde"
+        },
+        "data_description": {
+          "redirect": "Het volledige adres dat begint met `jumbo://callbacks/login?code=`."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Opnieuw inloggen bij Jumbo",
+        "description": "1. Open de [inlogpagina van Jumbo]({url}) op een computer, met de ontwikkelhulpmiddelen van je browser open op het tabblad **Netwerk**.\n2. Log in met je Jumbo-account.\n3. Het inloggen eindigt op een adres dat begint met `jumbo://callbacks/login?code=`, dat je browser niet kan openen. Zoek het op in het netwerktabblad (of in de console) en kopieer het volledige adres.\n4. Plak het adres hieronder.",
+        "data": {
+          "redirect": "Adres waarop het inloggen eindigde"
+        },
+        "data_description": {
+          "redirect": "Het volledige adres dat begint met `jumbo://callbacks/login?code=`."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Jumbo accepteerde dit adres niet. Log opnieuw in via de link hierboven en plak het nieuwe adres.",
+      "cannot_connect": "Kan geen verbinding maken met Jumbo.",
+      "unknown": "Onverwachte fout."
+    },
+    "abort": {
+      "already_configured": "Dit Jumbo-account is al ingesteld.",
+      "reauth_successful": "Opnieuw ingelogd.",
+      "wrong_account": "Je bent ingelogd met een ander Jumbo-account. Log in met het account van dit item."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "minimum_order_amount_reached": {
+        "name": "Minimaal bestelbedrag bereikt"
+      }
+    },
+    "sensor": {
+      "basket_lines": {
+        "name": "Producten in winkelmandje",
+        "unit_of_measurement": "producten"
+      },
+      "basket_total": {
+        "name": "Totaal winkelmandje"
+      },
+      "next_order_status": {
+        "name": "Status volgende bestelling",
+        "state": {
+          "allocated_to_van": "In de bezorgwagen",
+          "cancelled": "Geannuleerd",
+          "completed": "Afgerond",
+          "dispatched": "Onderweg",
+          "new": "Nieuw",
+          "open": "Open",
+          "placed": "Geplaatst",
+          "planned_but_not_picked": "Ingepland",
+          "ready_for_delivery": "Klaar voor bezorging",
+          "rejected": "Afgewezen",
+          "retrieval_in_progress": "Wordt opgehaald",
+          "review_with_customer": "Controle nodig",
+          "uncollected": "Niet opgehaald",
+          "waiting_customer": "Wacht op klant",
+          "no_initial_approval_received_before_cutoff": "Niet op tijd goedgekeurd",
+          "no_update_approval_received_before_cutoff": "Wijziging niet op tijd goedgekeurd",
+          "on_hold_for_initial_approval": "Wacht op goedkeuring",
+          "on_hold_for_update_approval": "Wijziging wacht op goedkeuring",
+          "unknown": "Onbekend"
+        }
+      },
+      "next_order_delivery_start": {
+        "name": "Begin bezorgmoment volgende bestelling"
+      },
+      "next_order_delivery_end": {
+        "name": "Einde bezorgmoment volgende bestelling"
+      },
+      "next_order_total": {
+        "name": "Totaal volgende bestelling"
+      },
+      "next_order_expected_arrival_start": {
+        "name": "Volgende bestelling verwacht vanaf"
+      },
+      "next_order_expected_arrival_end": {
+        "name": "Volgende bestelling verwacht tot"
+      },
+      "next_order_stops_ahead": {
+        "name": "Stops voor volgende bestelling",
+        "unit_of_measurement": "stops"
+      },
+      "last_order_date": {
+        "name": "Datum laatste bestelling"
+      },
+      "last_order_total": {
+        "name": "Totaal laatste bestelling"
+      }
+    },
+    "todo": {
+      "basket": {
+        "name": "Winkelmandje"
+      }
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "Jumbo accepteert de login niet meer. Log opnieuw in."
+    },
+    "cannot_connect": {
+      "message": "Kan geen verbinding maken met Jumbo."
+    },
+    "request_refused": {
+      "message": "Jumbo heeft het verzoek geweigerd."
+    },
+    "product_not_found": {
+      "message": "Geen product gevonden voor {product}."
+    },
+    "product_not_in_basket": {
+      "message": "Product {product} zit niet in het winkelmandje."
+    },
+    "item_update_not_supported": {
+      "message": "Items in het winkelmandje kunnen niet worden gewijzigd. Rond een item af of verwijder het om het uit het winkelmandje te halen."
+    }
+  },
+  "services": {
+    "add_product": {
+      "name": "Product toevoegen",
+      "description": "Voegt een product toe aan het winkelmandje. Geef precies één van SKU, barcode of naam op.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo-account",
+          "description": "Het Jumbo-account om te gebruiken."
+        },
+        "sku": {
+          "name": "SKU",
+          "description": "De SKU van het product."
+        },
+        "barcode": {
+          "name": "Barcode",
+          "description": "De barcode (EAN) van het product."
+        },
+        "name": {
+          "name": "Naam",
+          "description": "De naam om op te zoeken; het eerste gevonden product wordt toegevoegd."
+        },
+        "quantity": {
+          "name": "Aantal",
+          "description": "Hoeveel er worden toegevoegd."
+        }
+      }
+    },
+    "remove_product": {
+      "name": "Product verwijderen",
+      "description": "Verwijdert een product uit het winkelmandje.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo-account",
+          "description": "Het Jumbo-account om te gebruiken."
+        },
+        "sku": {
+          "name": "SKU",
+          "description": "De SKU van het product dat wordt verwijderd."
+        }
+      }
+    },
+    "empty_basket": {
+      "name": "Winkelmandje legen",
+      "description": "Verwijdert alle producten uit het winkelmandje.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo-account",
+          "description": "Het Jumbo-account om te gebruiken."
+        }
+      }
+    },
+    "search_products": {
+      "name": "Producten zoeken",
+      "description": "Zoekt in de producten van Jumbo.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo-account",
+          "description": "Het Jumbo-account om te gebruiken."
+        },
+        "query": {
+          "name": "Zoekterm",
+          "description": "Waarnaar wordt gezocht."
+        },
+        "limit": {
+          "name": "Limiet",
+          "description": "Het maximale aantal producten in het resultaat."
+        }
+      }
+    }
+  }
+}

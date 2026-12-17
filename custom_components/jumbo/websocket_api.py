@@ -1,0 +1,300 @@
+"""Websocket commands for the Jumbo dashboard card."""
+
+from collections.abc import Callable, Coroutine
+from functools import wraps
+from typing import Any
+
+from aiojumbo import JumboAuthenticationError, JumboConnectionError, JumboError
+from homeassistant.components import websocket_api
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import VolDictType
+import probatio
+
+from .const import DOMAIN
+from .coordinator import JumboConfigEntry
+from .helpers import basket_to_json, product_to_json
+
+ERR_AUTH_FAILED = "auth_failed"
+ERR_INVALID = "invalid"
+ERR_NOT_FOUND = "not_found"
+ERR_UNAVAILABLE = "unavailable"
+
+DEFAULT_PAGE_SIZE = 24
+MAX_PAGE_SIZE = 100
+
+PAGE_SCHEMA: VolDictType = {
+    probatio.Optional("offset", default=0): probatio.All(int, probatio.Range(min=0)),
+    probatio.Optional("limit", default=DEFAULT_PAGE_SIZE): probatio.All(
+        int, probatio.Range(min=1, max=MAX_PAGE_SIZE)
+    ),
+}
+
+type JumboCommandHandler = Callable[
+    [HomeAssistant, websocket_api.ActiveConnection, dict[str, Any], JumboConfigEntry],
+    Coroutine[Any, Any, None],
+]
+
+
+@callback
+def _async_get_entry(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> JumboConfigEntry | None:
+    """Return the loaded config entry of a command, or answer with an error."""
+    entry: JumboConfigEntry | None = hass.config_entries.async_get_entry(
+        msg["entry_id"]
+    )
+    if entry is None or entry.domain != DOMAIN:
+        connection.send_error(msg["id"], ERR_NOT_FOUND, "Config entry not found")
+        return None
+    if entry.state is not ConfigEntryState.LOADED:
+        connection.send_error(msg["id"], ERR_UNAVAILABLE, "Config entry not loaded")
+        return None
+    return entry
+
+
+def _with_entry(
+    func: JumboCommandHandler,
+) -> Callable[
+    [HomeAssistant, websocket_api.ActiveConnection, dict[str, Any]],
+    Coroutine[Any, Any, None],
+]:
+    """Pass the config entry to a command and answer the errors of Jumbo."""
+
+    @wraps(func)
+    async def wrapper(
+        hass: HomeAssistant,
+        connection: websocket_api.ActiveConnection,
+        msg: dict[str, Any],
+    ) -> None:
+        if (entry := _async_get_entry(hass, connection, msg)) is None:
+            return
+        try:
+            await func(hass, connection, msg, entry)
+        except JumboAuthenticationError:
+            entry.async_start_reauth(hass)
+            connection.send_error(
+                msg["id"], ERR_AUTH_FAILED, "Jumbo no longer accepts the login"
+            )
+        except JumboConnectionError:
+            connection.send_error(msg["id"], ERR_UNAVAILABLE, "Jumbo is not reachable")
+        except JumboError as err:
+            connection.send_error(msg["id"], ERR_INVALID, str(err))
+
+    return wrapper
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "jumbo/search",
+        probatio.Required("entry_id"): cv.string,
+        probatio.Required("query"): cv.string,
+        **PAGE_SCHEMA,
+    }
+)
+@websocket_api.async_response
+@_with_entry
+async def ws_search(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    entry: JumboConfigEntry,
+) -> None:
+    """Search products."""
+    result = await entry.runtime_data.client.search(
+        msg["query"], offset=msg["offset"], limit=msg["limit"]
+    )
+    connection.send_result(
+        msg["id"],
+        {
+            "products": [product_to_json(product) for product in result.products],
+            "total": result.count,
+        },
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "jumbo/suggestions",
+        probatio.Required("entry_id"): cv.string,
+        probatio.Required("query"): cv.string,
+    }
+)
+@websocket_api.async_response
+@_with_entry
+async def ws_suggestions(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    entry: JumboConfigEntry,
+) -> None:
+    """Suggest search terms."""
+    result = await entry.runtime_data.client.get_search_suggestions(msg["query"])
+    connection.send_result(
+        msg["id"], {"suggestions": [keyword.query for keyword in result.keywords]}
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "jumbo/basket/subscribe",
+        probatio.Required("entry_id"): cv.string,
+    }
+)
+@callback
+def ws_basket_subscribe(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Send the basket now and on every change."""
+    if (entry := _async_get_entry(hass, connection, msg)) is None:
+        return
+    coordinator = entry.runtime_data.basket
+
+    @callback
+    def send_basket() -> None:
+        connection.send_message(
+            websocket_api.event_message(msg["id"], basket_to_json(coordinator.data))
+        )
+
+    connection.subscriptions[msg["id"]] = coordinator.async_add_listener(send_basket)
+    connection.send_result(msg["id"])
+    send_basket()
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "jumbo/basket/set_quantity",
+        probatio.Required("entry_id"): cv.string,
+        probatio.Required("sku"): cv.string,
+        probatio.Required("quantity"): probatio.All(int, probatio.Range(min=0, max=99)),
+    }
+)
+@websocket_api.async_response
+@_with_entry
+async def ws_basket_set_quantity(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    entry: JumboConfigEntry,
+) -> None:
+    """Set how many of a product are in the basket."""
+    basket = await entry.runtime_data.basket.async_set_quantity(
+        msg["sku"], msg["quantity"]
+    )
+    connection.send_result(msg["id"], basket_to_json(basket))
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "jumbo/earlier_bought",
+        probatio.Required("entry_id"): cv.string,
+        **PAGE_SCHEMA,
+    }
+)
+@websocket_api.async_response
+@_with_entry
+async def ws_earlier_bought(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    entry: JumboConfigEntry,
+) -> None:
+    """Return the products the customer bought before."""
+    result = await entry.runtime_data.client.get_earlier_bought_products(
+        offset=msg["offset"], limit=msg["limit"]
+    )
+    connection.send_result(
+        msg["id"],
+        {
+            "products": [product_to_json(product) for product in result.products],
+            "total": (
+                len(result.products)
+                if result.products_count is None
+                else result.products_count
+            ),
+        },
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "jumbo/lists",
+        probatio.Required("entry_id"): cv.string,
+    }
+)
+@websocket_api.async_response
+@_with_entry
+async def ws_lists(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    entry: JumboConfigEntry,
+) -> None:
+    """Return the product lists of the customer, favourites first."""
+    result = await entry.runtime_data.client.get_product_lists()
+    connection.send_result(
+        msg["id"],
+        {
+            "lists": [
+                {
+                    "id": product_list.id,
+                    "title": product_list.title,
+                    "product_count": product_list.products_count,
+                }
+                for product_list in (
+                    *result.favourite_lists.items,
+                    *result.customer_lists.items,
+                )
+            ]
+        },
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "jumbo/list",
+        probatio.Required("entry_id"): cv.string,
+        probatio.Required("list_id"): cv.string,
+        **PAGE_SCHEMA,
+    }
+)
+@websocket_api.async_response
+@_with_entry
+async def ws_list(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    entry: JumboConfigEntry,
+) -> None:
+    """Return a page of the products on a product list."""
+    result = await entry.runtime_data.client.get_product_list(
+        msg["list_id"], offset=msg["offset"], limit=msg["limit"]
+    )
+    products = [product_to_json(item.product) for item in result.items if item.product]
+    connection.send_result(
+        msg["id"],
+        {
+            "title": result.title,
+            "products": products,
+            "total": (
+                len(products)
+                if result.products_count is None
+                else result.products_count
+            ),
+        },
+    )
+
+
+@callback
+def async_setup_websocket_api(hass: HomeAssistant) -> None:
+    """Register the websocket commands."""
+    websocket_api.async_register_command(hass, ws_search)
+    websocket_api.async_register_command(hass, ws_suggestions)
+    websocket_api.async_register_command(hass, ws_basket_subscribe)
+    websocket_api.async_register_command(hass, ws_basket_set_quantity)
+    websocket_api.async_register_command(hass, ws_earlier_bought)
+    websocket_api.async_register_command(hass, ws_lists)
+    websocket_api.async_register_command(hass, ws_list)

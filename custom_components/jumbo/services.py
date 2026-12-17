@@ -1,0 +1,161 @@
+"""Actions for the Jumbo integration."""
+
+from enum import StrEnum
+
+from homeassistant.const import ATTR_CONFIG_ENTRY_ID
+from homeassistant.core import (
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+    callback,
+)
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import config_validation as cv, service
+import probatio
+
+from .const import DOMAIN
+from .coordinator import JumboConfigEntry
+from .helpers import (
+    async_find_product,
+    async_get_product,
+    jumbo_errors,
+    product_to_json,
+)
+
+
+class JumboService(StrEnum):
+    """Actions of the Jumbo integration."""
+
+    ADD_PRODUCT = "add_product"
+    REMOVE_PRODUCT = "remove_product"
+    EMPTY_BASKET = "empty_basket"
+    SEARCH_PRODUCTS = "search_products"
+
+
+class JumboServiceArgument(StrEnum):
+    """Fields of the actions of the Jumbo integration."""
+
+    SKU = "sku"
+    BARCODE = "barcode"
+    NAME = "name"
+    QUANTITY = "quantity"
+    QUERY = "query"
+    LIMIT = "limit"
+
+
+ENTRY_SCHEMA = {probatio.Required(ATTR_CONFIG_ENTRY_ID): cv.string}
+
+ADD_PRODUCT_SCHEMA = probatio.All(
+    probatio.Schema(
+        {
+            **ENTRY_SCHEMA,
+            probatio.Optional(JumboServiceArgument.SKU): cv.string,
+            probatio.Optional(JumboServiceArgument.BARCODE): cv.string,
+            probatio.Optional(JumboServiceArgument.NAME): cv.string,
+            probatio.Optional(JumboServiceArgument.QUANTITY, default=1): probatio.All(
+                probatio.Coerce(int), probatio.Range(min=1, max=99)
+            ),
+        }
+    ),
+    probatio.ExactlyOne(
+        JumboServiceArgument.SKU,
+        JumboServiceArgument.BARCODE,
+        JumboServiceArgument.NAME,
+    ),
+)
+REMOVE_PRODUCT_SCHEMA = probatio.Schema(
+    {**ENTRY_SCHEMA, probatio.Required(JumboServiceArgument.SKU): cv.string}
+)
+EMPTY_BASKET_SCHEMA = probatio.Schema(ENTRY_SCHEMA)
+SEARCH_PRODUCTS_SCHEMA = probatio.Schema(
+    {
+        **ENTRY_SCHEMA,
+        probatio.Required(JumboServiceArgument.QUERY): cv.string,
+        probatio.Optional(JumboServiceArgument.LIMIT, default=10): probatio.All(
+            probatio.Coerce(int), probatio.Range(min=1, max=50)
+        ),
+    }
+)
+
+
+def _entry(call: ServiceCall) -> JumboConfigEntry:
+    entry: JumboConfigEntry = service.async_get_config_entry(
+        call.hass, DOMAIN, call.data[ATTR_CONFIG_ENTRY_ID]
+    )
+    return entry
+
+
+async def _async_add_product(call: ServiceCall) -> None:
+    entry = _entry(call)
+    data = entry.runtime_data
+    with jumbo_errors(call.hass, entry):
+        product = (
+            await async_get_product(data.client, call.data[JumboServiceArgument.SKU])
+            if JumboServiceArgument.SKU in call.data
+            else await async_find_product(
+                data.client,
+                call.data.get(JumboServiceArgument.BARCODE)
+                or call.data[JumboServiceArgument.NAME],
+            )
+        )
+        await data.basket.async_add_product(
+            product.sku, call.data[JumboServiceArgument.QUANTITY]
+        )
+
+
+async def _async_remove_product(call: ServiceCall) -> None:
+    entry = _entry(call)
+    sku = call.data[JumboServiceArgument.SKU]
+    basket = entry.runtime_data.basket
+    if basket.data.line_for_sku(sku) is None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="product_not_in_basket",
+            translation_placeholders={"product": sku},
+        )
+    with jumbo_errors(call.hass, entry):
+        await basket.async_set_quantity(sku, 0)
+
+
+async def _async_empty_basket(call: ServiceCall) -> None:
+    entry = _entry(call)
+    with jumbo_errors(call.hass, entry):
+        await entry.runtime_data.basket.async_empty()
+
+
+async def _async_search_products(call: ServiceCall) -> ServiceResponse:
+    entry = _entry(call)
+    with jumbo_errors(call.hass, entry):
+        result = await entry.runtime_data.client.search(
+            call.data[JumboServiceArgument.QUERY],
+            limit=call.data[JumboServiceArgument.LIMIT],
+        )
+    return {"products": [product_to_json(product) for product in result.products]}
+
+
+@callback
+def async_setup_services(hass: HomeAssistant) -> None:
+    """Register the actions of the Jumbo integration."""
+    hass.services.async_register(
+        DOMAIN, JumboService.ADD_PRODUCT, _async_add_product, schema=ADD_PRODUCT_SCHEMA
+    )
+    hass.services.async_register(
+        DOMAIN,
+        JumboService.REMOVE_PRODUCT,
+        _async_remove_product,
+        schema=REMOVE_PRODUCT_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        JumboService.EMPTY_BASKET,
+        _async_empty_basket,
+        schema=EMPTY_BASKET_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        JumboService.SEARCH_PRODUCTS,
+        _async_search_products,
+        schema=SEARCH_PRODUCTS_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )

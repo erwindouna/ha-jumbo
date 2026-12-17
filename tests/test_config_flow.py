@@ -1,0 +1,191 @@
+"""Tests for the Jumbo config flow."""
+
+from unittest.mock import AsyncMock
+
+from aiojumbo import (
+    JumboAuthenticationError,
+    JumboConnectionError,
+    JumboResponseError,
+    JumboTimeoutError,
+    Tokens,
+)
+from homeassistant.config_entries import SOURCE_USER
+from homeassistant.const import CONF_TOKEN
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+import pytest
+from pytest_homeassistant_custom_component.common import MockConfigEntry
+
+from custom_components.jumbo.config_flow import CONF_REDIRECT
+from custom_components.jumbo.const import DOMAIN
+
+from .conftest import AUTHORIZATION_REQUEST, CUSTOMER_ID, REDIRECT, TOKENS
+
+NEW_TOKENS = Tokens(
+    access_token="access-2",
+    refresh_token="refresh-2",
+    expires_at=1797600000.0,
+    customer_id=CUSTOMER_ID,
+)
+
+
+@pytest.mark.usefixtures("mock_setup_entry")
+async def test_user_flow(hass: HomeAssistant, mock_login: AsyncMock) -> None:
+    """Test logging in and creating the entry."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "user"
+    assert result["description_placeholders"] == {"url": AUTHORIZATION_REQUEST.url}
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_REDIRECT: REDIRECT}
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["title"] == "Jumbo"
+    assert result["data"] == {CONF_TOKEN: TOKENS.to_dict()}
+    assert result["result"].unique_id == CUSTOMER_ID
+    assert mock_login.await_args.args[1:] == (AUTHORIZATION_REQUEST, REDIRECT)
+
+
+@pytest.mark.parametrize(
+    ("side_effect", "return_value", "error"),
+    [
+        pytest.param(JumboAuthenticationError, None, "invalid_auth", id="invalid_auth"),
+        pytest.param(JumboConnectionError, None, "cannot_connect", id="connection"),
+        pytest.param(JumboTimeoutError, None, "cannot_connect", id="timeout"),
+        pytest.param(JumboResponseError("Unexpected"), None, "unknown", id="response"),
+        pytest.param(
+            None,
+            Tokens(access_token="a", refresh_token="r", expires_at=1.0),
+            "unknown",
+            id="no_customer_id",
+        ),
+    ],
+)
+@pytest.mark.usefixtures("mock_setup_entry")
+async def test_user_flow_errors(
+    hass: HomeAssistant,
+    mock_login: AsyncMock,
+    side_effect: type[Exception] | Exception | None,
+    return_value: Tokens | None,
+    error: str,
+) -> None:
+    """Test the errors of the login and recovering from them."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    mock_login.side_effect = side_effect
+    mock_login.return_value = return_value
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_REDIRECT: "jumbo://callbacks/login?code=wrong"}
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "user"
+    assert result["errors"] == {"base": error}
+    assert result["description_placeholders"] == {"url": AUTHORIZATION_REQUEST.url}
+
+    mock_login.side_effect = None
+    mock_login.return_value = TOKENS
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_REDIRECT: REDIRECT}
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+@pytest.mark.usefixtures("mock_login")
+async def test_user_flow_already_configured(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test aborting when the account is already configured."""
+    mock_config_entry.add_to_hass(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_REDIRECT: REDIRECT}
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+
+
+@pytest.mark.usefixtures("mock_setup_entry")
+async def test_reauth_flow(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_login: AsyncMock
+) -> None:
+    """Test logging in again."""
+    mock_config_entry.add_to_hass(hass)
+    mock_login.return_value = NEW_TOKENS
+    result = await mock_config_entry.start_reauth_flow(hass)
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reauth_confirm"
+    assert result["description_placeholders"] == {
+        "url": AUTHORIZATION_REQUEST.url,
+        "name": "Jumbo",
+    }
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_REDIRECT: REDIRECT}
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert mock_config_entry.data == {CONF_TOKEN: NEW_TOKENS.to_dict()}
+
+
+@pytest.mark.usefixtures("mock_setup_entry")
+async def test_reauth_flow_error(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_login: AsyncMock
+) -> None:
+    """Test an error while logging in again and recovering from it."""
+    mock_config_entry.add_to_hass(hass)
+    result = await mock_config_entry.start_reauth_flow(hass)
+    mock_login.side_effect = JumboAuthenticationError
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_REDIRECT: "jumbo://callbacks/login?code=wrong"}
+    )
+
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "reauth_confirm"
+    assert result["errors"] == {"base": "invalid_auth"}
+
+    mock_login.side_effect = None
+    mock_login.return_value = NEW_TOKENS
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_REDIRECT: REDIRECT}
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+
+
+async def test_reauth_flow_wrong_account(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_login: AsyncMock
+) -> None:
+    """Test aborting when logging in again with another account."""
+    mock_config_entry.add_to_hass(hass)
+    mock_login.return_value = Tokens(
+        access_token="access-3",
+        refresh_token="refresh-3",
+        expires_at=1797600000.0,
+        customer_id="67890",
+    )
+    result = await mock_config_entry.start_reauth_flow(hass)
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_REDIRECT: REDIRECT}
+    )
+
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "wrong_account"
+    assert mock_config_entry.data == {CONF_TOKEN: TOKENS.to_dict()}

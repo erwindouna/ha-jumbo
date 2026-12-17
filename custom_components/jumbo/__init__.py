@@ -1,0 +1,60 @@
+"""The Jumbo integration."""
+
+from aiojumbo import Jumbo, Tokens
+from homeassistant.const import CONF_TOKEN, Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.typing import ConfigType
+
+from .card import async_setup_card
+from .const import DOMAIN
+from .coordinator import (
+    JumboBasketCoordinator,
+    JumboConfigEntry,
+    JumboData,
+    JumboOrdersCoordinator,
+)
+from .services import async_setup_services
+from .websocket_api import async_setup_websocket_api
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR, Platform.TODO]
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Set up the actions, the websocket commands and the card."""
+    async_setup_services(hass)
+    async_setup_websocket_api(hass)
+    await async_setup_card(hass)
+    return True
+
+
+async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> bool:
+    """Set up Jumbo from a config entry."""
+
+    async def async_store_tokens(tokens: Tokens) -> None:
+        # Jumbo replaces the refresh token on every refresh
+        hass.config_entries.async_update_entry(
+            entry, data={**entry.data, CONF_TOKEN: tokens.to_dict()}
+        )
+
+    client = Jumbo(
+        Tokens.from_dict(entry.data[CONF_TOKEN]),
+        session=async_get_clientsession(hass),
+        token_update_callback=async_store_tokens,
+    )
+    basket = JumboBasketCoordinator(hass, entry, client)
+    orders = JumboOrdersCoordinator(hass, entry, client)
+    await basket.async_config_entry_first_refresh()
+    await orders.async_config_entry_first_refresh()
+
+    entry.runtime_data = JumboData(client=client, basket=basket, orders=orders)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> bool:
+    """Unload a config entry."""
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)

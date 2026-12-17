@@ -1,0 +1,49 @@
+---
+name: Card
+
+# yamllint disable-line rule:truthy
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: card-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  card:
+    name: Lint, test and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: card
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: card/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Type check
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Test
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Check that the committed bundle is up to date
+        working-directory: .
+        run: |
+          if [ -n "$(git status --porcelain -- custom_components/jumbo/frontend/jumbo-card.js)" ]; then
+            echo "::error::The bundle differs from a fresh build. Run 'npm run build' in card/ and commit it."
+            git diff --stat -- custom_components/jumbo/frontend/jumbo-card.js
+            exit 1
+          fi

@@ -1,0 +1,66 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "minimum_order_amount_reached": {
+        "default": "mdi:cart-check",
+        "state": {
+          "off": "mdi:cart-remove"
+        }
+      }
+    },
+    "sensor": {
+      "basket_lines": {
+        "default": "mdi:cart-outline"
+      },
+      "basket_total": {
+        "default": "mdi:cart-variant"
+      },
+      "last_order_date": {
+        "default": "mdi:calendar-check"
+      },
+      "last_order_total": {
+        "default": "mdi:receipt-text-outline"
+      },
+      "next_order_delivery_end": {
+        "default": "mdi:clock-end"
+      },
+      "next_order_delivery_start": {
+        "default": "mdi:clock-start"
+      },
+      "next_order_expected_arrival_end": {
+        "default": "mdi:truck-delivery-outline"
+      },
+      "next_order_expected_arrival_start": {
+        "default": "mdi:truck-delivery"
+      },
+      "next_order_status": {
+        "default": "mdi:package-variant-closed"
+      },
+      "next_order_stops_ahead": {
+        "default": "mdi:map-marker-path"
+      },
+      "next_order_total": {
+        "default": "mdi:cash-register"
+      }
+    },
+    "todo": {
+      "basket": {
+        "default": "mdi:cart"
+      }
+    }
+  },
+  "services": {
+    "add_product": {
+      "service": "mdi:cart-plus"
+    },
+    "empty_basket": {
+      "service": "mdi:cart-off"
+    },
+    "remove_product": {
+      "service": "mdi:cart-minus"
+    },
+    "search_products": {
+      "service": "mdi:magnify"
+    }
+  }
+}
