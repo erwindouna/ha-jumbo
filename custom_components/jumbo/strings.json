@@ -42,6 +42,32 @@
         "name": "Order changeable"
       }
     },
+    "event": {
+      "order": {
+        "name": "Order",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "open": "Open",
+              "processing": "Being prepared",
+              "out_for_delivery": "Out for delivery",
+              "ready_for_collection": "Ready for collection",
+              "delivered": "Delivered",
+              "collected": "Collected",
+              "cancelled": "Cancelled",
+              "not_delivered": "Not delivered",
+              "not_collected": "Not collected"
+            }
+          },
+          "order_id": {
+            "name": "Order number"
+          },
+          "status": {
+            "name": "Status"
+          }
+        }
+      }
+    },
     "sensor": {
       "basket_lines": {
         "name": "Basket products",

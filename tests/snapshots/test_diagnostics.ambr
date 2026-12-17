@@ -222,7 +222,7 @@
           'currency': 'EUR',
         }),
       }),
-      'update_interval': '0:05:00',
+      'update_interval': '0:01:00',
     }),
   })
 # ---

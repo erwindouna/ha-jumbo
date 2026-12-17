@@ -13,7 +13,7 @@ orders as sensors, actions for automations and a shop card for your dashboard.
 - Shows your basket in Home Assistant and lets you add and remove products, from a to-do list, from
   automations, with your voice assistant or from the dashboard card.
 - Follows your next order: status, delivery slot, total and, on the day of a home delivery, the expected
-  time of arrival.
+  time of arrival. An event entity fires when an order is out for delivery, delivered or cancelled.
 - Tells you until when you can still change your order, with a blueprint that reminds you before the
   deadline.
 - Shows the date and total of your last order.
@@ -69,6 +69,7 @@ All entities belong to one service device named after the config entry.
 | Minimum order amount reached | Binary sensor | Whether the basket is large enough for home delivery. |
 | Order changeable | Binary sensor | Whether you can still change your first open order. Turns off at the deadline. |
 | Order changeable until | Sensor | The deadline to change your first open order. |
+| Order | Event | Fires when an order moves to another stage, for example out for delivery or delivered. |
 | Next order status | Sensor | The status of your next order, for example open or ready for delivery. |
 | Next order delivery start | Sensor | The start of the delivery or collection slot. |
 | Next order delivery end | Sensor | The end of the delivery or collection slot. |
@@ -93,31 +94,50 @@ processing it at the deadline; until then you can change it in the Jumbo app or 
 - Complete or delete an item to remove the product from your basket.
 - Items cannot be renamed.
 
+### The order event
+
+The **Order** event entity fires when one of your orders moves to another stage. The stages follow the
+Jumbo app:
+
+| Event type | Meaning |
+| --- | --- |
+| `open` | The order is placed and can still be changed. |
+| `processing` | Jumbo is collecting your groceries. |
+| `out_for_delivery` | The home delivery is on its way. |
+| `ready_for_collection` | The order is ready to be collected. |
+| `delivered` | The home delivery is delivered. |
+| `collected` | You collected the order. |
+| `cancelled` | The order is cancelled. |
+| `not_delivered` | The home delivery could not be delivered. |
+| `not_collected` | The order was not collected. |
+
+The event has the attributes `order_id` (order number) and `status` (the status of the order at Jumbo,
+as in the **Next order status** sensor). It does not fire for the stages your orders are in when Home
+Assistant starts, and it fires once per stage. Example: tell everyone at home when the groceries are on
+their way.
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: event.jumbo_order
+    not_from: unavailable
+conditions:
+  - condition: state
+    entity_id: event.jumbo_order
+    attribute: event_type
+    state: out_for_delivery
+actions:
+  - action: notify.notify
+    data:
+      message: "The Jumbo groceries are on their way."
+```
+
 ### Updates
 
 The basket is read every 5 minutes. Orders are read every 30 minutes, every 15 minutes while there is an
-order you can still change, and every 5 minutes while an order is being processed or on its way. Changes
-you make through Home Assistant show at once.
-
-## Actions
-
-Every action needs the Jumbo account (`config_entry_id`) to use.
-
-| Action | Description |
-| --- | --- |
-| `jumbo.add_product` | Adds a product to the basket. Pass exactly one of `sku`, `barcode` or `name`, and optionally `quantity` (default 1). |
-| `jumbo.remove_product` | Removes the product with `sku` from the basket. |
-| `jumbo.empty_basket` | Removes everything from the basket. |
-| `jumbo.search_products` | Searches for `query` and returns up to `limit` (default 10) products as response data. |
-
-Example: add milk when you scan the empty carton.
-
-```yaml
-action: jumbo.add_product
-data:
-  config_entry_id: 01JXXXXXXXXXXXXXXXXXXXXXXX
-  barcode: "{{ trigger.event.data.barcode }}"
-```
+order you can still change and every 5 minutes while an order is being processed. While an order is
+arriving (out for delivery, the expected arrival is near, or the delivery or collection slot
+has started) orders are read every minute. Changes you make through Home Assistant show at once.
 
 ## Blueprints
 

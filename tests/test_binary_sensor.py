@@ -62,9 +62,11 @@ async def test_basket_without_calculation(
 async def test_order_editable_until_cutoff(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
+    orders: dict[OrderStatusCategory, OrderPage],
     freezer: FrozenDateTimeFactory,
 ) -> None:
     """Test that the order is no longer changeable at the cutoff, between updates."""
+    orders[OrderStatusCategory.PROCESSING] = OrderPage()
     freezer.move_to("2026-12-19 21:58:00+00:00")
     await setup_integration(hass, mock_config_entry)
 
