@@ -128,9 +128,9 @@ async def test_card_is_served_and_loaded(
     with patch("custom_components.jumbo.card.CARD_PATH", card):
         await setup_integration(hass, mock_config_entry)
 
-    assert "/jumbo/jumbo-card.js?v=0.1.0" in hass.data[DATA_EXTRA_MODULE_URL].urls
+    assert "/jumbo/jumbo-card.js?v=0.2.0" in hass.data[DATA_EXTRA_MODULE_URL].urls
     client = await hass_client()
-    response = await client.get("/jumbo/jumbo-card.js?v=0.1.0")
+    response = await client.get("/jumbo/jumbo-card.js?v=0.2.0")
     assert response.status == 200
     assert await response.text() == "// card"
 
