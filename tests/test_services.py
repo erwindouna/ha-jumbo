@@ -62,6 +62,8 @@ async def test_add_product(
 ) -> None:
     """Test adding a product by SKU, barcode or name."""
     await setup_integration(hass, mock_config_entry)
+    # Setup looks up the products of the shopping list
+    mock_jumbo.get_products.reset_mock()
 
     await hass.services.async_call(
         DOMAIN,

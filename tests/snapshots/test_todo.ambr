@@ -1,5 +1,5 @@
 # serializer version: 1
-# name: test_todo.2
+# name: test_todo.4
   dict({
     'todo.jumbo_basket': dict({
       'items': list([
@@ -20,6 +20,25 @@
           'status': 'needs_action',
           'summary': '000000XXX',
           'uid': 'line-3',
+        }),
+      ]),
+    }),
+    'todo.jumbo_shopping_list': dict({
+      'items': list([
+        dict({
+          'status': 'needs_action',
+          'summary': 'bakpapier',
+          'uid': 'sl-1',
+        }),
+        dict({
+          'status': 'completed',
+          'summary': 'Jumbo Halfvolle Melk 2 L',
+          'uid': 'sl-2',
+        }),
+        dict({
+          'status': 'needs_action',
+          'summary': '999999ZZZ',
+          'uid': 'sl-3',
         }),
       ]),
     }),
@@ -74,5 +93,56 @@
     'last_reported': <ANY>,
     'last_updated': <ANY>,
     'state': '3',
+  })
+# ---
+# name: test_todo[todo.jumbo_shopping_list-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': <ANY>,
+    'device_class': None,
+    'device_id': <ANY>,
+    'disabled_by': None,
+    'domain': 'todo',
+    'entity_category': None,
+    'entity_id': 'todo.jumbo_shopping_list',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Shopping list',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Shopping list',
+    'platform': 'jumbo',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': <TodoListEntityFeature: 7>,
+    'translation_key': 'shopping_list',
+    'unique_id': '12345_shopping_list',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_todo[todo.jumbo_shopping_list-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Jumbo Shopping list',
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <TodoListEntityFeature: 7>,
+    }),
+    'context': <ANY>,
+    'entity_id': 'todo.jumbo_shopping_list',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': '2',
   })
 # ---
