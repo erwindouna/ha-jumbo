@@ -1,0 +1,196 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Log in at Jumbo",
+        "description": "1. Open the [Jumbo login page]({url}) on a computer, with the developer tools of your browser open on the **Network** tab.\n2. Log in with your Jumbo account.\n3. The login ends on an address that starts with `jumbo://callbacks/login?code=`, which your browser cannot open. Find it in the network tab (or in the console) and copy the full address.\n4. Paste the address below.",
+        "data": {
+          "redirect": "Address the login ended on"
+        },
+        "data_description": {
+          "redirect": "The full address that starts with `jumbo://callbacks/login?code=`."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Log in at Jumbo again",
+        "description": "1. Open the [Jumbo login page]({url}) on a computer, with the developer tools of your browser open on the **Network** tab.\n2. Log in with your Jumbo account.\n3. The login ends on an address that starts with `jumbo://callbacks/login?code=`, which your browser cannot open. Find it in the network tab (or in the console) and copy the full address.\n4. Paste the address below.",
+        "data": {
+          "redirect": "Address the login ended on"
+        },
+        "data_description": {
+          "redirect": "The full address that starts with `jumbo://callbacks/login?code=`."
+        }
+      }
+    },
+    "error": {
+      "invalid_auth": "Jumbo did not accept this address. Log in again with the link above and paste the new address.",
+      "cannot_connect": "Failed to connect to Jumbo.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "already_configured": "This Jumbo account is already configured.",
+      "reauth_successful": "Logged in again.",
+      "wrong_account": "You logged in with another Jumbo account. Log in with the account of this entry."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "minimum_order_amount_reached": {
+        "name": "Minimum order amount reached"
+      }
+    },
+    "sensor": {
+      "basket_lines": {
+        "name": "Basket products",
+        "unit_of_measurement": "products"
+      },
+      "basket_total": {
+        "name": "Basket total"
+      },
+      "next_order_status": {
+        "name": "Next order status",
+        "state": {
+          "allocated_to_van": "Loaded in the van",
+          "cancelled": "Cancelled",
+          "completed": "Completed",
+          "dispatched": "On its way",
+          "new": "New",
+          "open": "Open",
+          "placed": "Placed",
+          "planned_but_not_picked": "Planned",
+          "ready_for_delivery": "Ready for delivery",
+          "rejected": "Rejected",
+          "retrieval_in_progress": "Being collected",
+          "review_with_customer": "Review needed",
+          "uncollected": "Not collected",
+          "waiting_customer": "Waiting for customer",
+          "no_initial_approval_received_before_cutoff": "Not approved in time",
+          "no_update_approval_received_before_cutoff": "Change not approved in time",
+          "on_hold_for_initial_approval": "Waiting for approval",
+          "on_hold_for_update_approval": "Change waiting for approval",
+          "unknown": "Unknown"
+        }
+      },
+      "next_order_delivery_start": {
+        "name": "Next order delivery start"
+      },
+      "next_order_delivery_end": {
+        "name": "Next order delivery end"
+      },
+      "next_order_total": {
+        "name": "Next order total"
+      },
+      "next_order_expected_arrival_start": {
+        "name": "Next order expected arrival from"
+      },
+      "next_order_expected_arrival_end": {
+        "name": "Next order expected arrival until"
+      },
+      "next_order_stops_ahead": {
+        "name": "Next order stops ahead",
+        "unit_of_measurement": "stops"
+      },
+      "last_order_date": {
+        "name": "Last order date"
+      },
+      "last_order_total": {
+        "name": "Last order total"
+      }
+    },
+    "todo": {
+      "basket": {
+        "name": "Basket"
+      }
+    }
+  },
+  "exceptions": {
+    "auth_failed": {
+      "message": "Jumbo no longer accepts the login. Log in again."
+    },
+    "cannot_connect": {
+      "message": "Failed to connect to Jumbo."
+    },
+    "request_refused": {
+      "message": "Jumbo refused the request."
+    },
+    "product_not_found": {
+      "message": "No product found for {product}."
+    },
+    "product_not_in_basket": {
+      "message": "Product {product} is not in the basket."
+    },
+    "item_update_not_supported": {
+      "message": "Items of the basket cannot be changed. Complete or delete an item to remove it from the basket."
+    }
+  },
+  "services": {
+    "add_product": {
+      "name": "Add product",
+      "description": "Adds a product to the basket. Pass exactly one of SKU, barcode or name.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo account",
+          "description": "The Jumbo account to use."
+        },
+        "sku": {
+          "name": "SKU",
+          "description": "The SKU of the product."
+        },
+        "barcode": {
+          "name": "Barcode",
+          "description": "The barcode (EAN) of the product."
+        },
+        "name": {
+          "name": "Name",
+          "description": "The name to search for; the first product found is added."
+        },
+        "quantity": {
+          "name": "Quantity",
+          "description": "How many to add."
+        }
+      }
+    },
+    "remove_product": {
+      "name": "Remove product",
+      "description": "Removes a product from the basket.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo account",
+          "description": "The Jumbo account to use."
+        },
+        "sku": {
+          "name": "SKU",
+          "description": "The SKU of the product to remove."
+        }
+      }
+    },
+    "empty_basket": {
+      "name": "Empty basket",
+      "description": "Removes all products from the basket.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo account",
+          "description": "The Jumbo account to use."
+        }
+      }
+    },
+    "search_products": {
+      "name": "Search products",
+      "description": "Searches the products of Jumbo.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo account",
+          "description": "The Jumbo account to use."
+        },
+        "query": {
+          "name": "Search term",
+          "description": "What to search for."
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "The maximum number of products to return."
+        }
+      }
+    }
+  }
+}

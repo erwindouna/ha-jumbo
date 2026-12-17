@@ -1,0 +1,19 @@
+{
+  "keywords": [
+    {
+      "query": "melk",
+      "displayText": "melk"
+    },
+    {
+      "query": "melkchocolade",
+      "displayText": "melkchocolade"
+    }
+  ],
+  "brands": [
+    {
+      "query": "melkunie",
+      "displayText": "Melkunie",
+      "link": "/producten/merk/melkunie"
+    }
+  ]
+}

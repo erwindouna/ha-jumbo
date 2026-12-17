@@ -1,0 +1,110 @@
+"""Config flow for the Jumbo integration."""
+
+from collections.abc import Mapping
+from typing import TYPE_CHECKING, Any
+
+from aiojumbo import (
+    AuthorizationRequest,
+    JumboAuthenticationError,
+    JumboConnectionError,
+    JumboError,
+    Tokens,
+    async_request_tokens,
+    create_authorization_request,
+)
+from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.const import CONF_TOKEN
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import TextSelector
+import probatio
+
+from .const import DOMAIN, LOGGER
+
+CONF_REDIRECT = "redirect"
+
+STEP_LOGIN_SCHEMA = probatio.Schema({probatio.Required(CONF_REDIRECT): TextSelector()})
+
+
+class JumboConfigFlow(ConfigFlow, domain=DOMAIN):
+    """Handle a config flow for Jumbo."""
+
+    VERSION = 1
+
+    _request: AuthorizationRequest | None = None
+
+    async def _async_login(
+        self, user_input: dict[str, Any], errors: dict[str, str]
+    ) -> Tokens | None:
+        """Finish the login with the address the browser ended on."""
+        if TYPE_CHECKING:
+            assert self._request is not None
+        try:
+            tokens = await async_request_tokens(
+                async_get_clientsession(self.hass),
+                self._request,
+                user_input[CONF_REDIRECT],
+            )
+        except JumboAuthenticationError:
+            # A code can be used once; the next attempt needs a new login
+            self._request = None
+            errors["base"] = "invalid_auth"
+        except JumboConnectionError:
+            errors["base"] = "cannot_connect"
+        except JumboError:
+            LOGGER.exception("Unexpected answer from Jumbo")
+            errors["base"] = "unknown"
+        else:
+            if tokens.customer_id is not None:
+                return tokens
+            self._request = None
+            errors["base"] = "unknown"
+        return None
+
+    def _async_show_login(
+        self, step_id: str, errors: dict[str, str]
+    ) -> ConfigFlowResult:
+        if self._request is None:
+            self._request = create_authorization_request()
+        return self.async_show_form(
+            step_id=step_id,
+            data_schema=STEP_LOGIN_SCHEMA,
+            description_placeholders={"url": self._request.url},
+            errors=errors,
+        )
+
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Let the user log in at Jumbo and paste where the login ended."""
+        errors: dict[str, str] = {}
+        if user_input is not None and (
+            tokens := await self._async_login(user_input, errors)
+        ):
+            await self.async_set_unique_id(tokens.customer_id)
+            self._abort_if_unique_id_configured()
+            return self.async_create_entry(
+                title="Jumbo", data={CONF_TOKEN: tokens.to_dict()}
+            )
+        return self._async_show_login("user", errors)
+
+    async def async_step_reauth(
+        self, entry_data: Mapping[str, Any]
+    ) -> ConfigFlowResult:
+        """Start the login again when Jumbo no longer accepts the tokens."""
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Let the user log in again with the same account."""
+        errors: dict[str, str] = {}
+        if user_input is not None and (
+            tokens := await self._async_login(user_input, errors)
+        ):
+            await self.async_set_unique_id(tokens.customer_id)
+            self._abort_if_unique_id_mismatch(reason="wrong_account")
+            return self.async_update_reload_and_abort(
+                self._get_reauth_entry(),
+                data_updates={CONF_TOKEN: tokens.to_dict()},
+            )
+        return self._async_show_login("reauth_confirm", errors)
