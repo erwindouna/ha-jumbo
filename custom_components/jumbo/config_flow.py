@@ -23,6 +23,7 @@ import probatio
 from .const import DOMAIN, LOGGER
 
 CONF_REDIRECT = "redirect"
+HELP_URL = "https://github.com/erwindouna/ha-jumbo#logging-in"
 
 STEP_LOGIN_SCHEMA = probatio.Schema(
     {probatio.Required(CONF_REDIRECT): TextSelector(TextSelectorConfig(multiline=True))}
@@ -89,7 +90,7 @@ class JumboConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id=step_id,
             data_schema=STEP_LOGIN_SCHEMA,
-            description_placeholders={"url": self._request.url},
+            description_placeholders={"url": self._request.url, "help_url": HELP_URL},
             errors=errors,
         )
 

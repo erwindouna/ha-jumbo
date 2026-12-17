@@ -16,7 +16,7 @@ from homeassistant.data_entry_flow import FlowResultType
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.jumbo.config_flow import CONF_REDIRECT
+from custom_components.jumbo.config_flow import CONF_REDIRECT, HELP_URL
 from custom_components.jumbo.const import DOMAIN
 
 from .conftest import AUTHORIZATION_REQUEST, CUSTOMER_ID, REDIRECT, TOKENS
@@ -54,7 +54,10 @@ async def test_user_flow(
 
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "user"
-    assert result["description_placeholders"] == {"url": AUTHORIZATION_REQUEST.url}
+    assert result["description_placeholders"] == {
+        "url": AUTHORIZATION_REQUEST.url,
+        "help_url": HELP_URL,
+    }
 
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {CONF_REDIRECT: pasted}
@@ -82,7 +85,10 @@ async def test_user_flow_address_of_earlier_attempt(
 
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "wrong_state"}
-    assert result["description_placeholders"] == {"url": AUTHORIZATION_REQUEST.url}
+    assert result["description_placeholders"] == {
+        "url": AUTHORIZATION_REQUEST.url,
+        "help_url": HELP_URL,
+    }
     mock_login.assert_not_awaited()
 
     result = await hass.config_entries.flow.async_configure(
@@ -129,7 +135,10 @@ async def test_user_flow_errors(
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "user"
     assert result["errors"] == {"base": error}
-    assert result["description_placeholders"] == {"url": AUTHORIZATION_REQUEST.url}
+    assert result["description_placeholders"] == {
+        "url": AUTHORIZATION_REQUEST.url,
+        "help_url": HELP_URL,
+    }
 
     mock_login.side_effect = None
     mock_login.return_value = TOKENS
@@ -171,6 +180,7 @@ async def test_reauth_flow(
     assert result["step_id"] == "reauth_confirm"
     assert result["description_placeholders"] == {
         "url": AUTHORIZATION_REQUEST.url,
+        "help_url": HELP_URL,
         "name": "Jumbo",
     }
 
