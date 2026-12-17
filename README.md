@@ -226,8 +226,8 @@ Every action needs the Jumbo account (`config_entry_id`) to use.
 
 | Action | Description |
 | --- | --- |
-| `jumbo.add_product` | Adds a product to the basket. Pass exactly one of `sku`, `barcode` or `name`, and optionally `quantity` (default 1) and `prefer_previously_bought` (default: the option). Returns the product it added, whether it was bought before, and up to 5 other matches as `alternatives`. |
-| `jumbo.remove_product` | Removes the product with `sku` from the basket. |
+| `jumbo.add_product` | Adds a product to the basket. Pass exactly one of `sku`, `barcode` or `name`, and optionally `quantity` (default 1) and `prefer_previously_bought` (default: the option). Returns the `product` it added, how many are in the basket now (`quantity`), whether it was bought before (`previously_bought`), and up to 5 other matches as `alternatives`. |
+| `jumbo.remove_product` | Removes the product with `sku` from the basket, or with `quantity` only that many of it. |
 | `jumbo.empty_basket` | Removes everything from the basket. |
 | `jumbo.search_products` | Searches for `query` and returns up to `limit` (default 10) products as response data. |
 | `jumbo.get_product` | Returns the details of a product as response data: price, image, ingredients, allergens (`contains`, `may_contain`), Nutri-Score, description, storage, origin and barcode. Pass exactly one of `sku` or `barcode`. |
@@ -252,7 +252,8 @@ Example: add bread and tell which one was picked.
 - action: notify.mobile_app_phone
   data:
     message: >-
-      Added {{ added.product.title }}{{ " (bought before)" if added.previously_bought }}.
+      Added {{ added.product.title }}{{ " (bought before)" if added.previously_bought }},
+      {{ added.quantity }} in the basket now.
 ```
 
 ## Voice assistants
@@ -295,6 +296,22 @@ data:
 
 To import it by hand, go to **Settings** > **Automations & scenes** > **Blueprints** > **Import blueprint**
 and paste `https://github.com/erwindouna/ha-jumbo/blob/main/blueprints/automation/jumbo/order_change_reminder.yaml`.
+
+### Scan a tag to add a product
+
+[![Open your Home Assistant instance and show the blueprint import dialog with a specific blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Ferwindouna%2Fha-jumbo%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fjumbo%2Fscan_tag_add_product.yaml)
+
+Stick an NFC tag on the coffee jar or inside the cupboard, and scan it with your phone when you take the
+last one. The product goes into your basket and your phone gets a notification with its name and image
+and an Undo button, which works for 10 minutes (adjustable).
+
+1. Write a tag with the companion app (Settings > Tags > Add tag), and note its ID.
+2. Find the product: the barcode (EAN) on the package, or the SKU from the dashboard card or
+   `jumbo.search_products`.
+3. Import the blueprint with the button above and create an automation from it for each tag.
+
+The dashboard card has no scan button: the barcode scanner of the companion app only hands its result
+to Home Assistant's own dialogs, not to custom cards.
 
 ## Dashboard card
 

@@ -36,6 +36,12 @@ remove_product:
       example: "305425PAK"
       selector:
         text:
+    quantity:
+      selector:
+        number:
+          min: 1
+          max: 99
+          mode: box
 empty_basket:
   fields:
     config_entry_id: *config_entry_id

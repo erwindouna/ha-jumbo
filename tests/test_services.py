@@ -78,15 +78,24 @@ async def test_add_product(
 
 
 @pytest.mark.parametrize(
-    ("data", "previously_bought"),
+    ("data", "previously_bought", "quantity"),
     [
         pytest.param(
-            {JumboServiceArgument.NAME: "volkoren brood"}, True, id="previously_bought"
+            {JumboServiceArgument.NAME: "volkoren brood"},
+            True,
+            0,
+            id="previously_bought",
         ),
         pytest.param(
-            {JumboServiceArgument.NAME: "halfvolle melk 2 l"}, False, id="search"
+            {JumboServiceArgument.NAME: "halfvolle melk 2 l"},
+            False,
+            12,
+            id="search",
         ),
-        pytest.param({JumboServiceArgument.SKU: "771364CAN"}, False, id="sku"),
+        pytest.param(
+            {JumboServiceArgument.BARCODE: "8718452066810"}, False, 12, id="barcode"
+        ),
+        pytest.param({JumboServiceArgument.SKU: "771364CAN"}, False, 0, id="sku"),
     ],
 )
 async def test_add_product_response(
@@ -96,8 +105,9 @@ async def test_add_product_response(
     snapshot: SnapshotAssertion,
     data: dict[str, str],
     previously_bought: bool,
+    quantity: int,
 ) -> None:
-    """Test the product that was added and the alternatives in the response."""
+    """Test the added product, its quantity in the basket and the alternatives."""
     await setup_integration(hass, mock_config_entry)
 
     response = await hass.services.async_call(
@@ -110,6 +120,7 @@ async def test_add_product_response(
 
     assert response == snapshot
     assert response["previously_bought"] is previously_bought
+    assert response["quantity"] == quantity
 
 
 @pytest.mark.parametrize(
@@ -262,6 +273,37 @@ async def test_remove_product(
 
     mock_jumbo.set_basket_quantity.assert_awaited_once_with("498518PAK", 0)
     assert hass.states.get("sensor.jumbo_basket_products").state == "1"
+
+
+@pytest.mark.parametrize(
+    ("quantity", "left"),
+    [
+        pytest.param(1, 1, id="some"),
+        pytest.param(5, 0, id="more_than_in_basket"),
+    ],
+)
+async def test_remove_product_quantity(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_jumbo: MagicMock,
+    quantity: int,
+    left: int,
+) -> None:
+    """Test taking only some of a product off the basket."""
+    await setup_integration(hass, mock_config_entry)
+
+    await hass.services.async_call(
+        DOMAIN,
+        JumboService.REMOVE_PRODUCT,
+        {
+            ATTR_CONFIG_ENTRY_ID: mock_config_entry.entry_id,
+            JumboServiceArgument.SKU: "305425PAK",
+            JumboServiceArgument.QUANTITY: quantity,
+        },
+        blocking=True,
+    )
+
+    mock_jumbo.set_basket_quantity.assert_awaited_once_with("305425PAK", left)
 
 
 async def test_remove_product_not_in_basket(

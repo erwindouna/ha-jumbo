@@ -1,4 +1,33 @@
 # serializer version: 1
+# name: test_add_product_response[barcode]
+  dict({
+    'alternatives': list([
+    ]),
+    'previously_bought': False,
+    'product': dict({
+      'available': True,
+      'brand': 'Jumbo',
+      'image': 'https://example.com/305425PAK.png',
+      'link': 'https://www.jumbo.com/producten/jumbo-houdbare-halfvolle-melk-voordeelverpakking-6-x-1-l-305425PAK',
+      'price': 485,
+      'promo_price': None,
+      'quantity': dict({
+        'default': 1.0,
+        'max': 99.0,
+        'min': 1.0,
+        'step': 1.0,
+      }),
+      'sku': '305425PAK',
+      'subtitle': '6 x 1 L',
+      'title': 'Jumbo Houdbare Halfvolle Melk Voordeelverpakking 6 x 1 L',
+      'unit_price': dict({
+        'price': 81,
+        'unit': 'l',
+      }),
+    }),
+    'quantity': 12,
+  })
+# ---
 # name: test_add_product_response[previously_bought]
   dict({
     'alternatives': list([
@@ -25,6 +54,7 @@
         'unit': 'l',
       }),
     }),
+    'quantity': 0,
   })
 # ---
 # name: test_add_product_response[search]
@@ -95,6 +125,7 @@
         'unit': 'l',
       }),
     }),
+    'quantity': 12,
   })
 # ---
 # name: test_add_product_response[sku]
@@ -123,6 +154,7 @@
         'unit': 'l',
       }),
     }),
+    'quantity': 0,
   })
 # ---
 # name: test_get_product[barcode]

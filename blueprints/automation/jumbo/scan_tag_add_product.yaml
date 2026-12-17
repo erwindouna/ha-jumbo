@@ -1,0 +1,120 @@
+---
+blueprint:
+  name: Jumbo - scan a tag to add a product
+  description: >
+    Put an NFC tag where a product runs out (on the coffee jar, inside the cupboard) and scan it
+    with your phone when you take the last one. The product goes into your Jumbo basket and your
+    phone gets a notification with its name, image and an Undo button.
+  domain: automation
+  author: erwindouna
+  source_url: https://github.com/erwindouna/ha-jumbo/blob/main/blueprints/automation/jumbo/scan_tag_add_product.yaml
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    jumbo_account:
+      name: Jumbo account
+      selector:
+        config_entry:
+          integration: jumbo
+    tag:
+      name: Tag ID
+      description: The ID of the tag, from Settings > Tags.
+      selector:
+        text:
+    product:
+      name: Product
+      description: >
+        The barcode (EAN, the number under the bars on the package) or the Jumbo SKU (for example
+        498518PAK; in the dashboard card or the response of the jumbo.search_products action).
+      selector:
+        text:
+    quantity:
+      name: Quantity
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 99
+          mode: box
+    notify_device:
+      name: Phone to notify
+      description: The phone with the Home Assistant companion app that gets the notification.
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+    undo_minutes:
+      name: Undo window
+      description: How long the Undo button keeps working.
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 120
+          unit_of_measurement: min
+
+mode: queued
+max: 10
+
+triggers:
+  - trigger: tag
+    tag_id: !input tag
+
+variables:
+  jumbo_account: !input jumbo_account
+  product: !input product
+  quantity: !input quantity
+  undo_minutes: !input undo_minutes
+
+actions:
+  - variables:
+      undo_action: "JUMBO_UNDO_{{ context.id }}"
+      notification_tag: "jumbo_{{ context.id }}"
+  - action: jumbo.add_product
+    continue_on_error: true
+    data: >
+      {% set kind = 'barcode' if product | trim | regex_match('^[0-9]{8}$|^[0-9]{12,14}$') else 'sku' %}
+      {{ {'config_entry_id': jumbo_account, 'quantity': quantity | int, kind: product | trim} }}
+    response_variable: added
+  - if:
+      - condition: template
+        value_template: "{{ added is not defined }}"
+    then:
+      - domain: mobile_app
+        type: notify
+        device_id: !input notify_device
+        title: Jumbo
+        message: "Could not add {{ product }} to your basket."
+      - stop: The product could not be added
+  - domain: mobile_app
+    type: notify
+    device_id: !input notify_device
+    title: Added to your Jumbo basket
+    message: >
+      {%- set extra = ' (' ~ added.quantity ~ ' in basket)' if added.quantity > quantity | int else '' -%}
+      {{ quantity | int }}x {{ added.product.title }}{{ extra }}
+    data:
+      tag: "{{ notification_tag }}"
+      image: "{{ added.product.image }}"
+      actions:
+        - action: "{{ undo_action }}"
+          title: Undo
+  - wait_for_trigger:
+      - trigger: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: "{{ undo_action }}"
+    timeout: "{{ (undo_minutes | int) * 60 }}"
+    continue_on_timeout: false
+  - action: jumbo.remove_product
+    data:
+      config_entry_id: "{{ jumbo_account }}"
+      sku: "{{ added.product.sku }}"
+      quantity: "{{ quantity | int }}"
+  - domain: mobile_app
+    type: notify
+    device_id: !input notify_device
+    title: Jumbo
+    message: "{{ added.product.title }} is off your basket again."
+    data:
+      tag: "{{ notification_tag }}"

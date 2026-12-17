@@ -75,7 +75,13 @@ ADD_PRODUCT_SCHEMA = probatio.All(
     ),
 )
 REMOVE_PRODUCT_SCHEMA = probatio.Schema(
-    {**ENTRY_SCHEMA, probatio.Required(JumboServiceArgument.SKU): cv.string}
+    {
+        **ENTRY_SCHEMA,
+        probatio.Required(JumboServiceArgument.SKU): cv.string,
+        probatio.Optional(JumboServiceArgument.QUANTITY): probatio.All(
+            probatio.Coerce(int), probatio.Range(min=1, max=99)
+        ),
+    }
 )
 EMPTY_BASKET_SCHEMA = probatio.Schema(ENTRY_SCHEMA)
 SEARCH_PRODUCTS_SCHEMA = probatio.Schema(
@@ -132,11 +138,13 @@ async def _async_add_product(call: ServiceCall) -> ServiceResponse:
                     data.client, call.data[JumboServiceArgument.BARCODE]
                 )
             )
-        await data.basket.async_add_product(
+        basket = await data.basket.async_add_product(
             match.product.sku, call.data[JumboServiceArgument.QUANTITY]
         )
+    line = basket.line_for_sku(match.product.sku)
     return {
         "product": product_to_json(match.product),
+        "quantity": int(line.quantity) if line else 0,
         "previously_bought": match.previously_bought,
         "alternatives": [product_to_json(product) for product in match.alternatives],
     }
@@ -146,14 +154,16 @@ async def _async_remove_product(call: ServiceCall) -> None:
     entry = _entry(call)
     sku = call.data[JumboServiceArgument.SKU]
     basket = entry.runtime_data.basket
-    if basket.data.line_for_sku(sku) is None:
+    if (line := basket.data.line_for_sku(sku)) is None:
         raise ServiceValidationError(
             translation_domain=DOMAIN,
             translation_key="product_not_in_basket",
             translation_placeholders={"product": sku},
         )
+    remove = call.data.get(JumboServiceArgument.QUANTITY)
+    quantity = 0 if remove is None else max(int(line.quantity) - remove, 0)
     with jumbo_errors(call.hass, entry):
-        await basket.async_set_quantity(sku, 0)
+        await basket.async_set_quantity(sku, quantity)
 
 
 async def _async_empty_basket(call: ServiceCall) -> None:
