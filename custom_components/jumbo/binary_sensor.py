@@ -1,20 +1,36 @@
 """Binary sensors for the Jumbo integration."""
 
+from datetime import datetime
+
+from aiojumbo import OrderStatus
 from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.event import async_track_point_in_utc_time
+from homeassistant.util import dt as dt_util
 
-from .coordinator import JumboBasketCoordinator, JumboConfigEntry
+from .coordinator import (
+    JumboBasketCoordinator,
+    JumboConfigEntry,
+    JumboOrdersCoordinator,
+)
 from .entity import JumboEntity
 
 PARALLEL_UPDATES = 0
 
+# The Jumbo app shows orders with these statuses as open orders
+EDITABLE_STATUSES = {OrderStatus.OPEN, OrderStatus.NEW}
+
 MINIMUM_ORDER_AMOUNT_REACHED = BinarySensorEntityDescription(
     key="minimum_order_amount_reached",
     translation_key="minimum_order_amount_reached",
+)
+ORDER_EDITABLE = BinarySensorEntityDescription(
+    key="order_editable",
+    translation_key="order_editable",
 )
 
 
@@ -24,11 +40,11 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the Jumbo binary sensors."""
+    data = entry.runtime_data
     async_add_entities(
         [
-            JumboMinimumOrderBinarySensor(
-                entry.runtime_data.basket, MINIMUM_ORDER_AMOUNT_REACHED
-            )
+            JumboMinimumOrderBinarySensor(data.basket, MINIMUM_ORDER_AMOUNT_REACHED),
+            JumboOrderEditableBinarySensor(data.orders, ORDER_EDITABLE),
         ]
     )
 
@@ -49,3 +65,56 @@ class JumboMinimumOrderBinarySensor(
         ):
             return None
         return calculation.minimum_order_value.home_delivery.is_reached
+
+
+class JumboOrderEditableBinarySensor(
+    JumboEntity[JumboOrdersCoordinator], BinarySensorEntity
+):
+    """Whether the first open order can still be changed."""
+
+    _unsub_cutoff: CALLBACK_TYPE | None = None
+
+    def _cutoff(self) -> datetime | None:
+        orders = self.coordinator.data
+        if (
+            orders.editable_order is None
+            or orders.editable_order.status not in EDITABLE_STATUSES
+        ):
+            return None
+        return orders.editable_order_cutoff
+
+    @property
+    def is_on(self) -> bool:
+        """Return whether the order can still be changed."""
+        cutoff = self._cutoff()
+        return cutoff is not None and dt_util.utcnow() < cutoff
+
+    async def async_added_to_hass(self) -> None:
+        """Turn off at the cutoff, also when no update comes in between."""
+        await super().async_added_to_hass()
+        self._schedule_cutoff()
+        self.async_on_remove(self._cancel_cutoff)
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        self._schedule_cutoff()
+        super()._handle_coordinator_update()
+
+    @callback
+    def _schedule_cutoff(self) -> None:
+        self._cancel_cutoff()
+        if (cutoff := self._cutoff()) is not None and cutoff > dt_util.utcnow():
+            self._unsub_cutoff = async_track_point_in_utc_time(
+                self.hass, self._async_cutoff_passed, cutoff
+            )
+
+    @callback
+    def _cancel_cutoff(self) -> None:
+        if self._unsub_cutoff is not None:
+            self._unsub_cutoff()
+            self._unsub_cutoff = None
+
+    @callback
+    def _async_cutoff_passed(self, _now: datetime) -> None:
+        self._unsub_cutoff = None
+        self.async_write_ha_state()

@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass, field
 import re
 from typing import Any
 
@@ -19,10 +20,26 @@ from aiojumbo import (
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
-from .const import DOMAIN, WEBSITE_URL
+from .const import (
+    CONF_PREFER_PREVIOUSLY_BOUGHT,
+    DEFAULT_PREFER_PREVIOUSLY_BOUGHT,
+    DOMAIN,
+    WEBSITE_URL,
+)
 from .coordinator import JumboConfigEntry
+from .matching import is_available, match_previously_bought
 
 SKU_PATTERN = re.compile(r"\d+[A-Z]{2,5}")
+MAX_ALTERNATIVES = 5
+
+
+@dataclass(frozen=True, kw_only=True)
+class ProductMatch:
+    """The product found for a name, and the other products that matched."""
+
+    product: Product
+    previously_bought: bool = False
+    alternatives: list[Product] = field(default_factory=list)
 
 
 @contextmanager
@@ -45,14 +62,18 @@ def jumbo_errors(hass: HomeAssistant, entry: JumboConfigEntry) -> Iterator[None]
         ) from err
 
 
+def _not_found(text: str) -> ServiceValidationError:
+    return ServiceValidationError(
+        translation_domain=DOMAIN,
+        translation_key="product_not_found",
+        translation_placeholders={"product": text},
+    )
+
+
 async def async_get_product(client: Jumbo, sku: str) -> Product:
     """Return the product with a SKU."""
     if not (products := await client.get_products([sku])):
-        raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="product_not_found",
-            translation_placeholders={"product": sku},
-        )
+        raise _not_found(sku)
     return products[0]
 
 
@@ -67,22 +88,50 @@ async def async_get_product_detail(client: Jumbo, sku: str) -> ProductDetail:
     return product
 
 
+def prefers_previously_bought(entry: JumboConfigEntry) -> bool:
+    """Return whether names should match the products bought before first."""
+    return bool(
+        entry.options.get(
+            CONF_PREFER_PREVIOUSLY_BOUGHT, DEFAULT_PREFER_PREVIOUSLY_BOUGHT
+        )
+    )
+
+
 async def async_find_product(client: Jumbo, terms: str) -> Product:
     """Return the first product that can be ordered for a name or barcode."""
     if (product := await client.find_product(terms)) is None:
-        raise ServiceValidationError(
-            translation_domain=DOMAIN,
-            translation_key="product_not_found",
-            translation_placeholders={"product": terms},
-        )
+        raise _not_found(terms)
     return product
 
 
-async def async_resolve_product(client: Jumbo, text: str) -> Product:
+async def async_match_product(
+    entry: JumboConfigEntry, name: str, *, prefer_previously_bought: bool
+) -> ProductMatch:
+    """Return the product for a name, from the products bought before if allowed."""
+    data = entry.runtime_data
+    if prefer_previously_bought and (
+        matches := match_previously_bought(data.earlier_bought.data, name)
+    ):
+        return ProductMatch(
+            product=matches[0],
+            previously_bought=True,
+            alternatives=matches[1 : MAX_ALTERNATIVES + 1],
+        )
+    result = await data.client.search(name)
+    if not (found := [product for product in result.products if product.orderable]):
+        raise _not_found(name)
+    return ProductMatch(product=found[0], alternatives=found[1 : MAX_ALTERNATIVES + 1])
+
+
+async def async_resolve_product(entry: JumboConfigEntry, text: str) -> ProductMatch:
     """Return the product for free text: a SKU, a barcode or a name."""
-    if SKU_PATTERN.fullmatch(text) and (products := await client.get_products([text])):
-        return products[0]
-    return await async_find_product(client, text)
+    if SKU_PATTERN.fullmatch(text) and (
+        products := await entry.runtime_data.client.get_products([text])
+    ):
+        return ProductMatch(product=products[0])
+    return await async_match_product(
+        entry, text, prefer_previously_bought=prefers_previously_bought(entry)
+    )
 
 
 def product_to_json(product: Product) -> dict[str, Any]:
@@ -90,7 +139,6 @@ def product_to_json(product: Product) -> dict[str, Any]:
     price = product.price
     unit_price = price.price_per_unit if price else None
     quantity = product.quantity_details
-    availability = product.availability
     link = product.link
     return {
         "sku": product.sku,
@@ -104,8 +152,7 @@ def product_to_json(product: Product) -> dict[str, Any]:
         "unit_price": (
             {"price": unit_price.price, "unit": unit_price.unit} if unit_price else None
         ),
-        "available": product.orderable
-        and (availability is None or availability.is_available is not False),
+        "available": is_available(product),
         "quantity": (
             {
                 "min": quantity.min_amount,

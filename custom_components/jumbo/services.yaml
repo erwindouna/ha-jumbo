@@ -25,6 +25,9 @@ add_product:
           min: 1
           max: 99
           mode: box
+    prefer_previously_bought:
+      selector:
+        boolean:
 remove_product:
   fields:
     config_entry_id: *config_entry_id

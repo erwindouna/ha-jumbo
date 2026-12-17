@@ -1,4 +1,130 @@
 # serializer version: 1
+# name: test_add_product_response[previously_bought]
+  dict({
+    'alternatives': list([
+    ]),
+    'previously_bought': True,
+    'product': dict({
+      'available': True,
+      'brand': 'Jumbo',
+      'image': 'https://example.com/498518PAK.png',
+      'link': 'https://www.jumbo.com/producten/498518PAK',
+      'price': 199,
+      'promo_price': None,
+      'quantity': dict({
+        'default': 1.0,
+        'max': 99.0,
+        'min': 1.0,
+        'step': 1.0,
+      }),
+      'sku': '498518PAK',
+      'subtitle': '800 g',
+      'title': 'Jumbo Volkoren Brood Heel',
+      'unit_price': dict({
+        'price': 81,
+        'unit': 'l',
+      }),
+    }),
+  })
+# ---
+# name: test_add_product_response[search]
+  dict({
+    'alternatives': list([
+      dict({
+        'available': True,
+        'brand': 'Jumbo',
+        'image': 'https://example.com/498518PAK.png',
+        'link': 'https://www.jumbo.com/producten/jumbo-verse-halfvolle-melk-1-l-498518PAK',
+        'price': 129,
+        'promo_price': 99,
+        'quantity': dict({
+          'default': 1.0,
+          'max': 99.0,
+          'min': 1.0,
+          'step': 1.0,
+        }),
+        'sku': '498518PAK',
+        'subtitle': '1 L',
+        'title': 'Jumbo Verse Halfvolle Melk 1 L',
+        'unit_price': dict({
+          'price': 129,
+          'unit': 'l',
+        }),
+      }),
+      dict({
+        'available': True,
+        'brand': 'Jumbo',
+        'image': 'https://example.com/771364CAN.png',
+        'link': 'https://www.jumbo.com/producten/jumbo-halfvolle-melk-2-l-771364CAN',
+        'price': 199,
+        'promo_price': None,
+        'quantity': dict({
+          'default': 1.0,
+          'max': 99.0,
+          'min': 1.0,
+          'step': 1.0,
+        }),
+        'sku': '771364CAN',
+        'subtitle': '2 L',
+        'title': 'Jumbo Halfvolle Melk 2 L',
+        'unit_price': dict({
+          'price': 100,
+          'unit': 'l',
+        }),
+      }),
+    ]),
+    'previously_bought': False,
+    'product': dict({
+      'available': True,
+      'brand': 'Jumbo',
+      'image': 'https://example.com/305425PAK.png',
+      'link': 'https://www.jumbo.com/producten/jumbo-houdbare-halfvolle-melk-voordeelverpakking-6-x-1-l-305425PAK',
+      'price': 485,
+      'promo_price': None,
+      'quantity': dict({
+        'default': 1.0,
+        'max': 99.0,
+        'min': 1.0,
+        'step': 1.0,
+      }),
+      'sku': '305425PAK',
+      'subtitle': '6 x 1 L',
+      'title': 'Jumbo Houdbare Halfvolle Melk Voordeelverpakking 6 x 1 L',
+      'unit_price': dict({
+        'price': 81,
+        'unit': 'l',
+      }),
+    }),
+  })
+# ---
+# name: test_add_product_response[sku]
+  dict({
+    'alternatives': list([
+    ]),
+    'previously_bought': False,
+    'product': dict({
+      'available': True,
+      'brand': 'Jumbo',
+      'image': 'https://example.com/771364CAN.png',
+      'link': 'https://www.jumbo.com/producten/jumbo-halfvolle-melk-2-l-771364CAN',
+      'price': 199,
+      'promo_price': None,
+      'quantity': dict({
+        'default': 1.0,
+        'max': 99.0,
+        'min': 1.0,
+        'step': 1.0,
+      }),
+      'sku': '771364CAN',
+      'subtitle': '2 L',
+      'title': 'Jumbo Halfvolle Melk 2 L',
+      'unit_price': dict({
+        'price': 100,
+        'unit': 'l',
+      }),
+    }),
+  })
+# ---
 # name: test_get_product[barcode]
   dict({
     'allergens': dict({
