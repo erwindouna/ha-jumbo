@@ -34,7 +34,7 @@ from homeassistant.const import CURRENCY_EURO
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
-from homeassistant.util import dt as dt_util
+from homeassistant.util import dt as dt_util, slugify
 
 from .const import (
     BASKET_UPDATE_INTERVAL,
@@ -159,7 +159,8 @@ class JumboSpendingCoordinator(JumboCoordinator[JumboSpending]):
             name="spending",
             update_interval=SPENDING_UPDATE_INTERVAL,
         )
-        self.statistic_id = f"{DOMAIN}:spent_{config_entry.entry_id.lower()}"
+        # Keyed on the customer id so the history survives adding the account again
+        self.statistic_id = f"{DOMAIN}:spent_{slugify(str(config_entry.unique_id))}"
 
     async def _async_spent_per_day(self, since: date | None) -> dict[date, Decimal]:
         """Return what completed orders cost per day, from a date or of all orders."""

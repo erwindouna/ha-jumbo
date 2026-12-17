@@ -21,7 +21,7 @@ from pytest_homeassistant_custom_component.typing import RecorderInstanceGenerat
 
 from . import setup_integration
 
-STATISTIC_ID = "jumbo:spent_01jumbo0000000000000000000"
+STATISTIC_ID = "jumbo:spent_12345"
 SENSOR = "sensor.jumbo_spent_this_month"
 
 pytestmark = pytest.mark.freeze_time("2026-12-17 12:00:00+00:00")

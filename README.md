@@ -84,7 +84,7 @@ home delivery.
 ### Spending statistics
 
 The integration imports what you spend on online orders into the long-term statistics of Home Assistant,
-as the statistic **Jumbo online orders** (`jumbo:spent_<config entry id>`). Show it with a
+as the statistic **Jumbo online orders** (`jumbo:spent_<Jumbo customer id>`). Show it with a
 **Statistics graph** card, with the period set to day, week or month and the type set to change.
 
 - Only completed orders count, with the amount you paid. Cancelled, rejected and uncollected orders do not.
@@ -92,6 +92,8 @@ as the statistic **Jumbo online orders** (`jumbo:spent_<config entry id>`). Show
   midnight in the time zone of Home Assistant, so a graph shows the order on that same date.
 - The first time, all your orders are imported. After that, the orders of this month and last month are
   read and imported again every hour, so a late change is picked up without counting anything twice.
+- The statistic belongs to your Jumbo account, so its history stays when you remove the integration and
+  add the same account again.
 - In-store purchases are not included.
 - The statistics need the recorder, which is on by default. Without it, only the sensor is available.
 
