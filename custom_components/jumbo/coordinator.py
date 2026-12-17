@@ -1,10 +1,15 @@
 """Data update coordinators for the Jumbo integration."""
 
+from collections import defaultdict
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+from enum import StrEnum
+from functools import partial
 
 from aiojumbo import (
     Basket,
+    EtaState,
     FulfilmentType,
     Jumbo,
     JumboAuthenticationError,
@@ -15,23 +20,86 @@ from aiojumbo import (
     OrderStatus,
     OrderStatusCategory,
     OrderSummary,
+    Product,
+    ShoppingList,
+)
+from homeassistant.components.recorder import get_instance
+from homeassistant.components.recorder.models import (
+    StatisticData,
+    StatisticMeanType,
+    StatisticMetaData,
+)
+from homeassistant.components.recorder.statistics import (
+    async_add_external_statistics,
+    get_last_statistics,
+    statistics_during_period,
 )
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CURRENCY_EURO
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util, slugify
 
 from .const import (
     BASKET_UPDATE_INTERVAL,
     DOMAIN,
     LOGGER,
     ORDERS_UPDATE_INTERVAL,
+    ORDERS_UPDATE_INTERVAL_ARRIVING,
     ORDERS_UPDATE_INTERVAL_OPEN,
     ORDERS_UPDATE_INTERVAL_PROCESSING,
+    SHOPPING_LIST_UPDATE_INTERVAL,
 )
 
-CLOSED_ORDERS_LIMIT = 5
+ORDERS_LIMIT = 5
 UNFULFILLED_STATUSES = {OrderStatus.CANCELLED, OrderStatus.REJECTED}
+ARRIVING_ETA_STATES = {EtaState.SEE_YOU_SOON, EtaState.ALMOST_THERE}
+EARLIER_BOUGHT_PAGE_SIZE = 24
+EARLIER_BOUGHT_MAX_PAGES = 10
+
+SPENDING_UPDATE_INTERVAL = timedelta(hours=1)
+SPENDING_PAGE_SIZE = 50
+SPENT_STATUSES = {OrderStatus.COMPLETED}
+# Jumbo delivers in the Netherlands; the dates of its orders are Dutch dates
+JUMBO_TIME_ZONE = dt_util.get_time_zone("Europe/Amsterdam")
+
+
+class OrderStage(StrEnum):
+    """Stage of an order, as the Jumbo app groups its statuses."""
+
+    OPEN = "open"
+    PROCESSING = "processing"
+    OUT_FOR_DELIVERY = "out_for_delivery"
+    READY_FOR_COLLECTION = "ready_for_collection"
+    DELIVERED = "delivered"
+    COLLECTED = "collected"
+    CANCELLED = "cancelled"
+    NOT_DELIVERED = "not_delivered"
+    NOT_COLLECTED = "not_collected"
+
+
+ORDER_STAGES = {
+    OrderStatus.OPEN: OrderStage.OPEN,
+    OrderStatus.NEW: OrderStage.OPEN,
+    OrderStatus.PLACED: OrderStage.PROCESSING,
+    OrderStatus.PLANNED_BUT_NOT_PICKED: OrderStage.PROCESSING,
+    OrderStatus.DISPATCHED: OrderStage.PROCESSING,
+    OrderStatus.ALLOCATED_TO_VAN: OrderStage.PROCESSING,
+    OrderStatus.WAITING_CUSTOMER: OrderStage.OUT_FOR_DELIVERY,
+    OrderStatus.READY_FOR_DELIVERY: OrderStage.OUT_FOR_DELIVERY,
+    OrderStatus.RETRIEVAL_IN_PROGRESS: OrderStage.OUT_FOR_DELIVERY,
+    OrderStatus.REVIEW_WITH_CUSTOMER: OrderStage.OUT_FOR_DELIVERY,
+    OrderStatus.COMPLETED: OrderStage.DELIVERED,
+    OrderStatus.CANCELLED: OrderStage.CANCELLED,
+    OrderStatus.UNCOLLECTED: OrderStage.NOT_DELIVERED,
+    OrderStatus.REJECTED: OrderStage.NOT_DELIVERED,
+}
+COLLECTION_STAGES = {
+    OrderStage.OUT_FOR_DELIVERY: OrderStage.READY_FOR_COLLECTION,
+    OrderStage.DELIVERED: OrderStage.COLLECTED,
+    OrderStage.NOT_DELIVERED: OrderStage.NOT_COLLECTED,
+}
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -39,8 +107,28 @@ class JumboOrders:
     """The orders the entities are built on."""
 
     next_order: OrderSummary | None
+    editable_order: OrderSummary | None
     eta: OrderEta | None
     last_order: OrderSummary | None
+    orders: tuple[OrderSummary, ...]
+
+    @property
+    def editable_order_cutoff(self) -> datetime | None:
+        """Return the deadline to change the first open order."""
+        if (
+            self.editable_order is None
+            or self.editable_order.reservation is None
+            or not self.editable_order.reservation.cutoff_date_time
+        ):
+            return None
+        return _parse_timestamp(self.editable_order.reservation.cutoff_date_time)
+
+
+@dataclass(frozen=True, kw_only=True)
+class JumboSpending:
+    """What was spent on completed online orders."""
+
+    this_month: Decimal
 
 
 @dataclass(kw_only=True)
@@ -49,7 +137,10 @@ class JumboData:
 
     client: Jumbo
     basket: JumboBasketCoordinator
+    spending: JumboSpendingCoordinator
     orders: JumboOrdersCoordinator
+    earlier_bought: JumboEarlierBoughtCoordinator
+    shopping_list: JumboShoppingListCoordinator
 
 
 type JumboConfigEntry = ConfigEntry[JumboData]
@@ -67,7 +158,7 @@ class JumboCoordinator[DataT](DataUpdateCoordinator[DataT]):
         client: Jumbo,
         *,
         name: str,
-        update_interval: timedelta,
+        update_interval: timedelta | None,
     ) -> None:
         """Initialize the coordinator."""
         super().__init__(
@@ -97,6 +188,149 @@ class JumboCoordinator[DataT](DataUpdateCoordinator[DataT]):
 
     async def _async_fetch(self) -> DataT:
         raise NotImplementedError
+
+
+def _order_date(order: OrderSummary) -> date | None:
+    """Return the Dutch date an order was delivered or collected on."""
+    reservation = order.reservation
+    value = order.delivery_date or (
+        reservation.start_date_time if reservation else None
+    )
+    if value is None or (moment := dt_util.parse_datetime(value)) is None:
+        return None
+    return moment.astimezone(JUMBO_TIME_ZONE).date()
+
+
+class JumboSpendingCoordinator(JumboCoordinator[JumboSpending]):
+    """Coordinator for the money spent on online orders, imported as statistics.
+
+    Every update writes one row per day, at midnight in the time zone of Home
+    Assistant, from a lookback date until today. The rows are written again on the
+    next update with the same values, so importing the same days twice does not
+    count them twice. Older rows are left alone.
+    """
+
+    def __init__(
+        self, hass: HomeAssistant, config_entry: JumboConfigEntry, client: Jumbo
+    ) -> None:
+        """Initialize the coordinator."""
+        super().__init__(
+            hass,
+            config_entry,
+            client,
+            name="spending",
+            update_interval=SPENDING_UPDATE_INTERVAL,
+        )
+        # Keyed on the customer id so the history survives adding the account again
+        self.statistic_id = f"{DOMAIN}:spent_{slugify(str(config_entry.unique_id))}"
+
+    async def _async_spent_per_day(self, since: date | None) -> dict[date, Decimal]:
+        """Return what completed orders cost per day, from a date or of all orders."""
+        spent: defaultdict[date, Decimal] = defaultdict(Decimal)
+        offset = 0
+        while True:
+            page = await self.client.get_orders(
+                OrderStatusCategory.CLOSED, offset=offset, limit=SPENDING_PAGE_SIZE
+            )
+            for order in page.orders:
+                day = _order_date(order)
+                if (
+                    day is not None
+                    and (since is None or day >= since)
+                    and order.status in SPENT_STATUSES
+                    and order.total_to_pay is not None
+                ):
+                    spent[day] += order.total_to_pay.amount
+            # Closed orders come newest first
+            oldest = _order_date(page.orders[-1]) if page.orders else None
+            if (
+                len(page.orders) < SPENDING_PAGE_SIZE
+                or page.has_next is False
+                or (since is not None and oldest is not None and oldest < since)
+            ):
+                return spent
+            offset += SPENDING_PAGE_SIZE
+
+    async def _async_last_statistic_date(self) -> date | None:
+        last = await get_instance(self.hass).async_add_executor_job(
+            partial(
+                get_last_statistics,
+                self.hass,
+                1,
+                self.statistic_id,
+                convert_units=False,
+                types=set(),
+            )
+        )
+        if not (rows := last.get(self.statistic_id)):
+            return None
+        return dt_util.as_local(dt_util.utc_from_timestamp(rows[0]["start"])).date()
+
+    async def _async_sum_before(self, day: date) -> float:
+        start = dt_util.start_of_local_day(day - timedelta(days=1))
+        stats = await get_instance(self.hass).async_add_executor_job(
+            statistics_during_period,
+            self.hass,
+            start,
+            start + timedelta(hours=1),
+            {self.statistic_id},
+            "hour",
+            None,
+            {"sum"},
+        )
+        rows = stats.get(self.statistic_id)
+        return (rows[0].get("sum") or 0.0) if rows else 0.0
+
+    async def _async_fetch(self) -> JumboSpending:
+        today = dt_util.now(JUMBO_TIME_ZONE).date()
+        month_start = today.replace(day=1)
+        # Last month too, for orders that were completed or corrected late
+        lookback = (month_start - timedelta(days=1)).replace(day=1)
+        recorder = "recorder" in self.hass.config.components
+        since: date | None = lookback
+        if recorder:
+            last = await self._async_last_statistic_date()
+            # Without statistics yet, all orders are imported
+            since = min(lookback, last) if last else None
+
+        spent = await self._async_spent_per_day(since)
+        if recorder and (first := since or min(spent, default=None)) is not None:
+            await self._async_import(first, today, spent)
+        return JumboSpending(
+            this_month=sum(
+                (amount for day, amount in spent.items() if day >= month_start),
+                Decimal(0),
+            )
+        )
+
+    async def _async_import(
+        self, first: date, today: date, spent: dict[date, Decimal]
+    ) -> None:
+        total = await self._async_sum_before(first)
+        statistics: list[StatisticData] = []
+        day = first
+        while day <= today:
+            amount = float(spent.get(day, 0))
+            total = round(total + amount, 2)
+            statistics.append(
+                StatisticData(
+                    start=dt_util.start_of_local_day(day), state=amount, sum=total
+                )
+            )
+            day += timedelta(days=1)
+        async_add_external_statistics(
+            self.hass,
+            StatisticMetaData(
+                mean_type=StatisticMeanType.NONE,
+                has_sum=True,
+                name=f"{self.config_entry.title} online orders",
+                source=DOMAIN,
+                statistic_id=self.statistic_id,
+                unit_class=None,
+                unit_of_measurement=CURRENCY_EURO,
+            ),
+            statistics,
+        )
 
 
 class JumboBasketCoordinator(JumboCoordinator[Basket]):
@@ -185,28 +419,31 @@ class JumboOrdersCoordinator(JumboCoordinator[JumboOrders]):
             update_interval=ORDERS_UPDATE_INTERVAL,
         )
 
-    async def _async_first_order(
+    async def _async_orders(
         self, status_category: OrderStatusCategory
-    ) -> OrderSummary | None:
-        page = await self.client.get_orders(status_category, limit=1)
-        return next(iter(page.orders), None)
+    ) -> list[OrderSummary]:
+        return (
+            await self.client.get_orders(status_category, limit=ORDERS_LIMIT)
+        ).orders
 
     async def _async_fetch(self) -> JumboOrders:
-        processing = await self._async_first_order(OrderStatusCategory.PROCESSING)
-        next_order = processing or await self._async_first_order(
-            OrderStatusCategory.OPEN
-        )
+        processing_orders = await self._async_orders(OrderStatusCategory.PROCESSING)
+        open_orders = await self._async_orders(OrderStatusCategory.OPEN)
+        closed_orders = await self._async_orders(OrderStatusCategory.CLOSED)
+        # Processing orders come latest delivery first; the next one is the last
+        processing = processing_orders[-1] if processing_orders else None
+        editable = next(iter(open_orders), None)
+        next_order = processing or editable
         eta = (
             await self.client.get_order_eta(processing.order_id)
             if processing is not None
             and processing.fulfilment_type is FulfilmentType.HOME_DELIVERY
             else None
         )
-        closed = await self.client.get_orders(
-            OrderStatusCategory.CLOSED, limit=CLOSED_ORDERS_LIMIT
-        )
 
-        if processing is not None:
+        if processing is not None and _is_arriving(processing, eta):
+            self.update_interval = ORDERS_UPDATE_INTERVAL_ARRIVING
+        elif processing is not None:
             self.update_interval = ORDERS_UPDATE_INTERVAL_PROCESSING
         elif next_order is not None:
             self.update_interval = ORDERS_UPDATE_INTERVAL_OPEN
@@ -215,13 +452,104 @@ class JumboOrdersCoordinator(JumboCoordinator[JumboOrders]):
 
         return JumboOrders(
             next_order=next_order,
+            editable_order=editable,
             eta=eta,
             last_order=next(
                 (
                     order
-                    for order in closed.orders
+                    for order in closed_orders
                     if order.status not in UNFULFILLED_STATUSES
                 ),
                 None,
             ),
+            orders=(*processing_orders, *open_orders, *closed_orders),
         )
+
+
+def order_stage(order: OrderSummary) -> OrderStage | None:
+    """Return the stage of an order."""
+    if order.status is None or (stage := ORDER_STAGES.get(order.status)) is None:
+        return None
+    if order.fulfilment_type is FulfilmentType.COLLECTION:
+        return COLLECTION_STAGES.get(stage, stage)
+    return stage
+
+
+def _is_arriving(order: OrderSummary, eta: OrderEta | None) -> bool:
+    if order_stage(order) is OrderStage.OUT_FOR_DELIVERY or (
+        eta is not None and eta.state in ARRIVING_ETA_STATES
+    ):
+        return True
+    if order.reservation is None:
+        return False
+    start = _parse_timestamp(order.reservation.start_date_time)
+    end = _parse_timestamp(order.reservation.end_date_time)
+    return start is not None and end is not None and start <= dt_util.utcnow() <= end
+
+
+def _parse_timestamp(value: str | None) -> datetime | None:
+    return dt_util.parse_datetime(value) if value else None
+
+
+class JumboEarlierBoughtCoordinator(JumboCoordinator[list[Product]]):
+    """Coordinator for the products bought before, most bought first."""
+
+    def __init__(
+        self, hass: HomeAssistant, config_entry: JumboConfigEntry, client: Jumbo
+    ) -> None:
+        """Initialize the coordinator."""
+        super().__init__(
+            hass,
+            config_entry,
+            client,
+            name="earlier_bought",
+            update_interval=None,
+        )
+
+    async def async_scheduled_refresh(self, now: datetime) -> None:
+        """Refresh the cache; no entity listens to schedule it."""
+        await self.async_refresh()
+
+    async def _async_fetch(self) -> list[Product]:
+        products: list[Product] = []
+        for page in range(EARLIER_BOUGHT_MAX_PAGES):
+            result = await self.client.get_earlier_bought_products(
+                offset=page * EARLIER_BOUGHT_PAGE_SIZE, limit=EARLIER_BOUGHT_PAGE_SIZE
+            )
+            products.extend(result.products)
+            if len(result.products) < EARLIER_BOUGHT_PAGE_SIZE or (
+                result.products_count is not None
+                and len(products) >= result.products_count
+            ):
+                break
+        return products
+
+
+class JumboShoppingListCoordinator(JumboCoordinator[ShoppingList]):
+    """Coordinator for the in-store shopping list."""
+
+    def __init__(
+        self, hass: HomeAssistant, config_entry: JumboConfigEntry, client: Jumbo
+    ) -> None:
+        """Initialize the coordinator."""
+        super().__init__(
+            hass,
+            config_entry,
+            client,
+            name="shopping_list",
+            update_interval=SHOPPING_LIST_UPDATE_INTERVAL,
+        )
+        self.product_titles: dict[str, str] = {}
+
+    async def _async_fetch(self) -> ShoppingList:
+        shopping_list = await self.client.get_shopping_list()
+        if unknown := {
+            item.sku
+            for item in shopping_list.items
+            if item.sku and item.sku not in self.product_titles
+        }:
+            products = await self.client.get_products(sorted(unknown))
+            self.product_titles.update(
+                {product.sku: product.title for product in products}
+            )
+        return shopping_list

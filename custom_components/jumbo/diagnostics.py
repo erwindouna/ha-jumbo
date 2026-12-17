@@ -33,6 +33,9 @@ async def async_get_config_entry_diagnostics(
                 "next_order": orders.next_order.to_dict()
                 if orders.next_order
                 else None,
+                "editable_order": orders.editable_order.to_dict()
+                if orders.editable_order
+                else None,
                 "eta": orders.eta.to_dict() if orders.eta else None,
                 "last_order": orders.last_order.to_dict()
                 if orders.last_order

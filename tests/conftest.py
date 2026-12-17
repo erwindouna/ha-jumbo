@@ -16,6 +16,7 @@ from aiojumbo import (
     ProductList,
     ProductSearch,
     SearchSuggestions,
+    ShoppingList,
     Tokens,
 )
 from homeassistant.const import CONF_TOKEN
@@ -122,6 +123,9 @@ def mock_jumbo(
         products=[
             Product.from_dict(item["product"]) for item in earlier_bought["items"]
         ],
+    )
+    client.get_shopping_list.return_value = ShoppingList.from_dict(
+        load_fixture("shopping_list.json")
     )
     changed = Basket.from_dict(load_fixture("basket_changed.json"))
     client.set_basket_quantity.return_value = changed

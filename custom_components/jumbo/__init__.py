@@ -5,22 +5,27 @@ from homeassistant.const import CONF_TOKEN, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 
 from .card import async_setup_card
-from .const import DOMAIN
+from .const import DOMAIN, EARLIER_BOUGHT_UPDATE_INTERVAL
 from .coordinator import (
     JumboBasketCoordinator,
     JumboConfigEntry,
     JumboData,
+    JumboEarlierBoughtCoordinator,
     JumboOrdersCoordinator,
+    JumboShoppingListCoordinator,
+    JumboSpendingCoordinator,
 )
+from .llm_api import async_register_llm_api
 from .services import async_setup_services
 from .websocket_api import async_setup_websocket_api
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR, Platform.TODO]
+PLATFORMS = [Platform.BINARY_SENSOR, Platform.EVENT, Platform.SENSOR, Platform.TODO]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -47,11 +52,34 @@ async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> boo
     )
     basket = JumboBasketCoordinator(hass, entry, client)
     orders = JumboOrdersCoordinator(hass, entry, client)
+    earlier_bought = JumboEarlierBoughtCoordinator(hass, entry, client)
+    shopping_list = JumboShoppingListCoordinator(hass, entry, client)
+    spending = JumboSpendingCoordinator(hass, entry, client)
     await basket.async_config_entry_first_refresh()
     await orders.async_config_entry_first_refresh()
+    await earlier_bought.async_config_entry_first_refresh()
+    await shopping_list.async_config_entry_first_refresh()
+    await spending.async_config_entry_first_refresh()
+    entry.async_on_unload(
+        async_track_time_interval(
+            hass,
+            earlier_bought.async_scheduled_refresh,
+            EARLIER_BOUGHT_UPDATE_INTERVAL,
+            name="Jumbo products bought before refresh",
+            cancel_on_shutdown=True,
+        )
+    )
 
-    entry.runtime_data = JumboData(client=client, basket=basket, orders=orders)
+    entry.runtime_data = JumboData(
+        client=client,
+        basket=basket,
+        spending=spending,
+        orders=orders,
+        earlier_bought=earlier_bought,
+        shopping_list=shopping_list,
+    )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(async_register_llm_api(hass, entry))
     return True
 
 

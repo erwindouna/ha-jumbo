@@ -1,6 +1,7 @@
 {
   "domain": "jumbo",
   "name": "Jumbo",
+  "after_dependencies": ["recorder"],
   "codeowners": ["@erwindouna"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "websocket_api"],
