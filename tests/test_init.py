@@ -18,6 +18,7 @@ from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
 from homeassistant.const import CONF_TOKEN
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.loader import async_get_integration
 import pytest
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -128,9 +129,11 @@ async def test_card_is_served_and_loaded(
     with patch("custom_components.jumbo.card.CARD_PATH", card):
         await setup_integration(hass, mock_config_entry)
 
-    assert "/jumbo/jumbo-card.js?v=0.1.0" in hass.data[DATA_EXTRA_MODULE_URL].urls
+    integration = await async_get_integration(hass, DOMAIN)
+    url = f"/jumbo/jumbo-card.js?v={integration.version}"
+    assert url in hass.data[DATA_EXTRA_MODULE_URL].urls
     client = await hass_client()
-    response = await client.get("/jumbo/jumbo-card.js?v=0.1.0")
+    response = await client.get(url)
     assert response.status == 200
     assert await response.text() == "// card"
 
