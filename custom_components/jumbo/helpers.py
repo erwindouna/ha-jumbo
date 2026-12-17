@@ -85,12 +85,19 @@ async def async_resolve_product(client: Jumbo, text: str) -> Product:
     return await async_find_product(client, text)
 
 
+def product_available(product: Product) -> bool:
+    """Return whether a product can be ordered now."""
+    availability = product.availability
+    return product.orderable and (
+        availability is None or availability.is_available is not False
+    )
+
+
 def product_to_json(product: Product) -> dict[str, Any]:
     """Return a product the way the card and the actions get it."""
     price = product.price
     unit_price = price.price_per_unit if price else None
     quantity = product.quantity_details
-    availability = product.availability
     link = product.link
     return {
         "sku": product.sku,
@@ -104,8 +111,7 @@ def product_to_json(product: Product) -> dict[str, Any]:
         "unit_price": (
             {"price": unit_price.price, "unit": unit_price.unit} if unit_price else None
         ),
-        "available": product.orderable
-        and (availability is None or availability.is_available is not False),
+        "available": product_available(product),
         "quantity": (
             {
                 "min": quantity.min_amount,

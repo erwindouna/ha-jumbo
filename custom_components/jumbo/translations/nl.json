@@ -121,6 +121,15 @@
     },
     "item_update_not_supported": {
       "message": "Items in het winkelmandje kunnen niet worden gewijzigd. Rond een item af of verwijder het om het uit het winkelmandje te halen."
+    },
+    "list_not_found": {
+      "message": "Geen productlijst gevonden met ID {list}."
+    },
+    "list_nothing_to_add": {
+      "message": "De lijst {list} heeft geen producten die je nu kunt bestellen."
+    },
+    "basket_refused": {
+      "message": "Jumbo heeft geweigerd de producten van {list} aan het winkelmandje toe te voegen."
     }
   },
   "services": {
@@ -211,6 +220,20 @@
         "barcode": {
           "name": "Barcode",
           "description": "De barcode (EAN) van het product."
+        }
+      }
+    },
+    "add_list_to_basket": {
+      "name": "Lijst aan winkelmandje toevoegen",
+      "description": "Voegt alle producten van een productlijst toe aan het winkelmandje, in de aantallen van de lijst. Producten die al in het winkelmandje zitten, krijgen het aantal van de lijst erbij. Producten die je nu niet kunt bestellen, worden overgeslagen.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo-account",
+          "description": "Het Jumbo-account om te gebruiken."
+        },
+        "list_id": {
+          "name": "Lijst-ID",
+          "description": "De ID van de Jumbo-productlijst."
         }
       }
     }
