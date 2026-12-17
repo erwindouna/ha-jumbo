@@ -37,6 +37,8 @@ describe("JumboApi", () => {
     ["unavailable", "unavailable"],
     ["invalid", "invalid"],
     ["unknown_command", "not_set_up"],
+    ["service_validation_error", "action_failed"],
+    ["home_assistant_error", "action_failed"],
     ["something_else", "unknown"],
   ])("maps websocket error %s to %s", async (code, kind) => {
     const mock = mockHass({

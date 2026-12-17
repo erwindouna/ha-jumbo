@@ -45,6 +45,9 @@ export function errorTitle(localize: Localize, error: JumboError): string {
 }
 
 export function errorText(localize: Localize, error: JumboError): string {
+  if (error.kind === "action_failed" && error.detail) {
+    return error.detail;
+  }
   const text = localize(`error.${error.kind}`);
   return error.kind === "invalid" && error.detail ? `${text} ${error.detail}` : text;
 }

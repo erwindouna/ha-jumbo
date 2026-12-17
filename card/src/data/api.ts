@@ -1,4 +1,5 @@
 import type {
+  AddListResult,
   Basket,
   ConfigEntry,
   HomeAssistant,
@@ -21,6 +22,7 @@ export type ErrorKind =
   | "unavailable"
   | "invalid"
   | "product_not_found"
+  | "action_failed"
   | "unknown";
 
 export class JumboError extends Error {
@@ -39,6 +41,9 @@ const CODE_TO_KIND: Record<string, ErrorKind> = {
   unavailable: "unavailable",
   invalid: "invalid",
   product_not_found: "product_not_found",
+  // Actions answer with a message Home Assistant already translated.
+  service_validation_error: "action_failed",
+  home_assistant_error: "action_failed",
   // Home Assistant answers this when the integration has not registered its commands.
   unknown_command: "not_set_up",
 };
@@ -118,6 +123,18 @@ export class JumboApi {
     return this.send<ProductListPage>("jumbo/list", { list_id: listId, offset, limit });
   }
 
+  /** Add all products of a list through the jumbo.add_list_to_basket action. */
+  async addListToBasket(listId: string): Promise<AddListResult> {
+    const result = await this.request<{ response: AddListResult }>({
+      type: "call_service",
+      domain: DOMAIN,
+      service: "add_list_to_basket",
+      service_data: { config_entry_id: this.entryId, list_id: listId },
+      return_response: true,
+    });
+    return result.response;
+  }
+
   async subscribeBasket(callback: (basket: Basket) => void): Promise<UnsubscribeFunc> {
     try {
       // The basket store subscribes again itself when the connection is back.
@@ -138,13 +155,13 @@ export class JumboApi {
     return () => connection.removeEventListener("ready", callback);
   }
 
-  private async send<T>(type: string, payload: Record<string, unknown>): Promise<T> {
+  private send<T>(type: string, payload: Record<string, unknown>): Promise<T> {
+    return this.request<T>({ type, entry_id: this.entryId, ...payload });
+  }
+
+  private async request<T>(message: { type: string; [key: string]: unknown }): Promise<T> {
     try {
-      return await this.getHass().connection.sendMessagePromise<T>({
-        type,
-        entry_id: this.entryId,
-        ...payload,
-      });
+      return await this.getHass().connection.sendMessagePromise<T>(message);
     } catch (err) {
       throw toJumboError(err);
     }

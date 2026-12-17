@@ -8,7 +8,7 @@ import { JumboApi } from "../src/data/api";
 import { BasketStore } from "../src/data/basket-store";
 import { createLocalize } from "../src/i18n";
 import type { OpenProductDetail, SetQuantityDetail } from "../src/types";
-import { basket, mockHass, product, settle } from "./helpers";
+import { basket, deferred, mockHass, product, settle, wsError } from "./helpers";
 
 const i18n: I18n = { language: "en", localize: createLocalize("en") };
 
@@ -306,6 +306,94 @@ describe("jumbo-lists-view", () => {
     click(root, ".back");
     await settle();
     expect(root?.querySelectorAll(".list")).toHaveLength(2);
+  });
+
+  async function openList(handlers: Parameters<typeof mockHass>[0]) {
+    const mock = mockHass({
+      "jumbo/lists": () => ({ lists: [{ id: "L1", title: "Week", product_count: 2 }] }),
+      "jumbo/list": () => ({ title: "Week", products: [product("A"), product("B")], total: 2 }),
+      ...handlers,
+    });
+    const view = mount("jumbo-lists-view", {
+      api: new JumboApi(() => mock.hass, "entry-1"),
+      i18n,
+      active: true,
+    });
+    await settle();
+    click(view.shadowRoot, ".list");
+    await settle();
+    return { mock, root: view.shadowRoot };
+  }
+
+  it("adds all products of a list to the basket and confirms it", async () => {
+    const answer = deferred<unknown>();
+    const { mock, root } = await openList({ call_service: () => answer.promise });
+
+    click(root, ".add-all");
+    await settle();
+    expect(mock.sent.at(-1)).toEqual({
+      type: "call_service",
+      domain: "jumbo",
+      service: "add_list_to_basket",
+      service_data: { config_entry_id: "entry-1", list_id: "L1" },
+      return_response: true,
+    });
+    const button = root?.querySelector<HTMLButtonElement>(".add-all");
+    expect(button?.disabled).toBe(true);
+    expect(button?.textContent.trim()).toBe("Adding…");
+
+    answer.resolve({
+      context: { id: "1" },
+      response: {
+        list: "Week",
+        added: [
+          { sku: "A", title: "A", quantity: 2 },
+          { sku: "B", title: "B", quantity: 1 },
+        ],
+        skipped: [{ sku: "C", title: "C" }],
+      },
+    });
+    await settle();
+    expect(button?.disabled).toBe(false);
+    const feedback = root?.querySelector(".feedback");
+    expect(feedback?.getAttribute("role")).toBe("status");
+    expect(feedback?.textContent.trim()).toBe(
+      "Added 3 products to your basket. 1 unavailable products were skipped.",
+    );
+
+    click(root, ".back");
+    await settle();
+    click(root, ".list");
+    await settle();
+    expect(root?.querySelector(".feedback")).toBeNull();
+  });
+
+  it.each([
+    [
+      wsError("service_validation_error", "No product list found with ID L1."),
+      "No product list found with ID L1.",
+    ],
+    [wsError("unavailable"), "Jumbo cannot be reached right now."],
+    [new Error("boom"), "The list could not be added to the basket."],
+  ])("shows why adding a list failed", async (error, text) => {
+    const { root } = await openList({
+      call_service: () => {
+        throw error;
+      },
+    });
+
+    click(root, ".add-all");
+    await settle();
+    const feedback = root?.querySelector(".feedback");
+    expect(feedback?.getAttribute("role")).toBe("alert");
+    expect(feedback?.textContent.trim()).toBe(text);
+  });
+
+  it("offers no add all button for an empty list", async () => {
+    const { root } = await openList({
+      "jumbo/list": () => ({ title: "Week", products: [], total: 0 }),
+    });
+    expect(root?.querySelector(".add-all")).toBeNull();
   });
 
   it("shows an empty state without lists", async () => {

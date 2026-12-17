@@ -5,9 +5,11 @@ previously bought products and lists. It is written in TypeScript with [Lit](htt
 bundled to a single ES module, `custom_components/jumbo/frontend/jumbo-card.js`, which is committed
 and served by the integration.
 
-The card talks to the integration only through its websocket commands (`jumbo/search`,
+The card talks to the integration through its websocket commands (`jumbo/search`,
 `jumbo/suggestions`, `jumbo/product`, `jumbo/basket/subscribe`, `jumbo/basket/set_quantity`, `jumbo/earlier_bought`,
-`jumbo/lists`, `jumbo/list`).
+`jumbo/lists`, `jumbo/list`) and, for the "Add all to basket" button of a list, the
+`jumbo.add_list_to_basket` action (`call_service` with `return_response`). Errors of that action arrive
+already translated by Home Assistant and are shown as they are.
 
 ## Use
 

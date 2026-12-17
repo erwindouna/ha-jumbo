@@ -6,9 +6,14 @@ import { icon } from "../icons";
 import { sharedStyles } from "../styles";
 import type { ProductListSummary } from "../types";
 import "./product-grid";
-import { type I18n, renderError, renderState } from "./state";
+import { errorText, type I18n, renderError, renderState } from "./state";
 
 const SKELETONS = [0, 1, 2];
+
+interface Feedback {
+  error: boolean;
+  text: string;
+}
 
 @customElement("jumbo-lists-view")
 export class JumboListsView extends LitElement {
@@ -27,11 +32,17 @@ export class JumboListsView extends LitElement {
 
   @state() private selected: ProductListSummary | undefined;
 
+  @state() private adding = false;
+
+  @state() private feedback: Feedback | undefined;
+
   private readonly loader = new PagedLoader(() => this.requestUpdate());
 
   private started = false;
 
   private token = 0;
+
+  private addToken = 0;
 
   protected willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("api")) {
@@ -102,7 +113,30 @@ export class JumboListsView extends LitElement {
           ${icon("back")}
         </button>
         <h2>${list.title}</h2>
+        ${
+          result.products.length > 0
+            ? html`<button
+                type="button"
+                class="button add-all"
+                ?disabled=${this.adding}
+                @click=${() => void this.addAll(list)}
+              >
+                ${icon("basket")} ${localize(this.adding ? "lists.adding" : "lists.add_all")}
+              </button>`
+            : nothing
+        }
       </div>
+      ${
+        this.feedback
+          ? html`<p
+              class="feedback ${this.feedback.error ? "error" : ""}"
+              role=${this.feedback.error ? "alert" : "status"}
+            >
+              ${icon(this.feedback.error ? "alert" : "check")}
+              <span>${this.feedback.text}</span>
+            </p>`
+          : nothing
+      }
       ${
         result.error && result.products.length === 0
           ? renderError(localize, result.error, () => void this.loader.reload())
@@ -137,7 +171,45 @@ export class JumboListsView extends LitElement {
     }
   }
 
+  private async addAll(list: ProductListSummary): Promise<void> {
+    const { localize } = this.i18n;
+    const token = ++this.addToken;
+    this.adding = true;
+    this.feedback = undefined;
+    try {
+      const result = await this.api.addListToBasket(list.id);
+      if (token !== this.addToken) {
+        return;
+      }
+      const added = result.added.reduce((sum, line) => sum + line.quantity, 0);
+      const skipped = result.skipped.length;
+      this.feedback = {
+        error: false,
+        text: [
+          localize("lists.added", { count: added }),
+          ...(skipped > 0 ? [localize("lists.skipped", { count: skipped })] : []),
+        ].join(" "),
+      };
+    } catch (err) {
+      if (token !== this.addToken) {
+        return;
+      }
+      const error = toJumboError(err);
+      this.feedback = {
+        error: true,
+        text: error.kind === "unknown" ? localize("lists.add_failed") : errorText(localize, error),
+      };
+    } finally {
+      if (token === this.addToken) {
+        this.adding = false;
+      }
+    }
+  }
+
   private select(list: ProductListSummary): void {
+    this.addToken++;
+    this.adding = false;
+    this.feedback = undefined;
     this.selected = list;
     void this.loader.load((offset, limit) => this.api.list(list.id, offset, limit));
     void this.updateComplete.then(() =>
@@ -146,6 +218,9 @@ export class JumboListsView extends LitElement {
   }
 
   private back(): void {
+    this.addToken++;
+    this.adding = false;
+    this.feedback = undefined;
     this.selected = undefined;
     this.loader.reset();
   }
@@ -243,6 +318,38 @@ export class JumboListsView extends LitElement {
 
       .back:hover {
         background: color-mix(in srgb, var(--_accent) 10%, transparent);
+      }
+
+      .add-all {
+        flex: none;
+      }
+
+      .add-all .icon {
+        width: 18px;
+        height: 18px;
+      }
+
+      .feedback {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: -8px 0 16px;
+        color: var(--_success);
+      }
+
+      .feedback.error {
+        color: var(--_error);
+      }
+
+      .feedback .icon {
+        width: 20px;
+        height: 20px;
+        flex: none;
+      }
+
+      .list-header h2 {
+        flex: 1;
+        min-width: 0;
       }
 
       h2 {
