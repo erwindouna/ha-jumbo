@@ -17,6 +17,7 @@ from aiojumbo import (
     OrderStatus,
     OrderStatusCategory,
     OrderSummary,
+    ShoppingList,
 )
 from homeassistant.components.recorder import get_instance
 from homeassistant.components.recorder.models import (
@@ -43,6 +44,7 @@ from .const import (
     ORDERS_UPDATE_INTERVAL,
     ORDERS_UPDATE_INTERVAL_OPEN,
     ORDERS_UPDATE_INTERVAL_PROCESSING,
+    SHOPPING_LIST_UPDATE_INTERVAL,
 )
 
 CLOSED_ORDERS_LIMIT = 5
@@ -79,6 +81,7 @@ class JumboData:
     basket: JumboBasketCoordinator
     spending: JumboSpendingCoordinator
     orders: JumboOrdersCoordinator
+    shopping_list: JumboShoppingListCoordinator
 
 
 type JumboConfigEntry = ConfigEntry[JumboData]
@@ -373,3 +376,33 @@ class JumboOrdersCoordinator(JumboCoordinator[JumboOrders]):
                 None,
             ),
         )
+
+
+class JumboShoppingListCoordinator(JumboCoordinator[ShoppingList]):
+    """Coordinator for the in-store shopping list."""
+
+    def __init__(
+        self, hass: HomeAssistant, config_entry: JumboConfigEntry, client: Jumbo
+    ) -> None:
+        """Initialize the coordinator."""
+        super().__init__(
+            hass,
+            config_entry,
+            client,
+            name="shopping_list",
+            update_interval=SHOPPING_LIST_UPDATE_INTERVAL,
+        )
+        self.product_titles: dict[str, str] = {}
+
+    async def _async_fetch(self) -> ShoppingList:
+        shopping_list = await self.client.get_shopping_list()
+        if unknown := {
+            item.sku
+            for item in shopping_list.items
+            if item.sku and item.sku not in self.product_titles
+        }:
+            products = await self.client.get_products(sorted(unknown))
+            self.product_titles.update(
+                {product.sku: product.title for product in products}
+            )
+        return shopping_list
