@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from functools import partial
 
@@ -17,6 +17,7 @@ from aiojumbo import (
     OrderStatus,
     OrderStatusCategory,
     OrderSummary,
+    Product,
     ShoppingList,
 )
 from homeassistant.components.recorder import get_instance
@@ -50,6 +51,8 @@ from .const import (
 CLOSED_ORDERS_LIMIT = 5
 PROCESSING_ORDERS_LIMIT = 5
 UNFULFILLED_STATUSES = {OrderStatus.CANCELLED, OrderStatus.REJECTED}
+EARLIER_BOUGHT_PAGE_SIZE = 24
+EARLIER_BOUGHT_MAX_PAGES = 10
 
 SPENDING_UPDATE_INTERVAL = timedelta(hours=1)
 SPENDING_PAGE_SIZE = 50
@@ -82,6 +85,7 @@ class JumboData:
     basket: JumboBasketCoordinator
     spending: JumboSpendingCoordinator
     orders: JumboOrdersCoordinator
+    earlier_bought: JumboEarlierBoughtCoordinator
     shopping_list: JumboShoppingListCoordinator
 
 
@@ -100,7 +104,7 @@ class JumboCoordinator[DataT](DataUpdateCoordinator[DataT]):
         client: Jumbo,
         *,
         name: str,
-        update_interval: timedelta,
+        update_interval: timedelta | None,
     ) -> None:
         """Initialize the coordinator."""
         super().__init__(
@@ -384,6 +388,40 @@ class JumboOrdersCoordinator(JumboCoordinator[JumboOrders]):
                 None,
             ),
         )
+
+
+class JumboEarlierBoughtCoordinator(JumboCoordinator[list[Product]]):
+    """Coordinator for the products bought before, most bought first."""
+
+    def __init__(
+        self, hass: HomeAssistant, config_entry: JumboConfigEntry, client: Jumbo
+    ) -> None:
+        """Initialize the coordinator."""
+        super().__init__(
+            hass,
+            config_entry,
+            client,
+            name="earlier_bought",
+            update_interval=None,
+        )
+
+    async def async_scheduled_refresh(self, now: datetime) -> None:
+        """Refresh the cache; no entity listens to schedule it."""
+        await self.async_refresh()
+
+    async def _async_fetch(self) -> list[Product]:
+        products: list[Product] = []
+        for page in range(EARLIER_BOUGHT_MAX_PAGES):
+            result = await self.client.get_earlier_bought_products(
+                offset=page * EARLIER_BOUGHT_PAGE_SIZE, limit=EARLIER_BOUGHT_PAGE_SIZE
+            )
+            products.extend(result.products)
+            if len(result.products) < EARLIER_BOUGHT_PAGE_SIZE or (
+                result.products_count is not None
+                and len(products) >= result.products_count
+            ):
+                break
+        return products
 
 
 class JumboShoppingListCoordinator(JumboCoordinator[ShoppingList]):

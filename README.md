@@ -132,10 +132,27 @@ as the statistic **Jumbo online orders** (`jumbo:spent_<Jumbo customer id>`). Sh
 
 ### The basket as a to-do list
 
-- Add an item to put a product in your basket. Type a name ("halfvolle melk"), a barcode or a SKU; for a
-  name the first product Jumbo finds is added.
+- Add an item to put a product in your basket. Type a name ("halfvolle melk"), a barcode or a SKU. For a
+  name, a product you bought before is picked when one matches (see [Matching names](#matching-names));
+  otherwise the first product Jumbo finds is added.
 - Complete or delete an item to remove the product from your basket.
 - Items cannot be renamed.
+
+### Matching names
+
+When you add a product by name, from the to-do list or with `jumbo.add_product`, the integration first
+looks at the products you bought before:
+
+- Every word of the name must be in the title of the product, as a whole word ("melk" in "Halfvolle
+  Melk") or as part of a word ("melk" in "Karnemelk", for words of 3 letters or more). Case and accents
+  do not matter.
+- Whole words count more than parts of words. Between equally good matches, the product you bought most
+  often wins.
+- Products that cannot be ordered right now are skipped.
+
+Without a match, Jumbo's search is used and the first product that can be ordered is added. Turn this off
+under **Settings > Devices & services > Jumbo > Configure** ("Prefer products you bought before"), or per
+action with `prefer_previously_bought`.
 
 ### The shopping list
 
@@ -153,7 +170,8 @@ Home Assistant never switches the Jumbo app between the shopping list and online
 
 The basket and the shopping list are read every 5 minutes. Orders are read every 30 minutes, every 15
 minutes while there is an order you can still change, and every 5 minutes while an order is being processed
-or on its way. Changes you make through Home Assistant show at once.
+or on its way. The products you bought before are read every 12 hours (the 240 you bought most). Changes
+you make through Home Assistant show at once.
 
 ## Actions
 
@@ -161,7 +179,7 @@ Every action needs the Jumbo account (`config_entry_id`) to use.
 
 | Action | Description |
 | --- | --- |
-| `jumbo.add_product` | Adds a product to the basket. Pass exactly one of `sku`, `barcode` or `name`, and optionally `quantity` (default 1). |
+| `jumbo.add_product` | Adds a product to the basket. Pass exactly one of `sku`, `barcode` or `name`, and optionally `quantity` (default 1) and `prefer_previously_bought` (default: the option). Returns the product it added, whether it was bought before, and up to 5 other matches as `alternatives`. |
 | `jumbo.remove_product` | Removes the product with `sku` from the basket. |
 | `jumbo.empty_basket` | Removes everything from the basket. |
 | `jumbo.search_products` | Searches for `query` and returns up to `limit` (default 10) products as response data. |
@@ -173,6 +191,20 @@ action: jumbo.add_product
 data:
   config_entry_id: 01JXXXXXXXXXXXXXXXXXXXXXXX
   barcode: "{{ trigger.event.data.barcode }}"
+```
+
+Example: add bread and tell which one was picked.
+
+```yaml
+- action: jumbo.add_product
+  data:
+    config_entry_id: 01JXXXXXXXXXXXXXXXXXXXXXXX
+    name: volkoren brood
+  response_variable: added
+- action: notify.mobile_app_phone
+  data:
+    message: >-
+      Added {{ added.product.title }}{{ " (bought before)" if added.previously_bought }}.
 ```
 
 ## Dashboard card

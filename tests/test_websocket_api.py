@@ -85,6 +85,7 @@ async def test_commands(
 ) -> None:
     """Test the answer of each command."""
     await setup_integration(hass, mock_config_entry)
+    getattr(mock_jumbo, method).reset_mock()
     client = await hass_ws_client(hass)
 
     await client.send_json_auto_id({**command, "entry_id": ENTRY_ID})

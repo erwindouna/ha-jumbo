@@ -34,6 +34,19 @@
       "wrong_account": "Je bent ingelogd met een ander Jumbo-account. Log in met het account van dit item."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Jumbo-opties",
+        "data": {
+          "prefer_previously_bought": "Eerder gekochte producten voorrang geven"
+        },
+        "data_description": {
+          "prefer_previously_bought": "Als je een product op naam toevoegt, via de takenlijst of een actie, kies dan eerst een eerder gekocht product dat bij de naam past, voordat heel Jumbo wordt doorzocht."
+        }
+      }
+    }
+  },
   "entity": {
     "binary_sensor": {
       "minimum_order_amount_reached": {
@@ -152,11 +165,15 @@
         },
         "name": {
           "name": "Naam",
-          "description": "De naam om op te zoeken; het eerste gevonden product wordt toegevoegd."
+          "description": "De naam om op te zoeken; de beste match wordt toegevoegd en de andere matches komen terug als alternatieven."
         },
         "quantity": {
           "name": "Aantal",
           "description": "Hoeveel er worden toegevoegd."
+        },
+        "prefer_previously_bought": {
+          "name": "Eerder gekochte producten voorrang geven",
+          "description": "Kies eerst een eerder gekocht product dat bij de naam past, voordat heel Jumbo wordt doorzocht. Standaard volgens de optie van de integratie."
         }
       }
     },
