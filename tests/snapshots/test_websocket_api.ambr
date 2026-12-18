@@ -11,6 +11,7 @@
         'product': dict({
           'available': True,
           'brand': 'Jumbo',
+          'department': None,
           'image': 'https://example.com/305425PAK.png',
           'link': 'https://www.jumbo.com/producten/jumbo-houdbare-halfvolle-melk-voordeelverpakking-6-x-1-l-305425PAK',
           'price': 485,
@@ -37,6 +38,7 @@
         'product': dict({
           'available': True,
           'brand': 'Jumbo',
+          'department': None,
           'image': 'https://example.com/498518PAK.png',
           'link': 'https://www.jumbo.com/producten/jumbo-verse-halfvolle-melk-1-l-498518PAK',
           'price': 129,
@@ -90,6 +92,7 @@
         'product': dict({
           'available': True,
           'brand': 'Jumbo',
+          'department': None,
           'image': 'https://example.com/305425PAK.png',
           'link': 'https://www.jumbo.com/producten/jumbo-houdbare-halfvolle-melk-voordeelverpakking-6-x-1-l-305425PAK',
           'price': 485,
@@ -131,6 +134,7 @@
       dict({
         'available': True,
         'brand': 'Jumbo',
+        'department': None,
         'image': 'https://example.com/305425PAK.png',
         'link': 'https://www.jumbo.com/producten/305425PAK',
         'price': 485,
@@ -152,6 +156,7 @@
       dict({
         'available': True,
         'brand': 'Jumbo',
+        'department': None,
         'image': 'https://example.com/498518PAK.png',
         'link': 'https://www.jumbo.com/producten/498518PAK',
         'price': 199,
@@ -180,6 +185,7 @@
       dict({
         'available': True,
         'brand': 'Jumbo',
+        'department': None,
         'image': 'https://example.com/305425PAK.png',
         'link': 'https://www.jumbo.com/producten/305425PAK',
         'price': 485,
@@ -201,6 +207,7 @@
       dict({
         'available': True,
         'brand': 'Jumbo',
+        'department': None,
         'image': 'https://example.com/498518PAK.png',
         'link': 'https://www.jumbo.com/producten/498518PAK',
         'price': 199,
@@ -258,6 +265,7 @@
     }),
     'available': True,
     'brand': 'Jumbo',
+    'department': 'Zuivel, boter en eieren',
     'description': '''
       Halfvolle melk, lekker en gezond!
       Halfvolle melk is van nature rijk aan calcium en eiwit. Calcium is van belang voor het behoud van sterke botten en sterke tanden en eiwitten voor het herstel van de spieren na fysieke inspanning.
@@ -296,6 +304,7 @@
       dict({
         'available': True,
         'brand': 'Jumbo',
+        'department': None,
         'image': 'https://example.com/305425PAK.png',
         'link': 'https://www.jumbo.com/producten/jumbo-houdbare-halfvolle-melk-voordeelverpakking-6-x-1-l-305425PAK',
         'price': 485,
@@ -317,6 +326,7 @@
       dict({
         'available': True,
         'brand': 'Jumbo',
+        'department': None,
         'image': 'https://example.com/498518PAK.png',
         'link': 'https://www.jumbo.com/producten/jumbo-verse-halfvolle-melk-1-l-498518PAK',
         'price': 129,
@@ -338,6 +348,7 @@
       dict({
         'available': False,
         'brand': 'Arla',
+        'department': None,
         'image': 'https://example.com/47868DSL.png',
         'link': 'https://www.jumbo.com/producten/arla-bio-halfvolle-melk-1-l-47868DSL',
         'price': 1129,
@@ -359,6 +370,7 @@
       dict({
         'available': True,
         'brand': 'Jumbo',
+        'department': None,
         'image': 'https://example.com/771364CAN.png',
         'link': 'https://www.jumbo.com/producten/jumbo-halfvolle-melk-2-l-771364CAN',
         'price': 199,
@@ -387,6 +399,7 @@
       dict({
         'available': True,
         'brand': 'Jumbo',
+        'department': None,
         'image': 'https://example.com/305425PAK.png',
         'link': 'https://www.jumbo.com/producten/jumbo-houdbare-halfvolle-melk-voordeelverpakking-6-x-1-l-305425PAK',
         'price': 485,
@@ -408,6 +421,7 @@
       dict({
         'available': True,
         'brand': 'Jumbo',
+        'department': None,
         'image': 'https://example.com/498518PAK.png',
         'link': 'https://www.jumbo.com/producten/jumbo-verse-halfvolle-melk-1-l-498518PAK',
         'price': 129,
@@ -429,6 +443,7 @@
       dict({
         'available': False,
         'brand': 'Arla',
+        'department': None,
         'image': 'https://example.com/47868DSL.png',
         'link': 'https://www.jumbo.com/producten/arla-bio-halfvolle-melk-1-l-47868DSL',
         'price': 1129,
@@ -450,6 +465,7 @@
       dict({
         'available': True,
         'brand': 'Jumbo',
+        'department': None,
         'image': 'https://example.com/771364CAN.png',
         'link': 'https://www.jumbo.com/producten/jumbo-halfvolle-melk-2-l-771364CAN',
         'price': 199,
@@ -484,6 +500,7 @@
         'product': dict({
           'available': True,
           'brand': 'Jumbo',
+          'department': None,
           'image': 'https://example.com/305425PAK.png',
           'link': 'https://www.jumbo.com/producten/jumbo-houdbare-halfvolle-melk-voordeelverpakking-6-x-1-l-305425PAK',
           'price': 485,

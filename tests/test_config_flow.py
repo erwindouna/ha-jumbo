@@ -17,7 +17,11 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.jumbo.config_flow import CONF_REDIRECT, HELP_URL
-from custom_components.jumbo.const import CONF_PREFER_PREVIOUSLY_BOUGHT, DOMAIN
+from custom_components.jumbo.const import (
+    CONF_PREFER_PREVIOUSLY_BOUGHT,
+    CONF_SORT_BY_DEPARTMENT,
+    DOMAIN,
+)
 
 from .conftest import AUTHORIZATION_REQUEST, CUSTOMER_ID, REDIRECT, TOKENS
 
@@ -258,4 +262,7 @@ async def test_options_flow(
     )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert mock_config_entry.options == {CONF_PREFER_PREVIOUSLY_BOUGHT: False}
+    assert mock_config_entry.options == {
+        CONF_PREFER_PREVIOUSLY_BOUGHT: False,
+        CONF_SORT_BY_DEPARTMENT: True,
+    }

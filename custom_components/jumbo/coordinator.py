@@ -51,6 +51,7 @@ from .const import (
     ORDERS_UPDATE_INTERVAL_PROCESSING,
     SHOPPING_LIST_UPDATE_INTERVAL,
 )
+from .departments import async_lookup_departments
 from .missing import MissingProducts, missing_products
 
 ORDERS_LIMIT = 5
@@ -350,15 +351,30 @@ class JumboBasketCoordinator(JumboCoordinator[Basket]):
             name="basket",
             update_interval=BASKET_UPDATE_INTERVAL,
         )
+        self.departments: dict[str, str | None] = {}
+
+    async def _async_with_departments(self, basket: Basket) -> Basket:
+        """Fill in the departments of the products, which the basket leaves out."""
+        await async_lookup_departments(
+            self.client, self.departments, (line.sku for line in basket.lines)
+        )
+        for line in basket.lines:
+            if line.details is not None:
+                line.details.root_category = self.departments.get(line.sku)
+        return basket
+
+    async def _async_publish(self, basket: Basket) -> Basket:
+        self.async_set_updated_data(await self._async_with_departments(basket))
+        return basket
 
     async def _async_fetch(self) -> Basket:
-        return await self.client.get_basket()
+        return await self._async_with_departments(await self.client.get_basket())
 
     async def async_set_quantity(self, sku: str, quantity: int) -> Basket:
         """Set how many of a product are in the basket; 0 removes it."""
-        basket = await self.client.set_basket_quantity(sku, quantity)
-        self.async_set_updated_data(basket)
-        return basket
+        return await self._async_publish(
+            await self.client.set_basket_quantity(sku, quantity)
+        )
 
     async def async_add_product(self, sku: str, quantity: int) -> Basket:
         """Add a product to the basket, on top of what is already in it."""
@@ -370,8 +386,7 @@ class JumboBasketCoordinator(JumboCoordinator[Basket]):
                 line.id, int(line.quantity) + quantity
             )
         )
-        self.async_set_updated_data(basket)
-        return basket
+        return await self._async_publish(basket)
 
     async def async_add_products(self, quantities: dict[str, int]) -> Basket:
         """Add products to the basket, on top of what is already in it.
@@ -394,17 +409,16 @@ class JumboBasketCoordinator(JumboCoordinator[Basket]):
             # Products changed before the error are in the basket already
             await self.async_request_refresh()
             raise
-        self.async_set_updated_data(basket)
-        return basket
+        return await self._async_publish(basket)
 
     async def async_remove_lines(self, line_ids: list[str]) -> None:
         """Remove lines from the basket."""
-        self.async_set_updated_data(await self.client.remove_basket_lines(line_ids))
+        await self._async_publish(await self.client.remove_basket_lines(line_ids))
 
     async def async_empty(self) -> None:
         """Remove everything from the basket."""
         await self.client.empty_basket()
-        self.async_set_updated_data(await self.client.get_basket())
+        await self._async_publish(await self.client.get_basket())
 
 
 class JumboOrdersCoordinator(JumboCoordinator[JumboOrders]):
@@ -561,6 +575,7 @@ class JumboShoppingListCoordinator(JumboCoordinator[ShoppingList]):
             update_interval=SHOPPING_LIST_UPDATE_INTERVAL,
         )
         self.product_titles: dict[str, str] = {}
+        self.departments: dict[str, str | None] = {}
 
     async def _async_fetch(self) -> ShoppingList:
         shopping_list = await self.client.get_shopping_list()
@@ -572,5 +587,8 @@ class JumboShoppingListCoordinator(JumboCoordinator[ShoppingList]):
             products = await self.client.get_products(sorted(unknown))
             self.product_titles.update(
                 {product.sku: product.title for product in products}
+            )
+            self.departments.update(
+                {product.sku: product.root_category for product in products}
             )
         return shopping_list

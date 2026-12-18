@@ -145,6 +145,7 @@ def product_to_json(product: Product) -> dict[str, Any]:
         "title": product.title,
         "subtitle": product.subtitle,
         "brand": product.brand,
+        "department": product.root_category,
         "image": product.image,
         "link": f"{WEBSITE_URL}{link}" if link and link.startswith("/") else link,
         "price": price.price if price else None,

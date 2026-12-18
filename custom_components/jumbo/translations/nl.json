@@ -39,10 +39,12 @@
       "init": {
         "title": "Jumbo-opties",
         "data": {
-          "prefer_previously_bought": "Eerder gekochte producten voorrang geven"
+          "prefer_previously_bought": "Eerder gekochte producten voorrang geven",
+          "sort_by_department": "Boodschappenlijst sorteren op afdeling"
         },
         "data_description": {
-          "prefer_previously_bought": "Als je een product op naam toevoegt, via de takenlijst of een actie, kies dan eerst een eerder gekocht product dat bij de naam past, voordat heel Jumbo wordt doorzocht."
+          "prefer_previously_bought": "Als je een product op naam toevoegt, via de takenlijst of een actie, kies dan eerst een eerder gekocht product dat bij de naam past, voordat heel Jumbo wordt doorzocht.",
+          "sort_by_department": "Toon de items van je boodschappenlijst voor in de winkel gegroepeerd op de afdelingen van de Jumbo-catalogus, met de afdeling onder elk product. Items zonder product, zoals vrije tekst, komen onderaan."
         }
       }
     }

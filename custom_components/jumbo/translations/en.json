@@ -39,10 +39,12 @@
       "init": {
         "title": "Jumbo options",
         "data": {
-          "prefer_previously_bought": "Prefer products you bought before"
+          "prefer_previously_bought": "Prefer products you bought before",
+          "sort_by_department": "Sort the shopping list by department"
         },
         "data_description": {
-          "prefer_previously_bought": "When you add a product by name, from the to-do list or an action, pick a product you bought before that matches the name, before searching all of Jumbo."
+          "prefer_previously_bought": "When you add a product by name, from the to-do list or an action, pick a product you bought before that matches the name, before searching all of Jumbo.",
+          "sort_by_department": "Show the items of the in-store shopping list grouped by the departments of the Jumbo catalog, with the department below each product. Items without a product, such as free text, come last."
         }
       }
     }

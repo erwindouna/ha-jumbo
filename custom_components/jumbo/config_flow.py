@@ -18,7 +18,7 @@ from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
-    OptionsFlow,
+    OptionsFlowWithReload,
 )
 from homeassistant.const import CONF_TOKEN
 from homeassistant.core import callback
@@ -32,7 +32,9 @@ import probatio
 
 from .const import (
     CONF_PREFER_PREVIOUSLY_BOUGHT,
+    CONF_SORT_BY_DEPARTMENT,
     DEFAULT_PREFER_PREVIOUSLY_BOUGHT,
+    DEFAULT_SORT_BY_DEPARTMENT,
     DOMAIN,
     LOGGER,
 )
@@ -47,7 +49,10 @@ OPTIONS_SCHEMA = probatio.Schema(
     {
         probatio.Required(
             CONF_PREFER_PREVIOUSLY_BOUGHT, default=DEFAULT_PREFER_PREVIOUSLY_BOUGHT
-        ): BooleanSelector()
+        ): BooleanSelector(),
+        probatio.Required(
+            CONF_SORT_BY_DEPARTMENT, default=DEFAULT_SORT_BY_DEPARTMENT
+        ): BooleanSelector(),
     }
 )
 
@@ -160,13 +165,13 @@ class JumboConfigFlow(ConfigFlow, domain=DOMAIN):
         return self._async_show_login("reauth_confirm", errors)
 
 
-class JumboOptionsFlow(OptionsFlow):
+class JumboOptionsFlow(OptionsFlowWithReload):
     """Handle the options of a Jumbo entry."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Let the user choose how names are matched with products."""
+        """Let the user choose how names are matched and lists are sorted."""
         if user_input is not None:
             return self.async_create_entry(data=user_input)
         return self.async_show_form(

@@ -16,5 +16,7 @@ EARLIER_BOUGHT_UPDATE_INTERVAL = timedelta(hours=12)
 
 CONF_PREFER_PREVIOUSLY_BOUGHT = "prefer_previously_bought"
 DEFAULT_PREFER_PREVIOUSLY_BOUGHT = True
+CONF_SORT_BY_DEPARTMENT = "sort_by_department"
+DEFAULT_SORT_BY_DEPARTMENT = True
 
 WEBSITE_URL = "https://www.jumbo.com"
