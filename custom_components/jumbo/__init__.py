@@ -20,6 +20,7 @@ from .coordinator import (
     JumboSpendingCoordinator,
 )
 from .llm_api import async_register_llm_api
+from .panel import async_setup_panel, async_update_panel
 from .services import async_setup_services
 from .websocket_api import async_setup_websocket_api
 
@@ -33,6 +34,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_setup_services(hass)
     async_setup_websocket_api(hass)
     await async_setup_card(hass)
+    await async_setup_panel(hass)
     return True
 
 
@@ -80,9 +82,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> boo
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(async_register_llm_api(hass, entry))
+    entry.async_on_unload(entry.add_update_listener(_async_entry_updated))
+    await async_update_panel(hass, entry, loaded=True)
     return True
+
+
+async def _async_entry_updated(hass: HomeAssistant, entry: JumboConfigEntry) -> None:
+    """Follow the sidebar option without reloading the entry."""
+    await async_update_panel(hass, entry, loaded=True)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> bool:
     """Unload a config entry."""
-    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    if unload_ok := await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        await async_update_panel(hass, entry, loaded=False)
+    return unload_ok

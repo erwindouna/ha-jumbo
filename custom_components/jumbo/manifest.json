@@ -4,7 +4,7 @@
   "after_dependencies": ["recorder"],
   "codeowners": ["@erwindouna"],
   "config_flow": true,
-  "dependencies": ["frontend", "http", "websocket_api"],
+  "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
   "documentation": "https://github.com/erwindouna/ha-jumbo",
   "integration_type": "service",
   "iot_class": "cloud_polling",

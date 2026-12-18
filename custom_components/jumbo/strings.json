@@ -39,10 +39,12 @@
       "init": {
         "title": "Jumbo options",
         "data": {
-          "prefer_previously_bought": "Prefer products you bought before"
+          "prefer_previously_bought": "Prefer products you bought before",
+          "show_in_sidebar": "Show Jumbo in the sidebar"
         },
         "data_description": {
-          "prefer_previously_bought": "When you add a product by name, from the to-do list or an action, pick a product you bought before that matches the name, before searching all of Jumbo."
+          "prefer_previously_bought": "When you add a product by name, from the to-do list or an action, pick a product you bought before that matches the name, before searching all of Jumbo.",
+          "show_in_sidebar": "Adds a Jumbo page to the sidebar for administrators, to shop, follow orders and manage lists."
         }
       }
     }

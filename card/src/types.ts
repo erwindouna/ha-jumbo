@@ -96,6 +96,58 @@ export interface AddListResult {
   skipped: ListProduct[];
 }
 
+export type OrderStage =
+  | "open"
+  | "processing"
+  | "out_for_delivery"
+  | "ready_for_collection"
+  | "delivered"
+  | "collected"
+  | "cancelled"
+  | "not_delivered"
+  | "not_collected";
+
+export interface OrderEta {
+  state: string | null;
+  stops_ahead: number | null;
+  start: string | null;
+  end: string | null;
+}
+
+/** Times are ISO 8601 strings, the total a decimal string in euros. */
+export interface Order {
+  id: string;
+  status: string | null;
+  stage: OrderStage | null;
+  delivery_type: "home_delivery" | "collection" | "unknown" | null;
+  start: string | null;
+  end: string | null;
+  cutoff: string | null;
+  delivery_date: string | null;
+  total: string | null;
+  currency: string | null;
+  eta: OrderEta | null;
+}
+
+export interface Orders {
+  orders: Order[];
+}
+
+export interface Promotion {
+  id: string;
+  title: string | null;
+  description: string | null;
+  start: string | null;
+  end: string | null;
+}
+
+/** An item of a to-do list entity, as todo/item/subscribe sends it. */
+export interface TodoItem {
+  uid: string;
+  summary: string;
+  status: "needs_action" | "completed";
+}
+
 export interface ConfigEntry {
   entry_id: string;
   domain: string;
@@ -121,14 +173,36 @@ export interface HassConnection {
   removeEventListener(type: "ready", listener: () => void): void;
 }
 
-/** The part of the Home Assistant object the card relies on. */
+export interface EntityRegistryEntry {
+  entity_id: string;
+  device_id?: string | null;
+  platform?: string;
+  translation_key?: string | null;
+}
+
+export interface DeviceRegistryEntry {
+  id: string;
+  config_entries: string[];
+}
+
+/** The part of the Home Assistant object the card and the panel rely on. */
 export interface HomeAssistant {
   connection: HassConnection;
   language?: string;
   locale?: { language?: string };
+  entities?: Record<string, EntityRegistryEntry>;
+  devices?: Record<string, DeviceRegistryEntry>;
 }
 
 export type TabId = "search" | "basket" | "earlier" | "lists";
+
+export type PanelTabId = "shop" | "earlier" | "basket" | "orders" | "lists" | "promotions";
+
+/** The route Home Assistant gives a panel: prefix "/jumbo", path for example "/basket". */
+export interface PanelRoute {
+  prefix: string;
+  path: string;
+}
 
 export interface SetQuantityDetail {
   sku: string;

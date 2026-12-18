@@ -1,5 +1,6 @@
 import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
-import { customElement, property, query, state } from "lit/decorators.js";
+import { property, query, state } from "lit/decorators.js";
+import { defineElement } from "../define";
 import { type JumboApi, type JumboError, toJumboError } from "../data/api";
 import type { TranslationKey } from "../i18n";
 import { icon } from "../icons";
@@ -22,7 +23,7 @@ const TEXT_FIELDS: { field: TextField; label: TranslationKey }[] = [
   { field: "safety_warning", label: "detail.safety_warning" },
 ];
 
-@customElement("jumbo-product-detail")
+@defineElement("jumbo-product-detail")
 export class JumboProductDetail extends LitElement {
   @property({ attribute: false }) api!: JumboApi;
 

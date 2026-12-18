@@ -3,10 +3,13 @@ import type {
   Basket,
   ConfigEntry,
   HomeAssistant,
+  Orders,
   ProductDetail,
   ProductListPage,
   ProductListSummary,
   ProductPage,
+  Promotion,
+  TodoItem,
   UnsubscribeFunc,
 } from "../types";
 
@@ -63,18 +66,21 @@ export function toJumboError(err: unknown): JumboError {
   return new JumboError("unknown", typeof err === "string" ? err : undefined);
 }
 
-/** Find the config entry to use when the card config does not name one. */
-export async function resolveEntryId(hass: HomeAssistant): Promise<string> {
-  let entries: ConfigEntry[];
+/** Return the Jumbo config entries. */
+export async function getEntries(hass: HomeAssistant): Promise<ConfigEntry[]> {
   try {
-    entries = await hass.connection.sendMessagePromise<ConfigEntry[]>({
+    return await hass.connection.sendMessagePromise<ConfigEntry[]>({
       type: "config_entries/get",
       domain: DOMAIN,
     });
   } catch (err) {
     throw toJumboError(err);
   }
-  const [first, ...others] = entries;
+}
+
+/** Find the config entry to use when the card config does not name one. */
+export async function resolveEntryId(hass: HomeAssistant): Promise<string> {
+  const [first, ...others] = await getEntries(hass);
   if (first === undefined) {
     throw new JumboError("not_set_up");
   }
@@ -135,6 +141,59 @@ export class JumboApi {
     return result.response;
   }
 
+  /** Remove everything from the basket through the jumbo.empty_basket action. */
+  async emptyBasket(): Promise<void> {
+    await this.callService(DOMAIN, "empty_basket", { config_entry_id: this.entryId });
+  }
+
+  async promotions(): Promise<Promotion[]> {
+    const result = await this.send<{ promotions: Promotion[] }>("jumbo/promotions", {});
+    return result.promotions;
+  }
+
+  subscribeOrders(callback: (orders: Orders) => void): Promise<UnsubscribeFunc> {
+    return this.subscribe(callback, { type: "jumbo/orders/subscribe", entry_id: this.entryId });
+  }
+
+  /** Return the to-do entity of the in-store shopping list of this entry, if it is enabled. */
+  shoppingListEntityId(): string | undefined {
+    const { entities = {}, devices = {} } = this.getHass();
+    return Object.values(entities).find(
+      (entity) =>
+        entity.platform === DOMAIN &&
+        entity.translation_key === "shopping_list" &&
+        !!entity.device_id &&
+        devices[entity.device_id]?.config_entries.includes(this.entryId),
+    )?.entity_id;
+  }
+
+  subscribeTodoItems(
+    entityId: string,
+    callback: (items: TodoItem[]) => void,
+  ): Promise<UnsubscribeFunc> {
+    return this.subscribe<{ items: TodoItem[] }>((event) => callback(event.items), {
+      type: "todo/item/subscribe",
+      entity_id: entityId,
+    });
+  }
+
+  async addTodoItem(entityId: string, item: string): Promise<void> {
+    await this.callService("todo", "add_item", { item }, entityId);
+  }
+
+  async setTodoItemDone(entityId: string, uid: string, done: boolean): Promise<void> {
+    await this.callService(
+      "todo",
+      "update_item",
+      { item: uid, status: done ? "completed" : "needs_action" },
+      entityId,
+    );
+  }
+
+  async removeTodoItem(entityId: string, uid: string): Promise<void> {
+    await this.callService("todo", "remove_item", { item: uid }, entityId);
+  }
+
   async subscribeBasket(callback: (basket: Basket) => void): Promise<UnsubscribeFunc> {
     try {
       // The basket store subscribes again itself when the connection is back.
@@ -153,6 +212,32 @@ export class JumboApi {
     const connection = this.getHass().connection;
     connection.addEventListener("ready", callback);
     return () => connection.removeEventListener("ready", callback);
+  }
+
+  private async subscribe<T>(
+    callback: (event: T) => void,
+    message: { type: string; [key: string]: unknown },
+  ): Promise<UnsubscribeFunc> {
+    try {
+      return await this.getHass().connection.subscribeMessage<T>(callback, message);
+    } catch (err) {
+      throw toJumboError(err);
+    }
+  }
+
+  private async callService(
+    domain: string,
+    service: string,
+    data: Record<string, unknown>,
+    entityId?: string,
+  ): Promise<void> {
+    await this.request({
+      type: "call_service",
+      domain,
+      service,
+      service_data: data,
+      ...(entityId ? { target: { entity_id: entityId } } : {}),
+    });
   }
 
   private send<T>(type: string, payload: Record<string, unknown>): Promise<T> {

@@ -1,5 +1,6 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
+import { defineElement } from "../define";
 import type { JumboApi } from "../data/api";
 import { PagedLoader } from "../data/paged-loader";
 import { icon } from "../icons";
@@ -10,7 +11,7 @@ import { type I18n, renderError, renderState } from "./state";
 export const SUGGEST_DELAY = 250;
 export const SUGGEST_MIN_LENGTH = 2;
 
-@customElement("jumbo-search-view")
+@defineElement("jumbo-search-view")
 export class JumboSearchView extends LitElement {
   @property({ attribute: false }) api!: JumboApi;
 

@@ -39,10 +39,12 @@
       "init": {
         "title": "Jumbo-opties",
         "data": {
-          "prefer_previously_bought": "Eerder gekochte producten voorrang geven"
+          "prefer_previously_bought": "Eerder gekochte producten voorrang geven",
+          "show_in_sidebar": "Jumbo in de zijbalk tonen"
         },
         "data_description": {
-          "prefer_previously_bought": "Als je een product op naam toevoegt, via de takenlijst of een actie, kies dan eerst een eerder gekocht product dat bij de naam past, voordat heel Jumbo wordt doorzocht."
+          "prefer_previously_bought": "Als je een product op naam toevoegt, via de takenlijst of een actie, kies dan eerst een eerder gekocht product dat bij de naam past, voordat heel Jumbo wordt doorzocht.",
+          "show_in_sidebar": "Voegt een Jumbo-pagina toe aan de zijbalk voor beheerders, om te winkelen, bestellingen te volgen en lijstjes te beheren."
         }
       }
     }
