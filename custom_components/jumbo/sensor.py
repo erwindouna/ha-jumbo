@@ -6,7 +6,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-from aiojumbo import Basket, Money, OrderStatus
+from aiojumbo import Basket, Money, OrderStatus, StoreDay
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
@@ -30,7 +30,7 @@ from .coordinator import (
     JumboSpending,
     JumboSpendingCoordinator,
 )
-from .entity import JumboEntity
+from .entity import JumboEntity, JumboStoreEntity
 from .helpers import in_basket, restock_due, restock_suggestions
 from .prices import JumboPriceCoordinator, JumboPrices, point_to_json
 from .slots import DeliverySlot, cheapest, choosable
@@ -245,6 +245,29 @@ SPENDING_SENSORS: tuple[JumboSpendingSensorEntityDescription, ...] = (
 )
 
 
+@dataclass(frozen=True, kw_only=True)
+class JumboStoreSensorEntityDescription(SensorEntityDescription):
+    """Describes a sensor of the opening hours of the store."""
+
+    value_fn: Callable[[StoreDay], datetime | None]
+
+
+STORE_SENSORS: tuple[JumboStoreSensorEntityDescription, ...] = (
+    JumboStoreSensorEntityDescription(
+        key="store_opens",
+        translation_key="store_opens",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        value_fn=lambda day: day.opens_at,
+    ),
+    JumboStoreSensorEntityDescription(
+        key="store_closes",
+        translation_key="store_closes",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        value_fn=lambda day: day.closes_at,
+    ),
+)
+
+
 DEALS = SensorEntityDescription(
     key="deals",
     translation_key="deals",
@@ -282,6 +305,10 @@ async def async_setup_entry(
         async_add_entities(
             JumboDeliverySlotSensor(data.delivery_slots, description)
             for description in DELIVERY_SLOT_SENSORS
+        )
+    if data.store is not None:
+        async_add_entities(
+            JumboStoreSensor(data.store, description) for description in STORE_SENSORS
         )
 
 
@@ -412,3 +439,14 @@ class JumboDeliverySlotSensor(JumboEntity[JumboDeliverySlotsCoordinator], Sensor
             "cutoff": slot.cutoff if slot else None,
             "price": slot.price if slot else None,
         }
+
+
+class JumboStoreSensor(JumboStoreEntity, SensorEntity):
+    """When the store opens or closes today; unknown when it is closed all day."""
+
+    entity_description: JumboStoreSensorEntityDescription
+
+    @property
+    def native_value(self) -> datetime | None:
+        """Return the opening or closing time of today."""
+        return self.entity_description.value_fn(self.store_day)

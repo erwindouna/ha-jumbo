@@ -44,7 +44,8 @@
           "price_tracking": "Prijzen volgen",
           "price_poll": "Prijzen ophalen",
           "show_in_sidebar": "Jumbo in de zijbalk tonen",
-          "delivery_slots": "Bezorgmomenten volgen"
+          "delivery_slots": "Bezorgmomenten volgen",
+          "store": "Winkel"
         },
         "data_description": {
           "prefer_previously_bought": "Als je een product op naam toevoegt, via de takenlijst of een actie, kies dan eerst een eerder gekocht product dat bij de naam past, voordat heel Jumbo wordt doorzocht.",
@@ -52,9 +53,16 @@
           "price_poll": "Hoe vaak de prijzen worden opgehaald.",
           "show_in_sidebar": "Voegt een Jumbo-pagina toe aan de zijbalk voor beheerders, om te winkelen, bestellingen te volgen en lijstjes te beheren.",
           "sort_by_department": "Toon de items van je boodschappenlijst voor in de winkel gegroepeerd op de afdelingen van de Jumbo-catalogus, met de afdeling onder elk product. Items zonder product, zoals vrije tekst, komen onderaan.",
-          "delivery_slots": "Kijk elke 30 minuten welke bezorgmomenten vrij zijn, voor de sensoren van het eerstvolgende en het goedkoopste bezorgmoment. Staat standaard uit."
+          "delivery_slots": "Kijk elke 30 minuten welke bezorgmomenten vrij zijn, voor de sensoren van het eerstvolgende en het goedkoopste bezorgmoment. Staat standaard uit.",
+          "store": "Je Jumbo-winkel, voor de openingstijden. Kies er een bij je in de buurt, plak het adres van de winkelpagina op jumbo.com, of typ een postcode en huisnummer (zoals 3511 LC 6) en verstuur om de winkels in de buurt te zien. Laat leeg voor geen winkel."
         }
       }
+    },
+    "error": {
+      "store_not_found": "Jumbo kent deze winkel niet.",
+      "address_not_found": "Jumbo kent dit adres niet.",
+      "cannot_connect": "Kan geen verbinding maken met Jumbo.",
+      "unknown": "Onverwachte fout."
     }
   },
   "entity": {
@@ -70,6 +78,17 @@
         "state_attributes": {
           "products": {
             "name": "Producten"
+          }
+        }
+      },
+      "store_open": {
+        "name": "Winkel open",
+        "state_attributes": {
+          "store": {
+            "name": "Winkel"
+          },
+          "special_hours": {
+            "name": "Afwijkende openingstijden"
           }
         }
       }
@@ -309,6 +328,12 @@
             "name": "Prijs"
           }
         }
+      },
+      "store_opens": {
+        "name": "Winkel gaat open"
+      },
+      "store_closes": {
+        "name": "Winkel sluit"
       }
     },
     "todo": {
@@ -374,6 +399,9 @@
     },
     "recipe_not_found": {
       "message": "Geen Jumbo-recept gevonden voor \"{recipe}\"."
+    },
+    "store_not_found": {
+      "message": "Jumbo kent de gekozen winkel niet meer. Kies een andere winkel in de opties."
     }
   },
   "services": {

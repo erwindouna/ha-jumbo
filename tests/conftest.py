@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from aiojumbo import (
     AuthorizationRequest,
     Basket,
+    Customer,
     CustomerProductLists,
     CustomerPromotion,
     DeliveryDay,
@@ -22,6 +23,8 @@ from aiojumbo import (
     RecipeSearch,
     SearchSuggestions,
     ShoppingList,
+    StoreDetail,
+    StoreSearch,
     Tokens,
 )
 from homeassistant.const import CONF_TOKEN
@@ -87,7 +90,10 @@ def orders() -> dict[OrderStatusCategory, OrderPage]:
 @pytest.fixture
 def mock_jumbo_class() -> Generator[MagicMock]:
     """Mock the Jumbo client class, to read what the client was created with."""
-    with patch("custom_components.jumbo.Jumbo", autospec=True) as mock_class:
+    with (
+        patch("custom_components.jumbo.Jumbo", autospec=True) as mock_class,
+        patch("custom_components.jumbo.config_flow.Jumbo", mock_class),
+    ):
         yield mock_class
 
 
@@ -156,6 +162,14 @@ def mock_jumbo(
     client.get_recipe.return_value = Recipe.from_dict(load_fixture("recipe.json"))
     client.update_basket_line.return_value = changed
     client.remove_basket_lines.return_value = changed
+    store = StoreDetail.from_dict(load_fixture("store.json"))
+    client.get_store.return_value = store
+    client.get_store_by_slug.return_value = store
+    client.search_stores.return_value = StoreSearch.from_dict(
+        load_fixture("stores.json")
+    )
+    client.get_favorite_store_id.return_value = None
+    client.get_customer.return_value = Customer()
     return client
 
 

@@ -44,7 +44,8 @@
           "price_tracking": "Track prices",
           "price_poll": "Read prices",
           "show_in_sidebar": "Show Jumbo in the sidebar",
-          "delivery_slots": "Watch delivery slots"
+          "delivery_slots": "Watch delivery slots",
+          "store": "Store"
         },
         "data_description": {
           "prefer_previously_bought": "When you add a product by name, from the to-do list or an action, pick a product you bought before that matches the name, before searching all of Jumbo.",
@@ -52,9 +53,16 @@
           "price_poll": "How often the prices are read.",
           "show_in_sidebar": "Adds a Jumbo page to the sidebar for administrators, to shop, follow orders and manage lists.",
           "sort_by_department": "Show the items of the in-store shopping list grouped by the departments of the Jumbo catalog, with the department below each product. Items without a product, such as free text, come last.",
-          "delivery_slots": "Check every 30 minutes which home delivery slots are free, for the next available and the cheapest slot sensors. Off by default."
+          "delivery_slots": "Check every 30 minutes which home delivery slots are free, for the next available and the cheapest slot sensors. Off by default.",
+          "store": "Your Jumbo store, for its opening hours. Pick one near your home, paste the address of its page on jumbo.com, or type a postal code and house number (such as 3511 LC 6) and submit to list the stores near it. Leave empty for no store."
         }
       }
+    },
+    "error": {
+      "store_not_found": "Jumbo does not know this store.",
+      "address_not_found": "Jumbo does not know this address.",
+      "cannot_connect": "Failed to connect to Jumbo.",
+      "unknown": "Unexpected error."
     }
   },
   "entity": {
@@ -70,6 +78,17 @@
         "state_attributes": {
           "products": {
             "name": "Products"
+          }
+        }
+      },
+      "store_open": {
+        "name": "Store open",
+        "state_attributes": {
+          "store": {
+            "name": "Store"
+          },
+          "special_hours": {
+            "name": "Special hours"
           }
         }
       }
@@ -309,6 +328,12 @@
             "name": "Price"
           }
         }
+      },
+      "store_opens": {
+        "name": "Store opens"
+      },
+      "store_closes": {
+        "name": "Store closes"
       }
     },
     "todo": {
@@ -374,6 +399,9 @@
     },
     "recipe_not_found": {
       "message": "No Jumbo recipe found for \"{recipe}\"."
+    },
+    "store_not_found": {
+      "message": "Jumbo does not know the chosen store anymore. Choose another store in the options."
     }
   },
   "services": {

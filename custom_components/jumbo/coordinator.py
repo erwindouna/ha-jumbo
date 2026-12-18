@@ -62,6 +62,7 @@ from .unavailable import UnavailableProducts
 
 if TYPE_CHECKING:
     from .prices import JumboPriceCoordinator
+    from .store import JumboStoreCoordinator
 
 ORDERS_LIMIT = 5
 UNFULFILLED_STATUSES = {OrderStatus.CANCELLED, OrderStatus.REJECTED}
@@ -169,6 +170,7 @@ class JumboData:
     restock: JumboRestockCoordinator
     prices: JumboPriceCoordinator | None = None
     delivery_slots: JumboDeliverySlotsCoordinator | None = None
+    store: JumboStoreCoordinator | None = None
 
 
 type JumboConfigEntry = ConfigEntry[JumboData]

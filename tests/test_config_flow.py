@@ -1,6 +1,6 @@
 """Tests for the Jumbo config flow."""
 
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, MagicMock
 
 from aiojumbo import (
     JumboAuthenticationError,
@@ -251,7 +251,7 @@ async def test_reauth_flow_wrong_account(
     assert mock_config_entry.data == {CONF_TOKEN: TOKENS.to_dict()}
 
 
-@pytest.mark.usefixtures("mock_setup_entry")
+@pytest.mark.usefixtures("mock_setup_entry", "mock_jumbo")
 async def test_options_flow(
     hass: HomeAssistant, mock_config_entry: MockConfigEntry
 ) -> None:
@@ -278,12 +278,17 @@ async def test_options_flow(
 
 
 async def test_options_flow_price_tracking(
-    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_setup_entry: AsyncMock
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_setup_entry: AsyncMock,
+    mock_jumbo: MagicMock,
 ) -> None:
     """Test changing the price tracking, which reloads the entry."""
     mock_config_entry.add_to_hass(hass)
     await hass.config_entries.async_setup(mock_config_entry.entry_id)
     await hass.async_block_till_done()
+    # The setup is mocked, so the client of the entry is set here
+    mock_config_entry.runtime_data = MagicMock(client=mock_jumbo)
     mock_setup_entry.reset_mock()
 
     result = await hass.config_entries.options.async_init(mock_config_entry.entry_id)

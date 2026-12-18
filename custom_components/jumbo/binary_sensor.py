@@ -19,7 +19,8 @@ from .coordinator import (
     JumboConfigEntry,
     JumboOrdersCoordinator,
 )
-from .entity import JumboEntity
+from .entity import JumboEntity, JumboStoreEntity
+from .store import special_days, store_day_to_json, store_today
 
 PARALLEL_UPDATES = 0
 
@@ -39,6 +40,10 @@ ORDER_EDITABLE = BinarySensorEntityDescription(
     key="order_editable",
     translation_key="order_editable",
 )
+STORE_OPEN = BinarySensorEntityDescription(
+    key="store_open",
+    translation_key="store_open",
+)
 
 
 async def async_setup_entry(
@@ -55,6 +60,8 @@ async def async_setup_entry(
             JumboOrderEditableBinarySensor(data.orders, ORDER_EDITABLE),
         ]
     )
+    if data.store is not None:
+        async_add_entities([JumboStoreOpenBinarySensor(data.store, STORE_OPEN)])
 
 
 class JumboMinimumOrderBinarySensor(
@@ -149,3 +156,25 @@ class JumboOrderEditableBinarySensor(
     def _async_cutoff_passed(self, _now: datetime) -> None:
         self._unsub_cutoff = None
         self.async_write_ha_state()
+
+
+class JumboStoreOpenBinarySensor(JumboStoreEntity, BinarySensorEntity):
+    """Whether the chosen store is open now."""
+
+    _unrecorded_attributes = frozenset({"special_hours"})
+
+    @property
+    def is_on(self) -> bool:
+        """Return whether the store is open now."""
+        return self.store_day.is_open_at(dt_util.now())
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the store and the days with other hours than usual."""
+        store = self.coordinator.data
+        return {
+            "store": store.name,
+            "special_hours": [
+                store_day_to_json(day) for day in special_days(store, store_today())
+            ],
+        }

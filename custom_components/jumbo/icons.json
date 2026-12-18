@@ -18,6 +18,12 @@
         "state": {
           "on": "mdi:cart-remove"
         }
+      },
+      "store_open": {
+        "default": "mdi:store",
+        "state": {
+          "off": "mdi:store-off"
+        }
       }
     },
     "calendar": {
@@ -90,6 +96,12 @@
       },
       "spent_this_month": {
         "default": "mdi:cash-multiple"
+      },
+      "store_opens": {
+        "default": "mdi:store-clock"
+      },
+      "store_closes": {
+        "default": "mdi:store-clock-outline"
       }
     },
     "todo": {

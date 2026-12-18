@@ -28,6 +28,8 @@ DEFAULT_DELIVERY_SLOTS = False
 
 DELIVERY_SLOTS_DAYS = 7
 
+CONF_STORE = "store"
+
 
 class PricePoll(StrEnum):
     """How often the prices of the tracked products are read."""

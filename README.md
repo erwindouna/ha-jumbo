@@ -128,6 +128,9 @@ All entities belong to one service device named after the config entry.
 | Products running out | Sensor | The number of products you are expected to need within a week that are not in your basket yet. See [Running out](#running-out). |
 | Unavailable products in basket | Binary sensor | On when products in your basket cannot be ordered now. See [Unavailable products](#unavailable-products). |
 | Basket availability | Event | Fires when a product in your basket becomes unavailable or available again. |
+| Store opens | Sensor | When your store opens today; unknown when it is closed all day. Only with a [store](#store) chosen. |
+| Store closes | Sensor | When your store closes today. Only with a [store](#store) chosen. |
+| Store open | Binary sensor | Whether your store is open now, with holiday hours in the `special_hours` attribute. Only with a [store](#store) chosen. |
 
 The next order is the order that is being processed or on its way; without one, it is the first order
 you can still change. The expected arrival and the stops ahead are only known shortly before and during a
@@ -371,6 +374,29 @@ home delivery slots are free. It is off by default, because it asks Jumbo every 
 
 The action `jumbo.get_delivery_slots` reads the slots on demand, also with the option off.
 
+### Store
+
+Choose your Jumbo store under **Settings > Devices & services > Jumbo > Configure** to get its opening
+hours. The list shows the stores nearest to your home location in Home Assistant, plus the favourite
+store of your Jumbo account; that one (or the nearby store that matches the home store of your account)
+is suggested. You can also:
+
+- paste the address of the store's page on jumbo.com, such as
+  `https://www.jumbo.com/winkel/utrecht/jumbo-utrecht-rijnkade`;
+- type a postal code and house number (such as `3511 LC 6`) and submit, to list the stores near that
+  address and pick one.
+
+Leave the store empty for no store entities.
+
+- **Store opens** and **Store closes** are today's opening and closing time, including holiday hours.
+- **Store open** turns on and off at those times, without asking Jumbo again.
+- `special_hours` lists the coming days with other hours than usual (date, `opens_at`, `closes_at`,
+  `closed`, `reason` such as "Kerstavond"). Jumbo publishes holiday hours two to three weeks ahead.
+
+The store is read once a day. The websocket command `jumbo/store` (`entry_id`) returns the store with
+its address, phone number, facilities, whether it is open now, the hours of the coming 7 days and the
+special hours, for the sidebar panel.
+
 ### Updates
 
 The basket and the shopping list are read every 5 minutes. Orders are read every 30 minutes, every 15
@@ -378,7 +404,7 @@ minutes while there is an order you can still change and every 5 minutes while a
 While an order is arriving (out for delivery, the expected arrival is near, or the delivery or collection
 slot has started) orders are read every minute. The products you bought before are read every 12 hours
 (the 240 you bought most). Prices are read every 12 or 24 hours. New completed orders are read for
-the running-out prediction every 6 hours. With the option on, delivery slots are read every 30 minutes.
+the running-out prediction every 6 hours. With the option on, delivery slots are read every 30 minutes. The chosen store is read once a day.
 Changes you make through Home Assistant show at once.
 
 ## Actions
