@@ -261,6 +261,8 @@ async def test_line_counts_cached(
 ) -> None:
     """Test that products of closed orders are loaded once, others per update."""
     await setup_integration(hass, mock_config_entry)
+    # The coordinator loads the last completed order for its missing products
+    mock_closed_orders.get_order.reset_mock()
 
     await _get_events(hass, "2026-12-15 00:00:00", "2026-12-21 00:00:00")
     loaded = [call.args[0] for call in mock_closed_orders.get_order.call_args_list]

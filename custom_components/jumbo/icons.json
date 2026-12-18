@@ -37,6 +37,9 @@
       "last_order_date": {
         "default": "mdi:calendar-check"
       },
+      "last_order_missing_products": {
+        "default": "mdi:package-variant-remove"
+      },
       "last_order_total": {
         "default": "mdi:receipt-text-outline"
       },
@@ -77,6 +80,9 @@
   "services": {
     "add_list_to_basket": {
       "service": "mdi:playlist-plus"
+    },
+    "add_missing_to_basket": {
+      "service": "mdi:cart-arrow-down"
     },
     "add_product": {
       "service": "mdi:cart-plus"
