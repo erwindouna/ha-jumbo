@@ -5,6 +5,7 @@ import type {
   ConfigEntry,
   HomeAssistant,
   Orders,
+  PriceHistory,
   ProductDetail,
   ProductListPage,
   ProductListSummary,
@@ -145,6 +146,10 @@ export class JumboApi {
   /** Remove everything from the basket through the jumbo.empty_basket action. */
   async emptyBasket(): Promise<void> {
     await this.callService(DOMAIN, "empty_basket", { config_entry_id: this.entryId });
+  }
+
+  priceHistory(sku: string, days = 90): Promise<PriceHistory> {
+    return this.send<PriceHistory>("jumbo/price_history", { sku, days });
   }
 
   async promotions(): Promise<Promotion[]> {

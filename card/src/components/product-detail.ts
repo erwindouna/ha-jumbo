@@ -7,6 +7,7 @@ import { icon } from "../icons";
 import { sharedStyles } from "../styles";
 import type { Product, ProductDetail } from "../types";
 import { hasPromo, renderPrice, renderUnitPrice } from "./price";
+import "./price-history";
 import "./product-image";
 import "./quantity-stepper";
 import { type I18n, renderError } from "./state";
@@ -175,6 +176,11 @@ export class JumboProductDetail extends LitElement {
     const hasContent =
       contains.length > 0 || mayContain.length > 0 || detail.ingredients.length > 0 || texts.length;
     return html`<div class="details">
+      <jumbo-price-history
+        .api=${this.api}
+        .sku=${detail.sku}
+        .i18n=${this.i18n}
+      ></jumbo-price-history>
       ${
         contains.length > 0 || mayContain.length > 0
           ? html`<section class="allergens">

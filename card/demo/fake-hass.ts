@@ -145,6 +145,32 @@ export function createFakeHass(options: FakeHassOptions = {}): HomeAssistant {
     switch (message.type) {
       case "call_service":
         return callService(message);
+      case "jumbo/price_history": {
+        const product = productBySku(String(message.sku));
+        if (!product?.price) {
+          throw new WebsocketError("product_not_found", "Product not tracked");
+        }
+        const base = product.price / 100;
+        const history = Array.from({ length: 30 }, (_, index) => {
+          const day = new Date(Date.now() - (29 - index) * 86_400_000);
+          const promo = index % 9 > 6 ? Math.round(base * 80) / 100 : null;
+          const price = Math.round(base * (index < 12 ? 95 : 100)) / 100;
+          return {
+            date: day.toISOString().slice(0, 10),
+            price,
+            promo_price: promo,
+            effective: promo ?? price,
+          };
+        });
+        const effective = history.map((point) => point.effective);
+        return {
+          sku: product.sku,
+          current: history[history.length - 1],
+          lowest: Math.min(...effective),
+          highest: Math.max(...effective),
+          history,
+        };
+      }
       case "jumbo/promotions":
         return { promotions: scenario === "empty" ? [] : PROMOTIONS };
       case "jumbo/search": {

@@ -168,6 +168,23 @@ export interface TodoItem {
   status: "needs_action" | "completed";
 }
 
+/** A price of a day, in euros. */
+export interface PricePoint {
+  date: string;
+  price: number;
+  promo_price: number | null;
+  effective: number;
+}
+
+/** The answer of jumbo/price_history for one product; amounts in euros. */
+export interface PriceHistory {
+  sku: string;
+  current: PricePoint | null;
+  lowest: number | null;
+  highest: number | null;
+  history: PricePoint[];
+}
+
 export interface ConfigEntry {
   entry_id: string;
   domain: string;
