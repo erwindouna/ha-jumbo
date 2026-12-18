@@ -224,5 +224,10 @@
       }),
       'update_interval': '0:01:00',
     }),
+    'restock': dict({
+      'orders_read': 1,
+      'products_predicted': 0,
+      'update_interval': '6:00:00',
+    }),
   })
 # ---

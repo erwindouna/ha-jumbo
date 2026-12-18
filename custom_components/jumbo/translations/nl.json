@@ -144,6 +144,10 @@
       },
       "spent_this_month": {
         "name": "Uitgegeven deze maand"
+      },
+      "running_out": {
+        "name": "Producten die opraken",
+        "unit_of_measurement": "producten"
       }
     },
     "todo": {
@@ -303,6 +307,24 @@
         "list_id": {
           "name": "Lijst-ID",
           "description": "De ID van de Jumbo-productlijst. Gebruik dit of de lijstnaam."
+        }
+      }
+    },
+    "get_restock_suggestions": {
+      "name": "Aanvulsuggesties ophalen",
+      "description": "Geeft de producten die naar verwachting opraken, voorspeld uit je afgeronde online bestellingen. Zet desgewenst de producten die nog niet in je mandje zitten erin.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo-account",
+          "description": "Het Jumbo-account om te gebruiken."
+        },
+        "days": {
+          "name": "Dagen vooruit",
+          "description": "Geef de producten die je naar verwachting binnen dit aantal dagen nodig hebt."
+        },
+        "add_to_basket": {
+          "name": "In mandje zetten",
+          "description": "Zet de producten die nog niet in je mandje zitten erin, in het aantal dat je meestal koopt. Producten die nu niet te bestellen zijn worden overgeslagen."
         }
       }
     }

@@ -42,6 +42,11 @@ async def async_get_config_entry_diagnostics(
                 else None,
                 "update_interval": str(data.orders.update_interval),
             },
+            "restock": {
+                "orders_read": len(data.restock.orders),
+                "products_predicted": len(data.restock.data),
+                "update_interval": str(data.restock.update_interval),
+            },
         },
         TO_REDACT,
     )

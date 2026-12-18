@@ -124,6 +124,7 @@ def mock_jumbo(
             Product.from_dict(item["product"]) for item in earlier_bought["items"]
         ],
     )
+    client.get_order.return_value = None
     client.get_shopping_list.return_value = ShoppingList.from_dict(
         load_fixture("shopping_list.json")
     )
