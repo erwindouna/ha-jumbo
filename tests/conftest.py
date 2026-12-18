@@ -7,6 +7,7 @@ from aiojumbo import (
     AuthorizationRequest,
     Basket,
     CustomerProductLists,
+    CustomerPromotion,
     DeliveryDay,
     EarlierBoughtProducts,
     Order,
@@ -127,6 +128,10 @@ def mock_jumbo(
             Product.from_dict(item["product"]) for item in earlier_bought["items"]
         ],
     )
+    client.get_promotions.return_value = [
+        CustomerPromotion.from_dict(promotion)
+        for promotion in load_fixture("promotions.json")
+    ]
     client.get_delivery_periods.return_value = [
         DeliveryDay.from_dict(day) for day in load_fixture("delivery_periods.json")
     ]

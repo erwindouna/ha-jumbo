@@ -1,9 +1,10 @@
 import { css, html, LitElement, type PropertyValues, type TemplateResult } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
+import { defineElement } from "../define";
 import { icon } from "../icons";
 import { sharedStyles } from "../styles";
 
-@customElement("jumbo-product-image")
+@defineElement("jumbo-product-image")
 export class JumboProductImage extends LitElement {
   @property() src: string | null = null;
 

@@ -76,6 +76,9 @@
       "next_order_total": {
         "default": "mdi:cash-register"
       },
+      "running_out": {
+        "default": "mdi:cart-arrow-down"
+      },
       "spent_this_month": {
         "default": "mdi:cash-multiple"
       }
@@ -110,6 +113,9 @@
     },
     "get_product": {
       "service": "mdi:information-outline"
+    },
+    "get_restock_suggestions": {
+      "service": "mdi:cart-arrow-down"
     },
     "remove_product": {
       "service": "mdi:cart-minus"

@@ -8,17 +8,22 @@ from typing import Any
 
 from aiojumbo import (
     Basket,
+    CustomerPromotion,
     Jumbo,
     JumboAuthenticationError,
     JumboConnectionError,
     JumboError,
     MinimumOrderValue,
     Money,
+    OrderEta,
+    OrderSummary,
     Product,
     ProductDetail,
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.util import dt as dt_util
+from homeassistant.util.json import JsonValueType
 
 from .const import (
     CONF_PREFER_PREVIOUSLY_BOUGHT,
@@ -26,8 +31,10 @@ from .const import (
     DOMAIN,
     WEBSITE_URL,
 )
-from .coordinator import JumboConfigEntry
+from .coordinator import JUMBO_TIME_ZONE, JumboConfigEntry, JumboOrders, order_stage
 from .matching import is_available, match_previously_bought
+from .missing import MissingProducts
+from .restock import RestockPrediction, due
 
 SKU_PATTERN = re.compile(r"\d+[A-Z]{2,5}")
 MAX_ALTERNATIVES = 5
@@ -232,3 +239,86 @@ def basket_to_json(basket: Basket) -> dict[str, Any]:
             "collection": _minimum_order(minimum.collection if minimum else None),
         },
     }
+
+
+def _eta_to_json(eta: OrderEta) -> dict[str, Any]:
+    window = eta.estimated_delivery_window
+    return {
+        "state": eta.state.lower() if eta.state else None,
+        "stops_ahead": eta.number_of_stops_ahead,
+        "start": window.start_date_time if window else None,
+        "end": window.end_date_time if window else None,
+    }
+
+
+def _order_to_json(
+    order: OrderSummary, eta: OrderEta | None, missing: MissingProducts | None
+) -> dict[str, Any]:
+    reservation = order.reservation
+    stage = order_stage(order)
+    return {
+        "id": order.order_id,
+        "status": order.status.lower() if order.status else None,
+        "stage": stage.value if stage else None,
+        "delivery_type": order.fulfilment_type.lower()
+        if order.fulfilment_type
+        else None,
+        "start": reservation.start_date_time if reservation else None,
+        "end": reservation.end_date_time if reservation else None,
+        "cutoff": reservation.cutoff_date_time if reservation else None,
+        "delivery_date": order.delivery_date,
+        "total": _money(order.total_to_pay),
+        "currency": order.total_to_pay.currency if order.total_to_pay else None,
+        "eta": _eta_to_json(eta) if eta else None,
+        "missing": missing.as_dict() if missing else None,
+    }
+
+
+def orders_to_json(orders: JumboOrders) -> dict[str, Any]:
+    """Return the orders the way the panel gets them.
+
+    The ETA comes with the next order, the missing products with the last one.
+    """
+    next_id = orders.next_order.order_id if orders.next_order else None
+    missing = orders.last_order_missing
+    return {
+        "orders": [
+            _order_to_json(
+                order,
+                orders.eta if order.order_id == next_id else None,
+                missing if missing and missing.order_id == order.order_id else None,
+            )
+            for order in orders.orders
+        ]
+    }
+
+
+def promotion_to_json(promotion: CustomerPromotion) -> dict[str, Any]:
+    """Return a personal promotion the way the panel gets it."""
+    return {
+        "id": promotion.id,
+        "title": promotion.title,
+        "description": promotion.description,
+        "start": promotion.personalized_start_date or promotion.start_date,
+        "end": promotion.personalized_end_date or promotion.expiration_date,
+    }
+
+
+def restock_due(entry: JumboConfigEntry, days: int) -> list[RestockPrediction]:
+    """Return the products expected to run out within a number of days."""
+    return due(
+        entry.runtime_data.restock.data, dt_util.now(JUMBO_TIME_ZONE).date(), days
+    )
+
+
+def in_basket(entry: JumboConfigEntry, sku: str) -> bool:
+    """Return whether a product is in the basket."""
+    return entry.runtime_data.basket.data.line_for_sku(sku) is not None
+
+
+def restock_suggestions(entry: JumboConfigEntry, days: int) -> list[JsonValueType]:
+    """Return the products expected to run out within a number of days as JSON."""
+    return [
+        prediction.to_json(in_basket=in_basket(entry, prediction.sku))
+        for prediction in restock_due(entry, days)
+    ]

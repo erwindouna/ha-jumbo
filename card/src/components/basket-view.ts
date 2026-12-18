@@ -1,5 +1,6 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { property } from "lit/decorators.js";
+import { defineElement } from "../define";
 import { repeat } from "lit/directives/repeat.js";
 import type { BasketSnapshot } from "../data/basket-store";
 import { formatEuros, parseMoney } from "../format";
@@ -14,7 +15,7 @@ import { type I18n, renderState } from "./state";
 
 const SKELETONS = [0, 1, 2];
 
-@customElement("jumbo-basket-view")
+@defineElement("jumbo-basket-view")
 export class JumboBasketView extends LitElement {
   @property({ attribute: false }) snapshot!: BasketSnapshot;
 

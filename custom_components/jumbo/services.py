@@ -24,7 +24,7 @@ from homeassistant.helpers import config_validation as cv, service
 from homeassistant.util import dt as dt_util
 import probatio
 
-from .const import DELIVERY_SLOTS_DAYS, DOMAIN
+from .const import DELIVERY_SLOTS_DAYS, DOMAIN, RESTOCK_DAYS_AHEAD
 from .coordinator import JumboConfigEntry
 from .helpers import (
     ProductMatch,
@@ -32,10 +32,13 @@ from .helpers import (
     async_get_product,
     async_get_product_detail,
     async_match_product,
+    in_basket,
     jumbo_errors,
     prefers_previously_bought,
     product_detail_to_json,
     product_to_json,
+    restock_due,
+    restock_suggestions,
 )
 from .matching import is_available, match_products
 from .prices import (
@@ -60,8 +63,9 @@ class JumboService(StrEnum):
     WATCH_PRODUCT = "watch_product"
     UNWATCH_PRODUCT = "unwatch_product"
     GET_PRICE_HISTORY = "get_price_history"
-    ADD_MISSING_TO_BASKET = "add_missing_to_basket"
+    GET_RESTOCK_SUGGESTIONS = "get_restock_suggestions"
     GET_DELIVERY_SLOTS = "get_delivery_slots"
+    ADD_MISSING_TO_BASKET = "add_missing_to_basket"
 
 
 class JumboServiceArgument(StrEnum):
@@ -78,6 +82,7 @@ class JumboServiceArgument(StrEnum):
     INCLUDE_SUBSTITUTED = "include_substituted"
     LIST_NAME = "list_name"
     DAYS = "days"
+    ADD_TO_BASKET = "add_to_basket"
 
 
 ENTRY_SCHEMA = {probatio.Required(ATTR_CONFIG_ENTRY_ID): cv.string}
@@ -173,6 +178,18 @@ ADD_MISSING_TO_BASKET_SCHEMA = probatio.Schema(
         **ENTRY_SCHEMA,
         probatio.Optional(
             JumboServiceArgument.INCLUDE_SUBSTITUTED, default=False
+        ): cv.boolean,
+    }
+)
+
+GET_RESTOCK_SUGGESTIONS_SCHEMA = probatio.Schema(
+    {
+        **ENTRY_SCHEMA,
+        probatio.Optional(
+            JumboServiceArgument.DAYS, default=RESTOCK_DAYS_AHEAD
+        ): probatio.All(probatio.Coerce(int), probatio.Range(min=1, max=60)),
+        probatio.Optional(
+            JumboServiceArgument.ADD_TO_BASKET, default=False
         ): cv.boolean,
     }
 )
@@ -530,6 +547,55 @@ async def _async_add_missing_to_basket(call: ServiceCall) -> ServiceResponse:
     }
 
 
+async def _async_get_restock_suggestions(call: ServiceCall) -> ServiceResponse:
+    entry = _entry(call)
+    days = call.data[JumboServiceArgument.DAYS]
+    products = restock_suggestions(entry, days)
+    if not call.data[JumboServiceArgument.ADD_TO_BASKET]:
+        return {"products": products}
+    data = entry.runtime_data
+    wanted = [
+        prediction
+        for prediction in restock_due(entry, days)
+        if not in_basket(entry, prediction.sku)
+    ]
+    found: dict[str, Product] = {}
+    if wanted:
+        with jumbo_errors(call.hass, entry):
+            found = {
+                product.sku: product
+                for product in await data.client.get_products(
+                    [prediction.sku for prediction in wanted]
+                )
+            }
+    added = [
+        prediction
+        for prediction in wanted
+        if prediction.sku in found and is_available(found[prediction.sku])
+    ]
+    if added:
+        with jumbo_errors(call.hass, entry):
+            await data.basket.async_add_products(
+                {prediction.sku: prediction.quantity for prediction in added}
+            )
+    return {
+        "products": products,
+        "added": [
+            {
+                "sku": prediction.sku,
+                "title": prediction.title,
+                "quantity": prediction.quantity,
+            }
+            for prediction in added
+        ],
+        "skipped": [
+            {"sku": prediction.sku, "title": prediction.title}
+            for prediction in wanted
+            if prediction not in added
+        ],
+    }
+
+
 async def _async_get_delivery_slots(call: ServiceCall) -> ServiceResponse:
     entry = _entry(call)
     with jumbo_errors(call.hass, entry):
@@ -608,6 +674,13 @@ def async_setup_services(hass: HomeAssistant) -> None:
         JumboService.ADD_MISSING_TO_BASKET,
         _async_add_missing_to_basket,
         schema=ADD_MISSING_TO_BASKET_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        JumboService.GET_RESTOCK_SUGGESTIONS,
+        _async_get_restock_suggestions,
+        schema=GET_RESTOCK_SUGGESTIONS_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
     )
     hass.services.async_register(
