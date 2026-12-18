@@ -563,6 +563,7 @@
           'stops_ahead': 3,
         }),
         'id': '1234560',
+        'missing': None,
         'stage': 'out_for_delivery',
         'start': '2026-12-18T17:00:00.000Z',
         'status': 'ready_for_delivery',
@@ -576,6 +577,7 @@
         'end': '2026-12-20T18:00:00.000Z',
         'eta': None,
         'id': '1234567',
+        'missing': None,
         'stage': 'open',
         'start': '2026-12-20T17:00:00.000Z',
         'status': 'open',
@@ -589,6 +591,7 @@
         'end': '2026-12-20T18:00:00.000Z',
         'eta': None,
         'id': '1234500',
+        'missing': None,
         'stage': 'cancelled',
         'start': '2026-12-20T17:00:00.000Z',
         'status': 'cancelled',
@@ -602,6 +605,32 @@
         'end': '2026-12-20T18:00:00.000Z',
         'eta': None,
         'id': '1234490',
+        'missing': dict({
+          'missing_products': list([
+            dict({
+              'quantity': 2,
+              'sku': '771364CAN',
+              'title': 'Jumbo Halfvolle Melk 2 L',
+              'unit': 'pieces',
+            }),
+          ]),
+          'substituted_products': list([
+            dict({
+              'quantity': 1,
+              'sku': '47868DSL',
+              'substituted_by': list([
+                dict({
+                  'quantity': 1,
+                  'sku': '498518PAK',
+                  'title': 'Jumbo Verse Halfvolle Melk 1 L',
+                  'unit': 'pieces',
+                }),
+              ]),
+              'title': 'Arla Bio Halfvolle Melk 1 L',
+              'unit': 'pieces',
+            }),
+          ]),
+        }),
         'stage': 'delivered',
         'start': '2026-12-20T17:00:00.000Z',
         'status': 'completed',

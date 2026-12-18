@@ -32,6 +32,7 @@ function order(overrides: Partial<Order> = {}): Order {
     total: "54.31",
     currency: "EUR",
     eta: null,
+    missing: null,
     ...overrides,
   };
 }
@@ -49,7 +50,24 @@ const ORDERS: Order[] = [
     },
   }),
   order(),
-  order({ id: "990", status: "completed", stage: "delivered", delivery_type: "collection" }),
+  order({
+    id: "990",
+    status: "completed",
+    stage: "delivered",
+    delivery_type: "collection",
+    missing: {
+      missing_products: [{ sku: "M1", title: "Milk", quantity: 2, unit: "pieces" }],
+      substituted_products: [
+        {
+          sku: "S1",
+          title: "Organic milk",
+          quantity: 1,
+          unit: "pieces",
+          substituted_by: [{ sku: "S2", title: "Fresh milk", quantity: 1, unit: "pieces" }],
+        },
+      ],
+    },
+  }),
 ];
 
 const PROMOTIONS: Promotion[] = [
@@ -384,6 +402,54 @@ describe("orders", () => {
     panel.remove();
     await settle();
     expect(mock.unsubscribe.mock.calls.length).toBe(calls + 2);
+  });
+
+  it("shows what the last order missed and adds it to the basket", async () => {
+    const { panel, mock } = await mount(
+      {
+        call_service: () => ({
+          response: { order_id: "990", added: [{ sku: "M1", title: "Milk", quantity: 2 }] },
+        }),
+      },
+      { prefix: "/jumbo", path: "/orders" },
+    );
+    const orders = root(root(panel).querySelector("jumbo-orders-view"));
+    const missing = orders.querySelector(".missing");
+
+    expect([...(missing?.querySelectorAll("li") ?? [])].map((li) => li.textContent.trim())).toEqual(
+      ["2× Milk", "1× Organic milk by 1× Fresh milk"],
+    );
+
+    missing?.querySelector<HTMLButtonElement>(".add-missing")?.click();
+    await settle();
+
+    expect(sentOfType(mock, "call_service")).toEqual([
+      {
+        type: "call_service",
+        domain: "jumbo",
+        service: "add_missing_to_basket",
+        service_data: { config_entry_id: "entry-1", include_substituted: false },
+        return_response: true,
+      },
+    ]);
+    expect(orders.querySelector(".missing .feedback")?.textContent.trim()).toBe(
+      "Added 2 products to your basket.",
+    );
+  });
+
+  it("explains why the missing products could not be added", async () => {
+    const { panel } = await mount(
+      {
+        call_service: () => Promise.reject(wsError("service_validation_error", "Nothing missing")),
+      },
+      { prefix: "/jumbo", path: "/orders" },
+    );
+    const orders = root(root(panel).querySelector("jumbo-orders-view"));
+
+    orders.querySelector<HTMLButtonElement>(".add-missing")?.click();
+    await settle();
+
+    expect(orders.querySelector(".missing .feedback")?.textContent.trim()).toBe("Nothing missing");
   });
 });
 

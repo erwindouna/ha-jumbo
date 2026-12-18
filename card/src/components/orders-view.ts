@@ -5,6 +5,7 @@ import { defineElement } from "../define";
 import {
   formatDayTime,
   formatEuros,
+  formatQuantity,
   formatSlot,
   formatTime,
   parseMoney,
@@ -12,8 +13,8 @@ import {
 } from "../format";
 import { icon } from "../icons";
 import { sharedStyles } from "../styles";
-import type { Order, OrderStage, UnsubscribeFunc } from "../types";
-import { type I18n, renderError, renderState } from "./state";
+import type { Order, OrderedProduct, OrderMissing, OrderStage, UnsubscribeFunc } from "../types";
+import { errorText, type I18n, renderError, renderState } from "./state";
 
 const CURRENT_STAGES = new Set<OrderStage | null>([
   "open",
@@ -37,6 +38,10 @@ export class JumboOrdersView extends LitElement {
   @state() private orders: Order[] | undefined;
 
   @state() private error: JumboError | undefined;
+
+  @state() private addingMissing = false;
+
+  @state() private missingFeedback: { error: boolean; text: string } | undefined;
 
   private unsubscribe: UnsubscribeFunc | undefined;
 
@@ -132,6 +137,7 @@ export class JumboOrdersView extends LitElement {
             </p>`
           : nothing
       }
+      ${order.missing ? this.renderMissing(order.missing) : nothing}
       <footer>
         <span class="number">${localize("orders.number", { id: order.id })}</span>
         ${
@@ -144,6 +150,92 @@ export class JumboOrdersView extends LitElement {
         }
       </footer>
     </article>`;
+  }
+
+  private renderMissing(missing: OrderMissing): TemplateResult | typeof nothing {
+    const { localize, language } = this.i18n;
+    const { missing_products: missed, substituted_products: substituted } = missing;
+    if (missed.length === 0 && substituted.length === 0) {
+      return nothing;
+    }
+    const name = (product: OrderedProduct): string => {
+      const title = product.title ?? product.sku;
+      return product.unit === null || product.unit === "pieces"
+        ? `${formatQuantity(product.quantity, language)}× ${title}`
+        : title;
+    };
+    const feedback = this.missingFeedback;
+    return html`<div class="missing">
+      ${
+        missed.length > 0
+          ? html`<h3>${localize("orders.missing")}</h3>
+              <ul>
+                ${missed.map((product) => html`<li>${name(product)}</li>`)}
+              </ul>`
+          : nothing
+      }
+      ${
+        substituted.length > 0
+          ? html`<h3>${localize("orders.substituted")}</h3>
+              <ul>
+                ${substituted.map(
+                  (product) =>
+                    html`<li>
+                      ${localize("orders.substituted_by", {
+                        product: name(product),
+                        replacements: product.substituted_by.map(name).join(", "),
+                      })}
+                    </li>`,
+                )}
+              </ul>`
+          : nothing
+      }
+      ${
+        missed.length > 0
+          ? html`<button
+              type="button"
+              class="button add-missing"
+              ?disabled=${this.addingMissing}
+              @click=${() => void this.addMissing()}
+            >
+              ${icon("basket")}
+              ${localize(this.addingMissing ? "orders.adding_missing" : "orders.add_missing")}
+            </button>`
+          : nothing
+      }
+      ${
+        feedback
+          ? html`<p
+              class="feedback ${feedback.error ? "error" : ""}"
+              role=${feedback.error ? "alert" : "status"}
+            >
+              ${feedback.text}
+            </p>`
+          : nothing
+      }
+    </div>`;
+  }
+
+  private async addMissing(): Promise<void> {
+    const { localize } = this.i18n;
+    this.addingMissing = true;
+    this.missingFeedback = undefined;
+    try {
+      const result = await this.api.addMissingToBasket();
+      const count = result.added.reduce((sum, line) => sum + line.quantity, 0);
+      this.missingFeedback = { error: false, text: localize("orders.added_missing", { count }) };
+    } catch (err) {
+      const error = toJumboError(err);
+      this.missingFeedback = {
+        error: true,
+        text:
+          error.kind === "unknown"
+            ? localize("orders.add_missing_failed")
+            : errorText(localize, error),
+      };
+    } finally {
+      this.addingMissing = false;
+    }
   }
 
   private renderEta(order: Order): TemplateResult | typeof nothing {
@@ -332,6 +424,48 @@ export class JumboOrdersView extends LitElement {
         border-top: 1px solid var(--_divider);
         font-size: 0.85rem;
         color: var(--_muted);
+      }
+
+      .missing {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+        padding: 10px 12px;
+        border-radius: 8px;
+        background: color-mix(in srgb, var(--_promo) 14%, transparent);
+      }
+
+      .missing h3 {
+        margin: 0;
+        font-size: 0.85rem;
+        font-weight: 500;
+        color: var(--primary-text-color);
+      }
+
+      .missing ul {
+        margin: 0 0 4px;
+        padding-inline-start: 18px;
+        font-size: 0.9rem;
+        color: var(--primary-text-color);
+      }
+
+      .add-missing {
+        margin-top: 4px;
+      }
+
+      .add-missing .icon {
+        width: 18px;
+        height: 18px;
+      }
+
+      .feedback {
+        font-size: 0.85rem;
+        color: var(--_success);
+      }
+
+      .feedback.error {
+        color: var(--_error);
       }
 
       .total strong {

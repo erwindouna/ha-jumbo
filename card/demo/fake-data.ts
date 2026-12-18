@@ -503,6 +503,7 @@ export function demoOrders(): Order[] {
     total: "54.31",
     currency: "EUR",
     eta: null,
+    missing: null,
     ...overrides,
   });
   return [
@@ -523,6 +524,22 @@ export function demoOrders(): Order[] {
       stage: "collected",
       delivery_type: "collection",
       total: "42.10",
+      missing: {
+        missing_products: [
+          { sku: "DEMO1001", title: "Halfvolle melk", quantity: 2, unit: "pieces" },
+        ],
+        substituted_products: [
+          {
+            sku: "DEMO1012",
+            title: "Bananen",
+            quantity: 1,
+            unit: "pieces",
+            substituted_by: [
+              { sku: "DEMO1013", title: "Biologische bananen", quantity: 1, unit: "pieces" },
+            ],
+          },
+        ],
+      },
     }),
     order("9100102", at(-13, 19), { status: "completed", stage: "delivered", total: "63.12" }),
   ];

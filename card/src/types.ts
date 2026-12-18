@@ -114,6 +114,19 @@ export interface OrderEta {
   end: string | null;
 }
 
+export interface OrderedProduct {
+  sku: string;
+  title: string | null;
+  quantity: number;
+  unit: string | null;
+}
+
+/** What of the last delivered order was missing or replaced. */
+export interface OrderMissing {
+  missing_products: OrderedProduct[];
+  substituted_products: (OrderedProduct & { substituted_by: OrderedProduct[] })[];
+}
+
 /** Times are ISO 8601 strings, the total a decimal string in euros. */
 export interface Order {
   id: string;
@@ -127,6 +140,13 @@ export interface Order {
   total: string | null;
   currency: string | null;
   eta: OrderEta | null;
+  missing: OrderMissing | null;
+}
+
+/** The response of the jumbo.add_missing_to_basket action. */
+export interface AddMissingResult {
+  order_id: string;
+  added: (ListProduct & { quantity: number })[];
 }
 
 export interface Orders {

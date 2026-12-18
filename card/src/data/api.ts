@@ -1,5 +1,6 @@
 import type {
   AddListResult,
+  AddMissingResult,
   Basket,
   ConfigEntry,
   HomeAssistant,
@@ -192,6 +193,18 @@ export class JumboApi {
 
   async removeTodoItem(entityId: string, uid: string): Promise<void> {
     await this.callService("todo", "remove_item", { item: uid }, entityId);
+  }
+
+  /** Add what the last order missed through the jumbo.add_missing_to_basket action. */
+  async addMissingToBasket(): Promise<AddMissingResult> {
+    const result = await this.request<{ response: AddMissingResult }>({
+      type: "call_service",
+      domain: DOMAIN,
+      service: "add_missing_to_basket",
+      service_data: { config_entry_id: this.entryId, include_substituted: false },
+      return_response: true,
+    });
+    return result.response;
   }
 
   async subscribeBasket(callback: (basket: Basket) => void): Promise<UnsubscribeFunc> {

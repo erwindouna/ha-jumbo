@@ -421,7 +421,8 @@ search, previously bought, basket and product details on a full page, plus:
 - **Basket**: an **Empty basket** button that asks for confirmation first.
 - **Orders**: your open and recent online orders with their status, delivery slot, total, the time
   you can still change an open order and, while an order is on its way, the expected arrival and the
-  number of stops before yours.
+  number of stops before yours. For the last delivered order it lists what was not delivered or
+  was replaced, with **Add missing to basket**.
 - **Lists**: your in-store shopping list (add, check off and remove items, through its to-do
   entity) and your product lists, with **Add all to basket**.
 - **Offers**: your personal offers from Jumbo.

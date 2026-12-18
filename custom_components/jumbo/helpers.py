@@ -31,6 +31,7 @@ from .const import (
 )
 from .coordinator import JumboConfigEntry, JumboOrders, order_stage
 from .matching import is_available, match_previously_bought
+from .missing import MissingProducts
 
 SKU_PATTERN = re.compile(r"\d+[A-Z]{2,5}")
 MAX_ALTERNATIVES = 5
@@ -247,7 +248,9 @@ def _eta_to_json(eta: OrderEta) -> dict[str, Any]:
     }
 
 
-def _order_to_json(order: OrderSummary, eta: OrderEta | None) -> dict[str, Any]:
+def _order_to_json(
+    order: OrderSummary, eta: OrderEta | None, missing: MissingProducts | None
+) -> dict[str, Any]:
     reservation = order.reservation
     stage = order_stage(order)
     return {
@@ -264,15 +267,24 @@ def _order_to_json(order: OrderSummary, eta: OrderEta | None) -> dict[str, Any]:
         "total": _money(order.total_to_pay),
         "currency": order.total_to_pay.currency if order.total_to_pay else None,
         "eta": _eta_to_json(eta) if eta else None,
+        "missing": missing.as_dict() if missing else None,
     }
 
 
 def orders_to_json(orders: JumboOrders) -> dict[str, Any]:
-    """Return the orders the way the panel gets them, the ETA on the next order."""
+    """Return the orders the way the panel gets them.
+
+    The ETA comes with the next order, the missing products with the last one.
+    """
     next_id = orders.next_order.order_id if orders.next_order else None
+    missing = orders.last_order_missing
     return {
         "orders": [
-            _order_to_json(order, orders.eta if order.order_id == next_id else None)
+            _order_to_json(
+                order,
+                orders.eta if order.order_id == next_id else None,
+                missing if missing and missing.order_id == order.order_id else None,
+            )
             for order in orders.orders
         ]
     }

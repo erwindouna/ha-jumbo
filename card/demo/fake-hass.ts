@@ -79,6 +79,15 @@ export function createFakeHass(options: FakeHassOptions = {}): HomeAssistant {
         subscribers.forEach((subscriber) => subscriber(basket));
         return { response: { list: list?.title ?? null, added, skipped: [] } };
       }
+      case "jumbo.add_missing_to_basket":
+        quantities.set("DEMO1001", (quantities.get("DEMO1001") ?? 0) + 2);
+        subscribers.forEach((subscriber) => subscriber(buildBasket(quantities)));
+        return {
+          response: {
+            order_id: "9100178",
+            added: [{ sku: "DEMO1001", title: "Halfvolle melk", quantity: 2 }],
+          },
+        };
       case "todo.add_item":
         shoppingList = [
           ...shoppingList,
