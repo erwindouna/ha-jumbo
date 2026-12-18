@@ -44,7 +44,8 @@
           "price_tracking": "Track prices",
           "price_poll": "Read prices",
           "show_in_sidebar": "Show Jumbo in the sidebar",
-          "delivery_slots": "Watch delivery slots"
+          "delivery_slots": "Watch delivery slots",
+          "track_favourites": "Track your favourites"
         },
         "data_description": {
           "prefer_previously_bought": "When you add a product by name, from the to-do list or an action, pick a product you bought before that matches the name, before searching all of Jumbo.",
@@ -52,7 +53,8 @@
           "price_poll": "How often the prices are read.",
           "show_in_sidebar": "Adds a Jumbo page to the sidebar for administrators, to shop, follow orders and manage lists.",
           "sort_by_department": "Show the items of the in-store shopping list grouped by the departments of the Jumbo catalog, with the department below each product. Items without a product, such as free text, come last.",
-          "delivery_slots": "Check every 30 minutes which home delivery slots are free, for the next available and the cheapest slot sensors. Off by default."
+          "delivery_slots": "Check every 30 minutes which home delivery slots are free, for the next available and the cheapest slot sensors. Off by default.",
+          "track_favourites": "Also track the prices of the products you bought in at least 3 orders and the products on your Jumbo favourites list, and tell you once per promotion when one of them is on offer. Needs price tracking."
         }
       }
     }
@@ -133,7 +135,8 @@
             "state": {
               "price_drop": "Price drop",
               "promotion_started": "Promotion started",
-              "lowest_in_30_days": "Lowest in 30 days"
+              "lowest_in_30_days": "Lowest in 30 days",
+              "favourite_on_offer": "Favourite on offer"
             }
           },
           "sku": {
@@ -163,6 +166,27 @@
           },
           "watched": {
             "name": "Watched",
+            "state": {
+              "true": "Yes",
+              "false": "No"
+            }
+          },
+          "favourite": {
+            "name": "Favourite",
+            "state": {
+              "true": "Yes",
+              "false": "No"
+            }
+          },
+          "frequently_bought": {
+            "name": "Frequently bought",
+            "state": {
+              "true": "Yes",
+              "false": "No"
+            }
+          },
+          "on_favourites_list": {
+            "name": "On favourites list",
             "state": {
               "true": "Yes",
               "false": "No"
