@@ -143,6 +143,11 @@ def mock_jumbo(
     client.add_to_basket.return_value = changed
     client.add_basket_lines.return_value = changed
     client.get_product_list_skus.return_value = ["305425PAK", "498518PAK"]
+    client.get_product_alternatives.return_value = [
+        Product.from_dict(product)
+        for product in load_fixture("alternatives.json")["alternatives"]
+    ]
+    client.swap_basket_line.return_value = changed
     client.update_basket_line.return_value = changed
     client.remove_basket_lines.return_value = changed
     return client

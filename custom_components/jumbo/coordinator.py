@@ -58,6 +58,7 @@ from .departments import async_lookup_departments
 from .missing import MissingProducts, missing_products
 from .restock import Purchase, RestockPrediction, order_purchases, predict
 from .slots import DeliverySlot, delivery_slots
+from .unavailable import UnavailableProducts
 
 if TYPE_CHECKING:
     from .prices import JumboPriceCoordinator
@@ -375,6 +376,7 @@ class JumboBasketCoordinator(JumboCoordinator[Basket]):
             update_interval=BASKET_UPDATE_INTERVAL,
         )
         self.departments: dict[str, str | None] = {}
+        self.unavailable = UnavailableProducts(client)
 
     async def _async_with_departments(self, basket: Basket) -> Basket:
         """Fill in the departments of the products, which the basket leaves out."""
@@ -391,7 +393,15 @@ class JumboBasketCoordinator(JumboCoordinator[Basket]):
         return basket
 
     async def _async_fetch(self) -> Basket:
-        return await self._async_with_departments(await self.client.get_basket())
+        basket = await self._async_with_departments(await self.client.get_basket())
+        await self.unavailable.async_update(basket)
+        return basket
+
+    async def async_swap(self, line_id: str, sku: str, quantity: int) -> Basket:
+        """Replace the product of a basket line by another product."""
+        return await self._async_publish(
+            await self.client.swap_basket_line(line_id, sku, quantity)
+        )
 
     async def async_set_quantity(self, sku: str, quantity: int) -> Basket:
         """Set how many of a product are in the basket; 0 removes it."""
