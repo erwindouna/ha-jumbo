@@ -20,11 +20,14 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     OptionsFlowWithReload,
 )
-from homeassistant.const import CONF_TOKEN
+from homeassistant.const import CONF_TOKEN, CURRENCY_EURO
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     BooleanSelector,
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
     SelectSelector,
     SelectSelectorConfig,
     TextSelector,
@@ -34,12 +37,14 @@ import probatio
 
 from .const import (
     CONF_DELIVERY_SLOTS,
+    CONF_MONTHLY_BUDGET,
     CONF_PREFER_PREVIOUSLY_BOUGHT,
     CONF_PRICE_POLL,
     CONF_PRICE_TRACKING,
     CONF_SHOW_IN_SIDEBAR,
     CONF_SORT_BY_DEPARTMENT,
     DEFAULT_DELIVERY_SLOTS,
+    DEFAULT_MONTHLY_BUDGET,
     DEFAULT_PREFER_PREVIOUSLY_BOUGHT,
     DEFAULT_PRICE_POLL,
     DEFAULT_PRICE_TRACKING,
@@ -79,6 +84,16 @@ OPTIONS_SCHEMA = probatio.Schema(
         probatio.Required(
             CONF_DELIVERY_SLOTS, default=DEFAULT_DELIVERY_SLOTS
         ): BooleanSelector(),
+        probatio.Required(
+            CONF_MONTHLY_BUDGET, default=DEFAULT_MONTHLY_BUDGET
+        ): NumberSelector(
+            NumberSelectorConfig(
+                min=0,
+                step=1,
+                mode=NumberSelectorMode.BOX,
+                unit_of_measurement=CURRENCY_EURO,
+            )
+        ),
     }
 )
 

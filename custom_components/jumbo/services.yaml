@@ -229,3 +229,13 @@ add_recipe_to_basket:
       selector:
         text:
           multiple: true
+get_spending:
+  fields:
+    config_entry_id: *config_entry_id
+    months:
+      default: 6
+      selector:
+        number:
+          min: 1
+          max: 12
+          mode: box

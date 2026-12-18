@@ -44,7 +44,8 @@
           "price_tracking": "Prijzen volgen",
           "price_poll": "Prijzen ophalen",
           "show_in_sidebar": "Jumbo in de zijbalk tonen",
-          "delivery_slots": "Bezorgmomenten volgen"
+          "delivery_slots": "Bezorgmomenten volgen",
+          "monthly_budget": "Maandbudget"
         },
         "data_description": {
           "prefer_previously_bought": "Als je een product op naam toevoegt, via de takenlijst of een actie, kies dan eerst een eerder gekocht product dat bij de naam past, voordat heel Jumbo wordt doorzocht.",
@@ -52,7 +53,8 @@
           "price_poll": "Hoe vaak de prijzen worden opgehaald.",
           "show_in_sidebar": "Voegt een Jumbo-pagina toe aan de zijbalk voor beheerders, om te winkelen, bestellingen te volgen en lijstjes te beheren.",
           "sort_by_department": "Toon de items van je boodschappenlijst voor in de winkel gegroepeerd op de afdelingen van de Jumbo-catalogus, met de afdeling onder elk product. Items zonder product, zoals vrije tekst, komen onderaan.",
-          "delivery_slots": "Kijk elke 30 minuten welke bezorgmomenten vrij zijn, voor de sensoren van het eerstvolgende en het goedkoopste bezorgmoment. Staat standaard uit."
+          "delivery_slots": "Kijk elke 30 minuten welke bezorgmomenten vrij zijn, voor de sensoren van het eerstvolgende en het goedkoopste bezorgmoment. Staat standaard uit.",
+          "monthly_budget": "Wat je per maand aan online bestellingen wilt uitgeven, in euro. Voegt de sensoren Budget overschreden en Budget over toe. 0 zet het budget uit."
         }
       }
     }
@@ -72,6 +74,9 @@
             "name": "Producten"
           }
         }
+      },
+      "over_budget": {
+        "name": "Budget overschreden"
       }
     },
     "calendar": {
@@ -309,6 +314,12 @@
             "name": "Prijs"
           }
         }
+      },
+      "spent_last_month": {
+        "name": "Uitgegeven vorige maand"
+      },
+      "budget_left": {
+        "name": "Budget over"
       }
     },
     "todo": {
@@ -682,6 +693,20 @@
         "skip_skus": {
           "name": "Producten overslaan",
           "description": "SKU's van producten die je niet wilt toevoegen, bijvoorbeeld wat je altijd in huis hebt."
+        }
+      }
+    },
+    "get_spending": {
+      "name": "Uitgaven ophalen",
+      "description": "Geeft wat er per maand aan afgeronde online bestellingen is uitgegeven, met de afdelingen van de producten, en het maandbudget.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo-account",
+          "description": "Het Jumbo-account om te gebruiken."
+        },
+        "months": {
+          "name": "Maanden",
+          "description": "Hoeveel maanden je terugkrijgt, de huidige maand eerst."
         }
       }
     }
