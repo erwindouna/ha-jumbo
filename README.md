@@ -23,6 +23,8 @@ orders as sensors, actions for automations and a shop card for your dashboard.
 - Keeps track of what you spend on online orders, per day, for statistics graphs.
 - Tracks the prices of your products (the ones you watch, have in your basket or bought before), with
   price history graphs, a deals sensor and alerts when a product gets cheaper or goes on promotion.
+  Your favourites (bought in at least 3 orders, or on your Jumbo favourites list) are tracked
+  automatically, with one alert per promotion when they are on offer.
 - Adds a dashboard card to search products (with images), browse what you bought before and your lists,
   and fill your basket. Tap a product for its details: price, ingredients, allergens and Nutri-Score.
   Put a whole list in your basket with one tap.
@@ -109,6 +111,7 @@ All entities belong to one service device named after the config entry.
 | Order changeable | Binary sensor | Whether you can still change your first open order. Turns off at the deadline. |
 | Order changeable until | Sensor | The deadline to change your first open order. |
 | Deliveries | Calendar | The delivery or collection slots of your orders. |
+| Meal plan | Calendar | The Jumbo recipes you planned on days. See [Meal plan](#meal-plan). |
 | Order | Event | Fires when an order moves to another stage, for example out for delivery or delivered. |
 | Next order status | Sensor | The status of your next order, for example open or ready for delivery. |
 | Next order delivery start | Sensor | The start of the delivery or collection slot. |
@@ -123,7 +126,7 @@ All entities belong to one service device named after the config entry.
 | Spent this month | Sensor | What your completed online orders of this month cost, in euros. |
 | Next available delivery slot | Sensor | The start of the first free home delivery slot. Only with [Delivery slots](#delivery-slots) on. |
 | Cheapest delivery slot | Sensor | The start of the cheapest free home delivery slot of the coming 7 days. Only with [Delivery slots](#delivery-slots) on. |
-| Price alert | Event | Fires when a tracked product gets cheaper or goes on promotion. See [Price tracking](#price-tracking). |
+| Price alert | Event | Fires when a tracked product gets cheaper or goes on promotion, and once per promotion when one of your favourites is on offer. See [Price tracking](#price-tracking). |
 | Deals on your products | Sensor | The number of tracked products on promotion now, with the list in the `deals` attribute. |
 | Products running out | Sensor | The number of products you are expected to need within a week that are not in your basket yet. See [Running out](#running-out). |
 | Unavailable products in basket | Binary sensor | On when products in your basket cannot be ordered now. See [Unavailable products](#unavailable-products). |
@@ -162,7 +165,10 @@ request for every 50 products:
 
 - the products you watch, with `jumbo.watch_product`;
 - the products in your basket;
-- the products you bought before (the 240 you bought most).
+- the products you bought before (the 240 you bought most);
+- your favourites: the products you bought in at least 3 completed online orders (the same orders as
+  [Running out](#running-out)) and the products on your Jumbo favourites list. Turn this off with
+  **Track your favourites** in the options.
 
 Each price is imported into the long-term statistics as **`jumbo:price_<sku>`** (for example
 `jumbo:price_305425pak`), named after the product, in euros: the price you pay, with a fixed-price
@@ -172,22 +178,28 @@ The statistics stay when you stop watching a product or remove the integration; 
 prices itself, for the alerts and `jumbo.get_price_history`; products that are no longer tracked are
 forgotten 90 days after their last price.
 
-The **Price alert** event entity fires once per product and poll:
+The **Price alert** event entity fires at most once per product and poll for a price change, and once per
+promotion for a favourite on offer:
 
 | Event type | Meaning |
 | --- | --- |
 | `promotion_started` | The product is in a new promotion: a lower price, or a deal such as "1+1 gratis" or "2 voor 2,99". |
 | `lowest_in_30_days` | The price is lower than every price of the last 30 days. Needs 30 days of history. |
 | `price_drop` | The price is lower than at the previous poll. |
+| `favourite_on_offer` | One of your favourites is on offer. Fires once per promotion, also for a promotion that was already running when the product became a favourite, and again for the next promotion. |
 
 The event has the attributes `sku`, `title`, `image`, `old_price` and `new_price` (in euros, what you
 pay per piece), `regular_price`, `on_promotion`, `promotion` (the promotion text, such as "1+1 gratis"),
-`promotion_start`, `promotion_end` and `watched` (whether you watch the product). It does not fire for
-the first price of a product, nor for products that cannot be ordered. Multi-buy deals do not change the
-price per piece, so they only show as `promotion_started` and in the deals sensor.
+`promotion_start`, `promotion_end` (until when the promotion runs, if Jumbo says), `watched` (whether you
+watch the product), `favourite`, `frequently_bought` and `on_favourites_list` (why it is a favourite).
+For `favourite_on_offer`, `old_price` is the regular price and `new_price` the promo price. The price
+alerts do not fire for the first price of a product; no alert fires for products that cannot be ordered.
+Multi-buy deals do not change the price per piece, so they only show as `promotion_started` or
+`favourite_on_offer` and in the deals sensor. A favourite that goes on promotion fires both
+`promotion_started` and `favourite_on_offer`.
 
 The **Deals on your products** sensor counts the tracked products that are on promotion now. Its `deals`
-attribute lists them with `sku`, `title`, `image`, `watched`, `price`, `promo_price`, `effective`,
+attribute lists them with `sku`, `title`, `image`, `watched`, `favourite`, `price`, `promo_price`, `effective`,
 `promotion`, `promotion_start` and `promotion_end`; it is not recorded in the history.
 
 After a restart, the next poll waits until the interval since the previous one has passed. A failed poll
@@ -273,6 +285,24 @@ your next order.
 The calendar uses the orders the integration already follows. When you look further back than the
 last five orders, it loads the older orders once, until the orders are updated again. The number of
 products takes a request per order and is left out when it cannot be loaded.
+
+### Meal plan
+
+Plan Jumbo recipes on days, then add the ingredients of a whole week to the basket at once. The plan is
+kept in Home Assistant (Jumbo does not know about it) and shown in the **Meal plan** calendar, one
+all-day event per meal with the recipe title, the portions and the link to the recipe.
+
+- Plan a meal with `jumbo.plan_meal`, a voice assistant ("Plan lasagne on Friday") or the calendar: add
+  an event whose title is the recipe to search for (the first recipe found is planned), a recipe ID or a
+  link to a recipe on jumbo.com. Events with a time are planned on their day; repeating events are
+  refused.
+- Move a meal by moving its event; renaming the event plans the recipe found for the new title instead.
+  Deleting the event removes the meal.
+- `jumbo.add_meal_plan_to_basket` (or "Add this week's meals to the basket") adds the products of all
+  meals in a period together: a product that several meals need is added once, with the quantities
+  summed. With `only_missing` it skips the products already in the basket.
+
+Meals of more than a year ago are forgotten.
 
 ### The order event
 
@@ -420,7 +450,7 @@ Every action needs the Jumbo account (`config_entry_id`) to use.
 | `jumbo.get_product` | Returns the details of a product as response data: price, image, ingredients, allergens (`contains`, `may_contain`), Nutri-Score, description, storage, origin and barcode. Pass exactly one of `sku` or `barcode`. |
 | `jumbo.watch_product` | Watches a product: its price is tracked and price alerts fire for it. Pass exactly one of `sku`, `barcode` or `name` (the best match, preferring products you bought before). Records the price at once and optionally returns the `product` and all `watched` SKUs. |
 | `jumbo.unwatch_product` | Stops watching a product, by `sku`, `barcode` or `name` (of a watched product). Its history and statistics are kept. |
-| `jumbo.get_price_history` | Returns the prices of the product with `sku` over the last `days` (default 30, at most 90) as response data: `current`, `lowest`, `highest` and the `history` per day (`date`, `price`, `promo_price`, `effective`, `promotion`), plus `watched`, `available` and its `statistic_id`. Without `sku`, returns all products with a price history, without the `history`. |
+| `jumbo.get_price_history` | Returns the prices of the product with `sku` over the last `days` (default 30, at most 90) as response data: `current`, `lowest`, `highest` and the `history` per day (`date`, `price`, `promo_price`, `effective`, `promotion`), plus `watched`, `favourite`, `available` and its `statistic_id`. Without `sku`, returns all products with a price history, without the `history`. |
 | `jumbo.get_delivery_slots` | Returns the home delivery slots that start within `days` (default 7, at most 14) as response data: all `slots` (`start`, `end`, `cutoff`, `price`, `available`, `tags`), the `next_available` one and the `cheapest` free one. Nothing is reserved. |
 | `jumbo.add_missing_to_basket` | Adds the products that were not delivered with your last order to the basket, in the quantities that were missing (1 for weighed products), on top of what is in the basket. With `include_substituted: true` the replaced products are added too. Optionally returns the `order_id` and the `added` products (`sku`, `title`, `quantity`) as response data. |
 | `jumbo.get_restock_suggestions` | Returns the products expected to run out within `days` (default 7) as `products`, the way the **Products running out** sensor lists them. With `add_to_basket: true` it also adds the ones that are not in the basket yet, in the quantity you usually buy, and returns them as `added`; products that cannot be ordered now are returned as `skipped`. |
@@ -428,6 +458,10 @@ Every action needs the Jumbo account (`config_entry_id`) to use.
 | `jumbo.swap_product` | Replaces the product with `sku` in the basket by the product with `new_sku`, in the same quantity unless you pass `quantity`. Optionally returns the new `product` and its `quantity`. |
 | `jumbo.search_recipes` | Searches Jumbo's recipes for `query` and returns up to `limit` (default 5) `recipes` (`id`, `title`, `url`, `image`, `cooking_time` in minutes, `persons`) and the `total` as response data. |
 | `jumbo.add_recipe_to_basket` | Adds the products of the ingredients of a Jumbo recipe to the basket, on top of what is in it. Pass exactly one of `recipe_id`, `url` (the link on jumbo.com) or `query` (the first recipe found). Optional: `portions` (default: the recipe's), `only_missing` (skip products already in the basket) and `skip_skus` (products you always have). Optionally returns the `recipe` and the `added` (`sku`, `title`, `quantity`), `skipped` and `unavailable` products, and the ingredients `without_product` (such as water or a baking dish). |
+| `jumbo.plan_meal` | Plans a Jumbo recipe on `date` in the [meal plan](#meal-plan). Pass exactly one of `recipe_id`, `url` or `query` (the first recipe found), and optionally `portions` (default: the recipe's). Optionally returns the planned meal (`id`, `date`, `recipe_id`, `title`, `url`, `image`, `portions`). |
+| `jumbo.unplan_meal` | Removes the meal with `meal_id`, or all meals on `date`, from the meal plan. Optionally returns the `removed` meals. |
+| `jumbo.get_meal_plan` | Returns the planned `meals` from `start_date` (default today) to `end_date` (default six days later) as response data. |
+| `jumbo.add_meal_plan_to_basket` | Adds the products of the ingredients of all meals from `start_date` (default today) to `end_date` (default six days later) to the basket, the same product once with the quantities summed. Optional: `only_missing` and `skip_skus`, as for `jumbo.add_recipe_to_basket`. Optionally returns the `meals`, the `added`, `skipped` and `unavailable` products, the ingredients `without_product` and the meals whose recipe Jumbo no longer has (`recipes_not_found`). |
 | `jumbo.add_list_to_basket` | Adds all products of a product list to the basket, in the quantities of the list (1 for products the list gives no count for, such as weighed ones). Pass exactly one of `list_name` (the name as in the app; upper and lower case do not matter) or `list_id`. Products already in the basket get the list quantity on top. Products that cannot be ordered now are skipped. Optionally returns the `list` title, its `list_id` and the `added` (`sku`, `title`, `quantity`) and `skipped` (`sku`, `title`) products as response data. |
 
 Example: add milk when you scan the empty carton.
@@ -528,6 +562,10 @@ in my Jumbo basket" or "When does my groceries delivery arrive?".
 | `get_previously_bought` | Reads the products you bought before, most bought first, optionally only those that match a name. |
 | `get_running_out` | Reads the products you are expected to run out of soon ("What am I running out of?"). It does not add them; ask the agent to add the ones you want. |
 | `add_recipe_to_basket` | Finds a Jumbo recipe by name and adds the products of its ingredients, optionally for a number of persons and only those not in the basket yet ("Add the ingredients for lasagne for 4"). |
+| `plan_meal` | Plans a Jumbo recipe found by name on a day of the meal plan ("Plan lasagne on Friday"). |
+| `get_meal_plan` | Reads the meals planned in a period ("What are we eating this week?"). |
+| `unplan_meal` | Removes the meals of a day, or only the one with a recipe name, from the meal plan. |
+| `add_meal_plan_to_basket` | Adds the ingredients of all meals planned in a period to the basket ("Add this week's meals to the basket"). |
 
 The tools only change the basket. They cannot place, change or cancel orders; do that in the Jumbo app.
 
@@ -558,8 +596,9 @@ and paste `https://github.com/erwindouna/ha-jumbo/blob/main/blueprints/automatio
 [![Import the blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Ferwindouna%2Fha-jumbo%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fjumbo%2Fprice_alert_notification.yaml)
 
 [`price_alert_notification.yaml`](blueprints/automation/jumbo/price_alert_notification.yaml) runs your
-actions when the **Price alert** event fires, by default only for the products you watch and for every
-kind of alert. Choose the event entity of your account and what to do. By default it creates a
+actions when the **Price alert** event fires, by default for every kind of alert, and only for the
+products you watch, except **Favourite on offer**, which is about your favourites. A favourite that goes
+on promotion is told once, as a favourite on offer. Choose the event entity of your account and what to do. By default it creates a
 notification in Home Assistant. Available are `{{ title }}`, `{{ sku }}`, `{{ image }}`,
 `{{ old_price }}`, `{{ new_price }}`, `{{ promotion }}` and `{{ message }}`, a ready-made sentence:
 
@@ -652,8 +691,8 @@ your customer number, addresses and order numbers are left out. Add them to an
 ## Removing the integration
 
 Remove the Jumbo entry in **Settings** > **Devices & services**, then remove the integration in the
-Marketplace (or HACS) and restart Home Assistant. The price history the integration keeps itself is
-removed with the entry; the spending and price statistics stay in the recorder.
+Marketplace (or HACS) and restart Home Assistant. The price history and the meal plan the integration
+keeps itself are removed with the entry; the spending and price statistics stay in the recorder.
 
 ## Development
 

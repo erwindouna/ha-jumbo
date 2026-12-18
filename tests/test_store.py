@@ -128,7 +128,7 @@ async def test_store_closes_and_next_day(
     mock_config_entry: MockConfigEntry,
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """Test that the store closes without a refresh and the next day starts at midnight."""
+    """Test that the store closes without a refresh and the next day starts."""
     await setup_integration(hass, mock_config_entry)
     assert hass.states.get(STORE_OPEN).state == STATE_ON
     assert hass.states.get(STORE_OPENS).state == "2026-12-18T07:00:00+00:00"
@@ -179,7 +179,7 @@ async def test_store_not_found(
     mock_config_entry: MockConfigEntry,
     mock_jumbo: MagicMock,
 ) -> None:
-    """Test that the store entities are unavailable when Jumbo no longer knows the store."""
+    """Test that the store entities are unavailable for an unknown store."""
     mock_jumbo.get_store.return_value = None
 
     await setup_integration(hass, mock_config_entry)
@@ -282,7 +282,7 @@ async def test_ws_store_unknown_entry(
 async def test_options_suggest_favourite(
     hass: HomeAssistant, entry_without_store: MockConfigEntry, mock_jumbo: MagicMock
 ) -> None:
-    """Test that the favourite store of the account is suggested, also when it is not nearby."""
+    """Test that the favourite store is suggested, also when it is not nearby."""
     mock_jumbo.get_favorite_store_id.return_value = "9999"
     mock_jumbo.get_store.return_value = replace(
         mock_jumbo.get_store.return_value, store_id="9999"
@@ -295,9 +295,9 @@ async def test_options_suggest_favourite(
     assert _suggested_store(result) == "9999"
     mock_jumbo.get_store.assert_awaited_once_with("9999")
     assert [option["value"] for option in _store_options(result)] == [
-        "9999",
         STORE_ID,
         "8041",
+        "9999",
     ]
     mock_jumbo.search_stores.assert_awaited_once_with(
         hass.config.latitude, hass.config.longitude, size=10
@@ -316,7 +316,7 @@ async def test_options_suggest_favourite(
 async def test_options_suggest_home_store(
     hass: HomeAssistant, entry_without_store: MockConfigEntry, mock_jumbo: MagicMock
 ) -> None:
-    """Test that the nearby store that matches the home store of the account is suggested."""
+    """Test that the nearby store matching the home store is suggested."""
     mock_jumbo.get_customer.return_value = Customer.from_dict(
         {"customerPreference": {"store": {"homeStore": {"complexNumber": "32417"}}}}
     )
@@ -350,7 +350,7 @@ async def test_options_lists_fail(
 async def test_options_keep_current_store(
     hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_jumbo: MagicMock
 ) -> None:
-    """Test that the current store is listed and suggested, also when it is not nearby."""
+    """Test that the current store is listed and suggested when not nearby."""
     mock_config_entry.add_to_hass(hass)
     mock_jumbo.search_stores.return_value.stores = []
 
@@ -441,7 +441,9 @@ async def test_options_postal_code(
     """Test listing the stores near a postal code, with the nearest one suggested."""
     entry_without_store.add_to_hass(hass)
     mock_jumbo.search_address.return_value = [
-        FoundAddress(postal_code="3511LC", house_number="6", latitude=52.1, longitude=5.1)
+        FoundAddress(
+            postal_code="3511LC", house_number="6", latitude=52.1, longitude=5.1
+        )
     ]
     result = await hass.config_entries.options.async_init(entry_without_store.entry_id)
 
@@ -519,7 +521,6 @@ async def test_options_remove_store(
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert CONF_STORE not in mock_config_entry.options
     assert hass.states.get(STORE_OPENS).state == STATE_UNAVAILABLE
-
 
 
 async def test_store_without_opening_hours(

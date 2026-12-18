@@ -55,7 +55,7 @@ def store_today() -> date:
 
 
 def next_change(day: StoreDay, now: datetime) -> datetime:
-    """Return when the store opens, closes or the next day starts, whichever comes first."""
+    """Return the first of: the store opens, it closes, the next day starts."""
     midnight = datetime.combine(day.day + timedelta(days=1), datetime.min.time())
     moments = [day.opens_at, day.closes_at, midnight.replace(tzinfo=JUMBO_TIME_ZONE)]
     return min(moment for moment in moments if moment is not None and moment > now)
@@ -115,9 +115,7 @@ def store_to_json(store: StoreDetail, now: datetime) -> JsonObjectType:
             store_day_to_json(store.for_date(today + timedelta(days=offset)))
             for offset in range(STORE_WEEK_DAYS)
         ],
-        "special_hours": [
-            store_day_to_json(day) for day in special_days(store, today)
-        ],
+        "special_hours": [store_day_to_json(day) for day in special_days(store, today)],
     }
 
 
@@ -125,18 +123,18 @@ def store_label(store: StoreDetail) -> str:
     """Return the name, address and distance of a store for a list to choose from."""
     parts = [store.name or store.store_id]
     if store.location and (address := store.location.address):
-        street = " ".join(part for part in (address.street, address.house_number) if part)
+        street = " ".join(
+            part for part in (address.street, address.house_number) if part
+        )
         parts.append(
-            ", ".join(
-                part for part in (street, (address.city or "").title()) if part
-            )
+            ", ".join(part for part in (street, (address.city or "").title()) if part)
         )
     label = " - ".join(part for part in parts if part)
     return f"{label} ({store.distance:.1f} km)" if store.distance is not None else label
 
 
 async def _quietly[T](call: Awaitable[T]) -> T | None:
-    """Return the answer of Jumbo, or None when it fails; the store list is a convenience."""
+    """Return the answer of Jumbo, or None when it fails; the list is optional."""
     try:
         return await call
     except JumboError as err:
@@ -161,10 +159,10 @@ async def async_store_choices(
     latitude: float | None = None,
     longitude: float | None = None,
 ) -> StoreChoices:
-    """Return the stores near a location (home by default), the favourite and the current store.
+    """Return the stores near a location (home by default), favourite and current store.
 
-    The suggestion is the favourite store of the account, else the nearby store that matches the
-    home store of the customer.
+    The suggestion is the favourite store of the account, else the nearby store that
+    matches the home store of the customer.
     """
     search = await _quietly(
         client.search_stores(
@@ -177,10 +175,13 @@ async def async_store_choices(
     favourite = await _quietly(client.get_favorite_store_id()) if logged_in else None
     known = {store.store_id for store in stores}
     for store_id in (favourite, current):
-        if store_id and store_id not in known:
-            if (store := await _quietly(client.get_store(store_id))) is not None:
-                stores.insert(0, store)
-                known.add(store_id)
+        if (
+            store_id
+            and store_id not in known
+            and (store := await _quietly(client.get_store(store_id))) is not None
+        ):
+            stores.append(store)
+            known.add(store_id)
     suggested = favourite if favourite in known else None
     if suggested is None and logged_in:
         customer = await _quietly(client.get_customer())
@@ -189,7 +190,8 @@ async def async_store_choices(
             (
                 store.store_id
                 for store in stores
-                if home and home.complex_number
+                if home
+                and home.complex_number
                 and store.complex_number == home.complex_number
             ),
             None,
