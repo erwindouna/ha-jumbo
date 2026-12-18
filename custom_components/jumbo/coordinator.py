@@ -72,6 +72,7 @@ SPENT_STATUSES = {OrderStatus.COMPLETED}
 
 RESTOCK_UPDATE_INTERVAL = timedelta(hours=6)
 RESTOCK_BACKFILL_INTERVAL = timedelta(minutes=5)
+RESTOCK_RETRY_INTERVAL = timedelta(hours=1)
 RESTOCK_STORAGE_VERSION = 1
 RESTOCK_PAGE_SIZE = 25
 # Only the recent past says how fast products run out now
@@ -618,10 +619,12 @@ class JumboRestockCoordinator(JumboCoordinator[list[RestockPrediction]]):
         self.orders: dict[str, dict[str, Any]] = {}
         self.products: dict[str, dict[str, str | None]] = {}
 
-    async def _async_setup(self) -> None:
+    async def async_load(self) -> None:
+        """Load the orders read before, and predict from them until an update."""
         if stored := await self.store.async_load():
             self.orders = stored["orders"]
             self.products = stored["products"]
+        self.data = self._predict()
 
     @callback
     def _data_to_store(self) -> dict[str, Any]:
@@ -687,7 +690,24 @@ class JumboRestockCoordinator(JumboCoordinator[list[RestockPrediction]]):
         }
         return True
 
+    def _predict(self) -> list[RestockPrediction]:
+        return predict(
+            [
+                (
+                    date.fromisoformat(order["date"]),
+                    [
+                        Purchase(sku=sku, quantity=quantity)
+                        for sku, quantity in order["products"].items()
+                    ],
+                )
+                for order in self.orders.values()
+            ],
+            self.products,
+        )
+
     async def _async_fetch(self) -> list[RestockPrediction]:
+        # Kept when the update fails
+        self.update_interval = RESTOCK_RETRY_INTERVAL
         today = dt_util.now(JUMBO_TIME_ZONE).date()
         unread = await self._async_unread_orders(today - RESTOCK_BACKFILL)
         changed = self._forget_before(today - RESTOCK_KEEP)
@@ -704,19 +724,7 @@ class JumboRestockCoordinator(JumboCoordinator[list[RestockPrediction]]):
             if len(unread) > RESTOCK_ORDERS_PER_UPDATE
             else RESTOCK_UPDATE_INTERVAL
         )
-        return predict(
-            [
-                (
-                    date.fromisoformat(order["date"]),
-                    [
-                        Purchase(sku=sku, quantity=quantity)
-                        for sku, quantity in order["products"].items()
-                    ],
-                )
-                for order in self.orders.values()
-            ],
-            self.products,
-        )
+        return self._predict()
 
 
 def restock_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:

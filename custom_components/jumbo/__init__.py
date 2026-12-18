@@ -79,7 +79,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> boo
     await earlier_bought.async_config_entry_first_refresh()
     await shopping_list.async_config_entry_first_refresh()
     await spending.async_config_entry_first_refresh()
-    await restock.async_config_entry_first_refresh()
     entry.async_on_unload(
         async_track_time_interval(
             hass,
@@ -106,6 +105,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> boo
         # Price tracking is optional: a failed poll leaves the rest working and is
         # tried again after an hour
         await prices.async_refresh()
+
+    await restock.async_load()
+    # The prediction is optional: a failed update leaves the rest working
+    await restock.async_refresh()
 
     entry.runtime_data = JumboData(
         client=client,

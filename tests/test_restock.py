@@ -16,6 +16,7 @@ from aiojumbo import (
 )
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import llm
 import pytest
@@ -386,28 +387,41 @@ async def test_stored_orders(
     assert stored["products"] == {}
 
 
-async def test_error_keeps_orders_read(
+async def test_error_keeps_setup(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
     mock_orders: MagicMock,
     freezer: FrozenDateTimeFactory,
     hass_storage: dict[str, Any],
 ) -> None:
-    """Test that the orders read before an error are kept."""
-    order = _order("100", PURCHASES["2026-12-10"])
+    """Test that a failed update keeps the orders read and the rest of the entry."""
+    read_order = mock_orders.get_order.side_effect
 
-    async def get_order(order_id: str) -> Order:
+    async def get_order(order_id: str) -> Order | None:
         if order_id != "100":
             raise JumboConnectionError
-        return order
+        return await read_order(order_id)
 
     mock_orders.get_order.side_effect = get_order
 
     await setup_integration(hass, mock_config_entry)
 
-    assert mock_config_entry.state is ConfigEntryState.SETUP_RETRY
+    assert mock_config_entry.state is ConfigEntryState.LOADED
+    state = hass.states.get(SENSOR)
+    assert state is not None
+    assert state.state == STATE_UNAVAILABLE
     await _async_write_store(hass, freezer)
     assert list(hass_storage[STORAGE_KEY]["data"]["orders"]) == ["100"]
+
+    mock_orders.get_order.side_effect = read_order
+    freezer.tick(timedelta(hours=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    state = hass.states.get(SENSOR)
+    assert state is not None
+    assert state.state == "2"
+    assert len(mock_config_entry.runtime_data.restock.orders) == 6
 
 
 @pytest.mark.usefixtures("mock_orders")
