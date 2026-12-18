@@ -93,6 +93,9 @@
     "add_product": {
       "service": "mdi:cart-plus"
     },
+    "add_recipe_to_basket": {
+      "service": "mdi:chef-hat"
+    },
     "empty_basket": {
       "service": "mdi:cart-off"
     },
@@ -107,6 +110,9 @@
     },
     "search_products": {
       "service": "mdi:magnify"
+    },
+    "search_recipes": {
+      "service": "mdi:book-search-outline"
     },
     "unwatch_product": {
       "service": "mdi:eye-minus"

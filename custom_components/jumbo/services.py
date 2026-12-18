@@ -44,6 +44,11 @@ from .prices import (
     price_overview_to_json,
     product_prices_to_json,
 )
+from .recipes import (
+    async_add_recipe_to_basket,
+    async_find_recipe,
+    recipe_summary_to_json,
+)
 
 
 class JumboService(StrEnum):
@@ -59,6 +64,8 @@ class JumboService(StrEnum):
     UNWATCH_PRODUCT = "unwatch_product"
     GET_PRICE_HISTORY = "get_price_history"
     ADD_MISSING_TO_BASKET = "add_missing_to_basket"
+    SEARCH_RECIPES = "search_recipes"
+    ADD_RECIPE_TO_BASKET = "add_recipe_to_basket"
 
 
 class JumboServiceArgument(StrEnum):
@@ -75,6 +82,11 @@ class JumboServiceArgument(StrEnum):
     INCLUDE_SUBSTITUTED = "include_substituted"
     LIST_NAME = "list_name"
     DAYS = "days"
+    RECIPE_ID = "recipe_id"
+    URL = "url"
+    PORTIONS = "portions"
+    ONLY_MISSING = "only_missing"
+    SKIP_SKUS = "skip_skus"
 
 
 ENTRY_SCHEMA = {probatio.Required(ATTR_CONFIG_ENTRY_ID): cv.string}
@@ -172,6 +184,39 @@ ADD_MISSING_TO_BASKET_SCHEMA = probatio.Schema(
             JumboServiceArgument.INCLUDE_SUBSTITUTED, default=False
         ): cv.boolean,
     }
+)
+
+SEARCH_RECIPES_SCHEMA = probatio.Schema(
+    {
+        **ENTRY_SCHEMA,
+        probatio.Required(JumboServiceArgument.QUERY): cv.string,
+        probatio.Optional(JumboServiceArgument.LIMIT, default=5): probatio.All(
+            probatio.Coerce(int), probatio.Range(min=1, max=25)
+        ),
+    }
+)
+RECIPE_FIELDS = (
+    JumboServiceArgument.RECIPE_ID,
+    JumboServiceArgument.URL,
+    JumboServiceArgument.QUERY,
+)
+ADD_RECIPE_TO_BASKET_SCHEMA = probatio.All(
+    probatio.Schema(
+        {
+            **ENTRY_SCHEMA,
+            **{probatio.Optional(field): cv.string for field in RECIPE_FIELDS},
+            probatio.Optional(JumboServiceArgument.PORTIONS): probatio.All(
+                probatio.Coerce(int), probatio.Range(min=1, max=20)
+            ),
+            probatio.Optional(JumboServiceArgument.ONLY_MISSING, default=False): (
+                cv.boolean
+            ),
+            probatio.Optional(JumboServiceArgument.SKIP_SKUS, default=[]): probatio.All(
+                cv.ensure_list, [cv.string]
+            ),
+        }
+    ),
+    probatio.ExactlyOne(*RECIPE_FIELDS),
 )
 
 LIST_PAGE_SIZE = 50
@@ -518,6 +563,38 @@ async def _async_add_missing_to_basket(call: ServiceCall) -> ServiceResponse:
     }
 
 
+async def _async_search_recipes(call: ServiceCall) -> ServiceResponse:
+    entry = _entry(call)
+    with jumbo_errors(call.hass, entry):
+        result = await entry.runtime_data.client.search_recipes(
+            call.data[JumboServiceArgument.QUERY],
+            limit=call.data[JumboServiceArgument.LIMIT],
+        )
+    return {
+        "recipes": [recipe_summary_to_json(recipe) for recipe in result.recipes],
+        "total": result.count,
+    }
+
+
+async def _async_add_recipe_to_basket(call: ServiceCall) -> ServiceResponse:
+    entry = _entry(call)
+    with jumbo_errors(call.hass, entry):
+        recipe = await async_find_recipe(
+            entry.runtime_data.client,
+            recipe_id=call.data.get(JumboServiceArgument.RECIPE_ID),
+            url=call.data.get(JumboServiceArgument.URL),
+            query=call.data.get(JumboServiceArgument.QUERY),
+            portions=call.data.get(JumboServiceArgument.PORTIONS),
+        )
+        result = await async_add_recipe_to_basket(
+            entry,
+            recipe,
+            only_missing=call.data[JumboServiceArgument.ONLY_MISSING],
+            skip_skus=call.data[JumboServiceArgument.SKIP_SKUS],
+        )
+    return result.as_dict()
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the actions of the Jumbo integration."""
@@ -587,5 +664,19 @@ def async_setup_services(hass: HomeAssistant) -> None:
         JumboService.ADD_MISSING_TO_BASKET,
         _async_add_missing_to_basket,
         schema=ADD_MISSING_TO_BASKET_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        JumboService.SEARCH_RECIPES,
+        _async_search_recipes,
+        schema=SEARCH_RECIPES_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        JumboService.ADD_RECIPE_TO_BASKET,
+        _async_add_recipe_to_basket,
+        schema=ADD_RECIPE_TO_BASKET_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
     )

@@ -333,6 +333,8 @@ Every action needs the Jumbo account (`config_entry_id`) to use.
 | `jumbo.unwatch_product` | Stops watching a product, by `sku`, `barcode` or `name` (of a watched product). Its history and statistics are kept. |
 | `jumbo.get_price_history` | Returns the prices of the product with `sku` over the last `days` (default 30, at most 90) as response data: `current`, `lowest`, `highest` and the `history` per day (`date`, `price`, `promo_price`, `effective`, `promotion`), plus `watched`, `available` and its `statistic_id`. Without `sku`, returns all products with a price history, without the `history`. |
 | `jumbo.add_missing_to_basket` | Adds the products that were not delivered with your last order to the basket, in the quantities that were missing (1 for weighed products), on top of what is in the basket. With `include_substituted: true` the replaced products are added too. Optionally returns the `order_id` and the `added` products (`sku`, `title`, `quantity`) as response data. |
+| `jumbo.search_recipes` | Searches Jumbo's recipes for `query` and returns up to `limit` (default 5) `recipes` (`id`, `title`, `url`, `image`, `cooking_time` in minutes, `persons`) and the `total` as response data. |
+| `jumbo.add_recipe_to_basket` | Adds the products of the ingredients of a Jumbo recipe to the basket, on top of what is in it. Pass exactly one of `recipe_id`, `url` (the link on jumbo.com) or `query` (the first recipe found). Optional: `portions` (default: the recipe's), `only_missing` (skip products already in the basket) and `skip_skus` (products you always have). Optionally returns the `recipe` and the `added` (`sku`, `title`, `quantity`), `skipped` and `unavailable` products, and the ingredients `without_product` (such as water or a baking dish). |
 | `jumbo.add_list_to_basket` | Adds all products of a product list to the basket, in the quantities of the list (1 for products the list gives no count for, such as weighed ones). Pass exactly one of `list_name` (the name as in the app; upper and lower case do not matter) or `list_id`. Products already in the basket get the list quantity on top. Products that cannot be ordered now are skipped. Optionally returns the `list` title, its `list_id` and the `added` (`sku`, `title`, `quantity`) and `skipped` (`sku`, `title`) products as response data. |
 
 Example: add milk when you scan the empty carton.
@@ -407,6 +409,7 @@ in my Jumbo basket" or "When does my groceries delivery arrive?".
 | `remove_product` | Removes a product, or a number of it, from the basket by its title or SKU. When the name fits more than one product, the agent asks which one. |
 | `get_next_delivery` | Reads the status, slot, "change until" time, total and expected arrival of the next order. |
 | `get_previously_bought` | Reads the products you bought before, most bought first, optionally only those that match a name. |
+| `add_recipe_to_basket` | Finds a Jumbo recipe by name and adds the products of its ingredients, optionally for a number of persons and only those not in the basket yet ("Add the ingredients for lasagne for 4"). |
 
 The tools only change the basket. They cannot place, change or cancel orders; do that in the Jumbo app.
 

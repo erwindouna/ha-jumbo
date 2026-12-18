@@ -133,3 +133,48 @@ add_missing_to_basket:
       default: false
       selector:
         boolean:
+search_recipes:
+  fields:
+    config_entry_id: *config_entry_id
+    query:
+      required: true
+      example: "lasagne"
+      selector:
+        text:
+    limit:
+      default: 5
+      selector:
+        number:
+          min: 1
+          max: 25
+          mode: box
+add_recipe_to_basket:
+  fields:
+    config_entry_id: *config_entry_id
+    recipe_id:
+      example: "506082"
+      selector:
+        text:
+    url:
+      example: "https://www.jumbo.com/recepten/lasagne-met-courgette-en-ricotta-506082"
+      selector:
+        text:
+    query:
+      example: "lasagne"
+      selector:
+        text:
+    portions:
+      selector:
+        number:
+          min: 1
+          max: 20
+          mode: box
+    only_missing:
+      default: false
+      selector:
+        boolean:
+    skip_skus:
+      example: "418264FLS"
+      selector:
+        text:
+          multiple: true

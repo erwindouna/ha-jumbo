@@ -22,12 +22,14 @@ from .helpers import (
     promotion_to_json,
 )
 from .prices import HISTORY_DAYS, price_overview_to_json, product_prices_to_json
+from .recipes import recipe_summary_to_json, recipe_to_json
 
 ERR_AUTH_FAILED = "auth_failed"
 ERR_INVALID = "invalid"
 ERR_NOT_FOUND = "not_found"
 ERR_PRICE_TRACKING_DISABLED = "price_tracking_disabled"
 ERR_PRODUCT_NOT_FOUND = "product_not_found"
+ERR_RECIPE_NOT_FOUND = "recipe_not_found"
 ERR_UNAVAILABLE = "unavailable"
 
 DEFAULT_PAGE_SIZE = 24
@@ -411,6 +413,61 @@ async def ws_promotions(
     )
 
 
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "jumbo/recipe/search",
+        probatio.Required("entry_id"): cv.string,
+        probatio.Required("query"): cv.string,
+        **PAGE_SCHEMA,
+    }
+)
+@websocket_api.async_response
+@_with_entry
+async def ws_recipe_search(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    entry: JumboConfigEntry,
+) -> None:
+    """Search recipes."""
+    result = await entry.runtime_data.client.search_recipes(
+        msg["query"], offset=msg["offset"], limit=msg["limit"]
+    )
+    connection.send_result(
+        msg["id"],
+        {
+            "recipes": [recipe_summary_to_json(recipe) for recipe in result.recipes],
+            "total": result.count,
+        },
+    )
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "jumbo/recipe",
+        probatio.Required("entry_id"): cv.string,
+        probatio.Required("recipe_id"): cv.string,
+        probatio.Optional("portions"): probatio.All(int, probatio.Range(min=1, max=20)),
+    }
+)
+@websocket_api.async_response
+@_with_entry
+async def ws_recipe(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    entry: JumboConfigEntry,
+) -> None:
+    """Return a recipe with its ingredients and their products."""
+    recipe = await entry.runtime_data.client.get_recipe(
+        msg["recipe_id"], msg.get("portions")
+    )
+    if recipe is None:
+        connection.send_error(msg["id"], ERR_RECIPE_NOT_FOUND, "Recipe not found")
+        return
+    connection.send_result(msg["id"], recipe_to_json(recipe))
+
+
 @callback
 def async_setup_websocket_api(hass: HomeAssistant) -> None:
     """Register the websocket commands."""
@@ -425,3 +482,5 @@ def async_setup_websocket_api(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_orders_subscribe)
     websocket_api.async_register_command(hass, ws_promotions)
     websocket_api.async_register_command(hass, ws_price_history)
+    websocket_api.async_register_command(hass, ws_recipe_search)
+    websocket_api.async_register_command(hass, ws_recipe)

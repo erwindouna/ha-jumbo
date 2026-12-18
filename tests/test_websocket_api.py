@@ -75,6 +75,20 @@ ENTRY_ID = "01JUMBO0000000000000000000"
             {"type": "jumbo/promotions"}, "get_promotions", (), {}, id="promotions"
         ),
         pytest.param(
+            {"type": "jumbo/recipe/search", "query": "lasagne"},
+            "search_recipes",
+            ("lasagne",),
+            {"offset": 0, "limit": 24},
+            id="recipe_search",
+        ),
+        pytest.param(
+            {"type": "jumbo/recipe", "recipe_id": "506082", "portions": 4},
+            "get_recipe",
+            ("506082", 4),
+            {},
+            id="recipe",
+        ),
+        pytest.param(
             {"type": "jumbo/list", "list_id": "list-1", "offset": 2},
             "get_product_list",
             ("list-1",),
@@ -371,3 +385,23 @@ async def test_entry_not_loaded(
     response = await client.receive_json()
 
     assert response["error"]["code"] == "unavailable"
+
+
+async def test_recipe_not_found(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_jumbo: MagicMock,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """Test asking for a recipe that does not exist."""
+    mock_jumbo.get_recipe.return_value = None
+    await setup_integration(hass, mock_config_entry)
+    client = await hass_ws_client(hass)
+
+    await client.send_json_auto_id(
+        {"type": "jumbo/recipe", "entry_id": ENTRY_ID, "recipe_id": "1"}
+    )
+    response = await client.receive_json()
+
+    assert response["error"]["code"] == "recipe_not_found"
+    mock_jumbo.get_recipe.assert_awaited_once_with("1", None)
