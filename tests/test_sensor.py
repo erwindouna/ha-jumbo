@@ -291,7 +291,8 @@ async def test_update_authentication_error_starts_reauth(
     ("status", "get_order_calls"),
     [
         pytest.param(OrderStatus.UNCOLLECTED, 0, id="not_completed"),
-        pytest.param(OrderStatus.COMPLETED, 1, id="order_not_found"),
+        # The running-out prediction reads the completed order too
+        pytest.param(OrderStatus.COMPLETED, 2, id="order_not_found"),
     ],
 )
 async def test_missing_products_unknown(

@@ -56,6 +56,7 @@ async def test_api(
         ("remove_product", False),
         ("get_next_delivery", True),
         ("get_previously_bought", True),
+        ("get_running_out", True),
         ("add_recipe_to_basket", False),
     ]
 

@@ -25,8 +25,10 @@ from .coordinator import (
     JumboData,
     JumboEarlierBoughtCoordinator,
     JumboOrdersCoordinator,
+    JumboRestockCoordinator,
     JumboShoppingListCoordinator,
     JumboSpendingCoordinator,
+    restock_store,
 )
 from .llm_api import async_register_llm_api
 from .panel import async_setup_panel, async_update_panel
@@ -73,6 +75,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> boo
     earlier_bought = JumboEarlierBoughtCoordinator(hass, entry, client)
     shopping_list = JumboShoppingListCoordinator(hass, entry, client)
     spending = JumboSpendingCoordinator(hass, entry, client)
+    restock = JumboRestockCoordinator(hass, entry, client)
     await basket.async_config_entry_first_refresh()
     await orders.async_config_entry_first_refresh()
     await earlier_bought.async_config_entry_first_refresh()
@@ -105,6 +108,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> boo
         # tried again after an hour
         await prices.async_refresh()
 
+    await restock.async_load()
+    # The prediction is optional: a failed update leaves the rest working
+    await restock.async_refresh()
+
     entry.runtime_data = JumboData(
         client=client,
         basket=basket,
@@ -113,6 +120,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> boo
         earlier_bought=earlier_bought,
         shopping_list=shopping_list,
         prices=prices,
+        restock=restock,
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(async_register_llm_api(hass, entry))
@@ -128,5 +136,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> bo
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> None:
-    """Remove the price history of an entry; its statistics stay."""
+    """Remove what was kept for an entry; its statistics stay."""
     await price_store(hass, entry.entry_id).async_remove()
+    await restock_store(hass, entry.entry_id).async_remove()

@@ -12,7 +12,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import VolDictType
 import probatio
 
-from .const import DOMAIN
+from .const import DOMAIN, RESTOCK_DAYS_AHEAD
 from .coordinator import JumboConfigEntry
 from .helpers import (
     basket_to_json,
@@ -20,6 +20,7 @@ from .helpers import (
     product_detail_to_json,
     product_to_json,
     promotion_to_json,
+    restock_suggestions,
 )
 from .prices import HISTORY_DAYS, price_overview_to_json, product_prices_to_json
 from .recipes import recipe_summary_to_json, recipe_to_json
@@ -415,6 +416,29 @@ async def ws_promotions(
 
 @websocket_api.websocket_command(
     {
+        probatio.Required("type"): "jumbo/restock",
+        probatio.Required("entry_id"): cv.string,
+        probatio.Optional("days", default=RESTOCK_DAYS_AHEAD): probatio.All(
+            int, probatio.Range(min=1, max=60)
+        ),
+    }
+)
+@callback
+def ws_restock(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return the products that are expected to run out."""
+    if (entry := _async_get_entry(hass, connection, msg)) is None:
+        return
+    connection.send_result(
+        msg["id"], {"products": restock_suggestions(entry, msg["days"])}
+    )
+
+
+@websocket_api.websocket_command(
+    {
         probatio.Required("type"): "jumbo/recipe/search",
         probatio.Required("entry_id"): cv.string,
         probatio.Required("query"): cv.string,
@@ -482,5 +506,6 @@ def async_setup_websocket_api(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_orders_subscribe)
     websocket_api.async_register_command(hass, ws_promotions)
     websocket_api.async_register_command(hass, ws_price_history)
+    websocket_api.async_register_command(hass, ws_restock)
     websocket_api.async_register_command(hass, ws_recipe_search)
     websocket_api.async_register_command(hass, ws_recipe)
