@@ -19,15 +19,18 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 from homeassistant.util import dt as dt_util
 
+from .const import RESTOCK_DAYS_AHEAD
 from .coordinator import (
     JumboBasketCoordinator,
     JumboConfigEntry,
     JumboOrders,
     JumboOrdersCoordinator,
+    JumboRestockCoordinator,
     JumboSpending,
     JumboSpendingCoordinator,
 )
 from .entity import JumboEntity
+from .helpers import in_basket, restock_due, restock_suggestions
 from .prices import JumboPriceCoordinator, JumboPrices, point_to_json
 
 PARALLEL_UPDATES = 0
@@ -200,6 +203,11 @@ ORDERS_SENSORS: tuple[JumboOrdersSensorEntityDescription, ...] = (
     ),
 )
 
+RESTOCK_SENSOR = SensorEntityDescription(
+    key="running_out",
+    translation_key="running_out",
+)
+
 SPENDING_SENSORS: tuple[JumboSpendingSensorEntityDescription, ...] = (
     JumboSpendingSensorEntityDescription(
         key="spent_this_month",
@@ -240,6 +248,7 @@ async def async_setup_entry(
                 JumboSpendingSensor(data.spending, description)
                 for description in SPENDING_SENSORS
             ),
+            JumboRestockSensor(data.restock, RESTOCK_SENSOR),
         ]
     )
     if data.prices is not None:
@@ -310,4 +319,37 @@ class JumboDealsSensor(JumboEntity[JumboPriceCoordinator], SensorEntity):
                 }
                 for product, point in data.deals
             ]
+        }
+
+
+class JumboRestockSensor(JumboEntity[JumboRestockCoordinator], SensorEntity):
+    """The products that are expected to run out within a week."""
+
+    _unrecorded_attributes = frozenset({"products"})
+
+    async def async_added_to_hass(self) -> None:
+        """Follow the basket too, which says what was added already."""
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            self.coordinator.config_entry.runtime_data.basket.async_add_listener(
+                self._handle_coordinator_update
+            )
+        )
+
+    @property
+    def native_value(self) -> int:
+        """Return how many products run out that are not in the basket yet."""
+        entry = self.coordinator.config_entry
+        return sum(
+            not in_basket(entry, prediction.sku)
+            for prediction in restock_due(entry, RESTOCK_DAYS_AHEAD)
+        )
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the products that are expected to run out."""
+        return {
+            "products": restock_suggestions(
+                self.coordinator.config_entry, RESTOCK_DAYS_AHEAD
+            )
         }

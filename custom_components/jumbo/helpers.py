@@ -22,6 +22,8 @@ from aiojumbo import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+from homeassistant.util import dt as dt_util
+from homeassistant.util.json import JsonValueType
 
 from .const import (
     CONF_PREFER_PREVIOUSLY_BOUGHT,
@@ -29,9 +31,10 @@ from .const import (
     DOMAIN,
     WEBSITE_URL,
 )
-from .coordinator import JumboConfigEntry, JumboOrders, order_stage
+from .coordinator import JUMBO_TIME_ZONE, JumboConfigEntry, JumboOrders, order_stage
 from .matching import is_available, match_previously_bought
 from .missing import MissingProducts
+from .restock import RestockPrediction, due
 
 SKU_PATTERN = re.compile(r"\d+[A-Z]{2,5}")
 MAX_ALTERNATIVES = 5
@@ -300,3 +303,23 @@ def promotion_to_json(promotion: CustomerPromotion) -> dict[str, Any]:
         "start": promotion.personalized_start_date or promotion.start_date,
         "end": promotion.personalized_end_date or promotion.expiration_date,
     }
+
+
+def restock_due(entry: JumboConfigEntry, days: int) -> list[RestockPrediction]:
+    """Return the products expected to run out within a number of days."""
+    return due(
+        entry.runtime_data.restock.data, dt_util.now(JUMBO_TIME_ZONE).date(), days
+    )
+
+
+def in_basket(entry: JumboConfigEntry, sku: str) -> bool:
+    """Return whether a product is in the basket."""
+    return entry.runtime_data.basket.data.line_for_sku(sku) is not None
+
+
+def restock_suggestions(entry: JumboConfigEntry, days: int) -> list[JsonValueType]:
+    """Return the products expected to run out within a number of days as JSON."""
+    return [
+        prediction.to_json(in_basket=in_basket(entry, prediction.sku))
+        for prediction in restock_due(entry, days)
+    ]

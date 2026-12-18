@@ -11,15 +11,22 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.json import JsonObjectType
 import probatio
 
-from .const import DOMAIN
-from .coordinator import JumboConfigEntry, JumboData
-from .helpers import async_resolve_product, basket_to_json, jumbo_errors
+from .const import DOMAIN, RESTOCK_DAYS_AHEAD
+from .coordinator import JUMBO_TIME_ZONE, JumboConfigEntry, JumboData
+from .helpers import (
+    async_resolve_product,
+    basket_to_json,
+    in_basket,
+    jumbo_errors,
+    restock_due,
+)
 from .matching import is_available, match_previously_bought, match_products
 
 API_PROMPT = (
     "Tools for the Jumbo supermarket account {title}. Use them to search products, "
     "to read and change the basket of the online shop, and to read the next "
-    "delivery and the products bought before. You cannot place, change or cancel "
+    "delivery, the products bought before and the products that are expected "
+    "to run out. You cannot place, change or cancel "
     "orders; tell the user to do that in the Jumbo app. After adding or removing a "
     "product, tell the user its title and price. Prices are in euros. If a name "
     "matches more than one product in the basket, ask the user which one."
@@ -314,6 +321,47 @@ class GetPreviouslyBoughtTool(JumboTool):
         }
 
 
+class GetRunningOutTool(JumboTool):
+    """Return the products that are expected to run out."""
+
+    name = "get_running_out"
+    title = "Get the Jumbo products that run out"
+    description = (
+        "Return the products the user is expected to run out of soon, predicted "
+        "from how often they were ordered online: when each was last bought, when "
+        "it is expected to be needed again and whether it is in the basket "
+        "already. Use it for questions like 'what am I running out of'. It does "
+        "not add anything to the basket."
+    )
+    parameters = probatio.Schema(
+        {
+            probatio.Optional(
+                "days",
+                description="Look this many days ahead.",
+                default=RESTOCK_DAYS_AHEAD,
+            ): probatio.All(probatio.Coerce(int), probatio.Range(min=1, max=30)),
+        }
+    )
+    annotations = READ_ONLY
+
+    @override
+    async def _async_run(self, data: JumboData, args: dict[str, Any]) -> JsonObjectType:
+        return {
+            "products": [
+                {
+                    "sku": prediction.sku,
+                    "title": prediction.title,
+                    "last_bought": prediction.last_bought.isoformat(),
+                    "expected": prediction.expected.isoformat(),
+                    "usual_quantity": prediction.quantity,
+                    "in_basket": in_basket(self._entry, prediction.sku),
+                }
+                for prediction in restock_due(self._entry, args["days"])
+            ],
+            "today": dt_util.now(JUMBO_TIME_ZONE).date().isoformat(),
+        }
+
+
 TOOLS: tuple[type[JumboTool], ...] = (
     SearchProductsTool,
     GetBasketTool,
@@ -321,6 +369,7 @@ TOOLS: tuple[type[JumboTool], ...] = (
     RemoveProductTool,
     GetNextDeliveryTool,
     GetPreviouslyBoughtTool,
+    GetRunningOutTool,
 )
 
 
