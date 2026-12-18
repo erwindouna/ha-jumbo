@@ -454,6 +454,15 @@
     "invalid_date_range": {
       "message": "The end date is before the start date."
     },
+    "invalid_barcode": {
+      "message": "{barcode} is not a barcode."
+    },
+    "product_not_orderable": {
+      "message": "{product} cannot be ordered online right now."
+    },
+    "todo_entity_missing": {
+      "message": "Choose the to-do list to add the product to."
+    },
     "store_not_found": {
       "message": "Jumbo does not know the chosen store anymore. Choose another store in the options."
     }
@@ -872,6 +881,32 @@
           "description": "How many months to return, the current month first."
         }
       }
+    },
+    "scan_product": {
+      "name": "Scan product",
+      "description": "Looks up a product by its barcode and puts it in the basket, on the shopping list in the Jumbo app or on a to-do list. Returns the product.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo account",
+          "description": "The Jumbo account to use."
+        },
+        "barcode": {
+          "name": "Barcode",
+          "description": "The barcode (EAN-13, EAN-8, UPC-A or GTIN-14) under the bars on the package."
+        },
+        "to": {
+          "name": "To",
+          "description": "Where the product goes."
+        },
+        "quantity": {
+          "name": "Quantity",
+          "description": "How many to add to the basket or the to-do list. The shopping list in the Jumbo app has no quantities."
+        },
+        "todo_entity": {
+          "name": "To-do list",
+          "description": "The to-do list to add the product to, when To is To-do list."
+        }
+      }
     }
   },
   "selector": {
@@ -879,6 +914,13 @@
       "options": {
         "twice_daily": "Twice a day",
         "daily": "Once a day"
+      }
+    },
+    "scan_target": {
+      "options": {
+        "basket": "Basket",
+        "list": "Shopping list in the Jumbo app",
+        "todo": "To-do list"
       }
     }
   }

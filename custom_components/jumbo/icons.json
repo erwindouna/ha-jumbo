@@ -171,6 +171,9 @@
     "search_recipes": {
       "service": "mdi:book-search-outline"
     },
+    "scan_product": {
+      "service": "mdi:barcode-scan"
+    },
     "swap_product": {
       "service": "mdi:swap-horizontal"
     },

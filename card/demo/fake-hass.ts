@@ -1,14 +1,19 @@
 import type { Basket, HomeAssistant, TodoItem, UnsubscribeFunc } from "../src/types";
 import {
   buildBasket,
+  deliverySlots,
   demoOrders,
   EARLIER_SKUS,
   LISTS,
   PROMOTIONS,
   SHOPPING_LIST,
+  PRODUCTS,
   productBySku,
   productDetailBySku,
+  recipeById,
+  restockSuggestions,
   searchProducts,
+  searchRecipes,
   suggest,
 } from "./fake-data";
 
@@ -41,6 +46,7 @@ const DEFAULT_BASKET: Record<string, number> = {
   DEMO1001: 2,
   DEMO1008: 1,
   DEMO1012: 1,
+  DEMO1018: 1,
   DEMO1023: 1,
 };
 
@@ -59,10 +65,62 @@ export function createFakeHass(options: FakeHassOptions = {}): HomeAssistant {
   };
   let nextItem = 100;
 
+  const pushBasket = (): void => {
+    const basket = buildBasket(quantities);
+    subscribers.forEach((subscriber) => subscriber(basket));
+  };
+
   const callService = (message: Message): unknown => {
     const data = (message.service_data ?? {}) as Record<string, unknown>;
     const key = `${String(message.domain)}.${String(message.service)}`;
     switch (key) {
+      case "jumbo.get_alternatives":
+        return {
+          response: {
+            alternatives: PRODUCTS.filter((product) => /kip|gehakt/i.test(product.title)),
+          },
+        };
+      case "jumbo.swap_product": {
+        const quantity = quantities.get(String(data.sku)) ?? 1;
+        quantities.delete(String(data.sku));
+        quantities.set(String(data.new_sku), quantity);
+        pushBasket();
+        return { response: { product: productBySku(String(data.new_sku)), quantity } };
+      }
+      case "jumbo.add_recipe_to_basket": {
+        const recipe = recipeById(String(data.recipe_id), Number(data.portions ?? 4));
+        const added: { sku: string; title: string; quantity: number }[] = [];
+        const skipped: { sku: string; title: string }[] = [];
+        const unavailable: { sku: string; title: string }[] = [];
+        for (const ingredient of recipe?.ingredients ?? []) {
+          const product = ingredient.product;
+          if (!product) {
+            continue;
+          }
+          if (product.available === false) {
+            unavailable.push({ sku: product.sku, title: product.title });
+          } else if (data.only_missing && quantities.has(product.sku)) {
+            skipped.push({ sku: product.sku, title: product.title });
+          } else {
+            quantities.set(product.sku, (quantities.get(product.sku) ?? 0) + ingredient.quantity);
+            added.push({ sku: product.sku, title: product.title, quantity: ingredient.quantity });
+          }
+        }
+        pushBasket();
+        return {
+          response: { recipe, added, skipped, unavailable, without_product: ["Water"] },
+        };
+      }
+      case "jumbo.get_restock_suggestions": {
+        const added = restockSuggestions()
+          .filter((product) => !quantities.has(product.sku))
+          .map((product) => {
+            quantities.set(product.sku, product.quantity);
+            return { sku: product.sku, title: product.title, quantity: product.quantity };
+          });
+        pushBasket();
+        return { response: { products: restockSuggestions(), added, skipped: [] } };
+      }
       case "jumbo.empty_basket": {
         quantities.clear();
         const basket = buildBasket(quantities);
@@ -173,6 +231,21 @@ export function createFakeHass(options: FakeHassOptions = {}): HomeAssistant {
       }
       case "jumbo/promotions":
         return { promotions: scenario === "empty" ? [] : PROMOTIONS };
+      case "jumbo/restock":
+        return { products: scenario === "empty" ? [] : restockSuggestions() };
+      case "jumbo/delivery_slots":
+        return deliverySlots();
+      case "jumbo/recipe/search": {
+        const recipes = searchRecipes(String(message.query));
+        return { recipes, total: recipes.length };
+      }
+      case "jumbo/recipe": {
+        const recipe = recipeById(String(message.recipe_id), Number(message.portions ?? 4));
+        if (!recipe) {
+          throw new WebsocketError("recipe_not_found", "Recipe not found");
+        }
+        return recipe;
+      }
       case "jumbo/search": {
         const found = searchProducts(String(message.query)).map((product) => product.sku);
         // Small pages in the demo so that "load more" shows up.
@@ -232,6 +305,12 @@ export function createFakeHass(options: FakeHassOptions = {}): HomeAssistant {
         device_id: "demo-device",
         platform: "jumbo",
         translation_key: "shopping_list",
+      },
+      "sensor.jumbo_next_delivery_slot": {
+        entity_id: "sensor.jumbo_next_delivery_slot",
+        device_id: "demo-device",
+        platform: "jumbo",
+        translation_key: "next_delivery_slot",
       },
     },
     devices: { "demo-device": { id: "demo-device", config_entries: ["demo-entry"] } },

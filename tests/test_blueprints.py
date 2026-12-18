@@ -209,8 +209,10 @@ def _scan(hass: HomeAssistant) -> None:
 @pytest.mark.parametrize(
     ("product", "lookup", "lookup_args"),
     [
-        pytest.param(" 8718452066810 ", "find_product", ("8718452066810",), id="ean13"),
-        pytest.param("87654321", "find_product", ("87654321",), id="ean8"),
+        pytest.param(
+            " 8718452066810 ", "get_product_by_barcode", ("8718452066810",), id="ean13"
+        ),
+        pytest.param("87654321", "get_product_by_barcode", ("87654321",), id="ean8"),
         pytest.param("305425PAK", "get_products", (["305425PAK"],), id="sku"),
     ],
 )
@@ -223,7 +225,9 @@ async def test_scan_adds_product(
     lookup_args: tuple[object, ...],
 ) -> None:
     """Test that scanning the tag adds the product by barcode or SKU and notifies."""
-    mock_jumbo.get_products.return_value = [mock_jumbo.find_product.return_value]
+    mock_jumbo.get_products.return_value = [
+        mock_jumbo.get_product_by_barcode.return_value
+    ]
     notifications = await _setup_scan_automation(hass, mock_config_entry, product)
     # The shopping list looks up the titles of its products during setup
     getattr(mock_jumbo, lookup).reset_mock()
@@ -295,7 +299,7 @@ async def test_scan_unknown_product(
     hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_jumbo: MagicMock
 ) -> None:
     """Test the notification when Jumbo does not know the product."""
-    mock_jumbo.find_product.return_value = None
+    mock_jumbo.get_product_by_barcode.return_value = None
     notifications = await _setup_scan_automation(
         hass, mock_config_entry, "0000000000000"
     )
@@ -307,6 +311,144 @@ async def test_scan_unknown_product(
     mock_jumbo.update_basket_line.assert_not_awaited()
     mock_jumbo.add_to_basket.assert_not_awaited()
     assert notification["message"] == "Could not add 0000000000000 to your basket."
+    assert len(notifications.calls) == 1
+
+
+BARCODE_HELPER = "input_text.jumbo_barcode"
+
+
+async def _setup_barcode_automation(
+    hass: HomeAssistant, entry: MockConfigEntry, **extra: Any
+) -> Notifications:
+    """Set up the integration, a text helper and a barcode blueprint automation."""
+    await setup_integration(hass, entry)
+    assert await async_setup_component(
+        hass, "input_text", {"input_text": {"jumbo_barcode": {}}}
+    )
+    notifications = Notifications(hass)
+    blueprint = Blueprint(
+        load_yaml_dict(BLUEPRINTS / "jumbo" / "scan_barcode.yaml"),
+        expected_domain="automation",
+        schema=BLUEPRINT_SCHEMA,
+    )
+    inputs = BlueprintInputs(
+        blueprint,
+        {
+            "use_blueprint": {
+                "path": "jumbo/scan_barcode.yaml",
+                "input": {
+                    "jumbo_account": entry.entry_id,
+                    "barcode_entity": BARCODE_HELPER,
+                    "notify_device": "phone",
+                    **extra,
+                },
+            }
+        },
+    )
+    inputs.validate()
+    config = _notify_as_service(inputs.async_substitute())
+    assert await async_setup_component(hass, "automation", {"automation": config})
+    await hass.async_block_till_done()
+    return notifications
+
+
+async def _set_barcode(hass: HomeAssistant, barcode: str) -> None:
+    await hass.services.async_call(
+        "input_text",
+        "set_value",
+        {ATTR_ENTITY_ID: BARCODE_HELPER, "value": barcode},
+        blocking=True,
+    )
+
+
+async def test_scan_barcode_from_helper(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_jumbo: MagicMock
+) -> None:
+    """Test that a barcode in the helper goes into the basket and empties the helper."""
+    notifications = await _setup_barcode_automation(hass, mock_config_entry)
+
+    await _set_barcode(hass, "8718452066810")
+    [notification] = await notifications.wait_for(1)
+
+    mock_jumbo.get_product_by_barcode.assert_awaited_once_with("8718452066810")
+    mock_jumbo.update_basket_line.assert_awaited_once_with("line-1", 3)
+    assert notification["title"] == "Added to your Jumbo basket"
+    assert notification["message"] == (
+        "1x Jumbo Houdbare Halfvolle Melk Voordeelverpakking 6 x 1 L (12 in basket)"
+    )
+    assert notification["data"]["image"] == "https://example.com/305425PAK.png"
+    assert hass.states.get(BARCODE_HELPER).state == ""
+
+
+async def test_scan_barcode_tag(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_jumbo: MagicMock
+) -> None:
+    """Test that a tag with a barcode as ID goes on the shopping list of the app."""
+    notifications = await _setup_barcode_automation(hass, mock_config_entry, to="list")
+
+    hass.bus.async_fire("tag_scanned", {"tag_id": TAG_ID, "device_id": None})
+    hass.bus.async_fire("tag_scanned", {"tag_id": "87654321", "device_id": None})
+    [notification] = await notifications.wait_for(1)
+
+    mock_jumbo.get_product_by_barcode.assert_awaited_once_with("87654321")
+    mock_jumbo.add_shopping_list_item.assert_awaited_once_with(sku="305425PAK")
+    assert notification["title"] == "Added to your Jumbo shopping list"
+    assert notification["message"] == (
+        "1x Jumbo Houdbare Halfvolle Melk Voordeelverpakking 6 x 1 L"
+    )
+
+
+async def test_scan_barcode_tags_off(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_jumbo: MagicMock
+) -> None:
+    """Test that tags are ignored when the blueprint should not use them."""
+    notifications = await _setup_barcode_automation(
+        hass, mock_config_entry, use_tags=False
+    )
+
+    hass.bus.async_fire("tag_scanned", {"tag_id": "87654321", "device_id": None})
+    await hass.async_block_till_done()
+
+    mock_jumbo.get_product_by_barcode.assert_not_awaited()
+    assert notifications.calls == []
+
+
+async def test_scan_barcode_to_todo(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_jumbo: MagicMock
+) -> None:
+    """Test that a scanned product goes on a to-do list with its quantity."""
+    notifications = await _setup_barcode_automation(
+        hass,
+        mock_config_entry,
+        to="todo",
+        todo_entity="todo.jumbo_shopping_list",
+        quantity=2,
+    )
+
+    await _set_barcode(hass, "8718452066810")
+    [notification] = await notifications.wait_for(1)
+
+    mock_jumbo.add_shopping_list_item.assert_awaited_once_with(
+        term="2x Jumbo Houdbare Halfvolle Melk Voordeelverpakking 6 x 1 L"
+    )
+    assert notification["title"] == "Added to your to-do list"
+
+
+async def test_scan_barcode_unknown(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_jumbo: MagicMock
+) -> None:
+    """Test the notification when Jumbo does not know the barcode."""
+    mock_jumbo.get_product_by_barcode.return_value = None
+    notifications = await _setup_barcode_automation(hass, mock_config_entry)
+
+    await _set_barcode(hass, "0000000000000")
+    [notification] = await notifications.wait_for(1)
+    await hass.async_block_till_done()
+
+    mock_jumbo.update_basket_line.assert_not_awaited()
+    assert notification["message"] == (
+        "Could not find or add the product with barcode 0000000000000."
+    )
     assert len(notifications.calls) == 1
 
 

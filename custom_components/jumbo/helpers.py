@@ -40,6 +40,7 @@ from .missing import MissingProducts
 from .restock import RestockPrediction, due
 
 SKU_PATTERN = re.compile(r"\d+[A-Z]{2,5}")
+BARCODE_PATTERN = re.compile(r"\d{8}|\d{12,14}")
 MAX_ALTERNATIVES = 5
 
 
@@ -107,10 +108,26 @@ def prefers_previously_bought(entry: JumboConfigEntry) -> bool:
     )
 
 
-async def async_find_product(client: Jumbo, terms: str) -> Product:
-    """Return the first product that can be ordered for a name or barcode."""
-    if (product := await client.find_product(terms)) is None:
-        raise _not_found(terms)
+async def async_get_product_by_barcode(
+    client: Jumbo, barcode: str, *, orderable: bool = False
+) -> Product:
+    """Return the product with a barcode; only one that can be ordered if asked."""
+    try:
+        product = await client.get_product_by_barcode(barcode)
+    except ValueError as err:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="invalid_barcode",
+            translation_placeholders={"barcode": barcode},
+        ) from err
+    if product is None:
+        raise _not_found(barcode)
+    if orderable and not is_available(product):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="product_not_orderable",
+            translation_placeholders={"product": product.title or barcode},
+        )
     return product
 
 
@@ -135,6 +152,12 @@ async def async_match_product(
 
 async def async_resolve_product(entry: JumboConfigEntry, text: str) -> ProductMatch:
     """Return the product for free text: a SKU, a barcode or a name."""
+    if BARCODE_PATTERN.fullmatch(text):
+        return ProductMatch(
+            product=await async_get_product_by_barcode(
+                entry.runtime_data.client, text, orderable=True
+            )
+        )
     if SKU_PATTERN.fullmatch(text) and (
         products := await entry.runtime_data.client.get_products([text])
     ):

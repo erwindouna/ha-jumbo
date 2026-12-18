@@ -45,7 +45,7 @@ from .conftest import CUSTOMER_ID, TOKENS
         ),
         pytest.param(
             {JumboServiceArgument.BARCODE: "8718452066810"},
-            "find_product",
+            "get_product_by_barcode",
             ("8718452066810",),
             "update_basket_line",
             ("line-1", 3),
@@ -233,7 +233,7 @@ async def test_add_product_invalid_input(
         ),
         pytest.param(
             {JumboServiceArgument.BARCODE: "0000000000000"},
-            "find_product",
+            "get_product_by_barcode",
             None,
             id="barcode",
         ),
@@ -401,7 +401,7 @@ async def test_get_product(
 ) -> None:
     """Test getting the details of a product by SKU or barcode."""
     await setup_integration(hass, mock_config_entry)
-    mock_jumbo.find_product.return_value.sku = "498518PAK"
+    mock_jumbo.get_product_by_barcode.return_value.sku = "498518PAK"
 
     response = await hass.services.async_call(
         DOMAIN,
@@ -412,7 +412,7 @@ async def test_get_product(
     )
 
     assert response == snapshot
-    assert mock_jumbo.find_product.await_count == barcode_lookups
+    assert mock_jumbo.get_product_by_barcode.await_count == barcode_lookups
     mock_jumbo.get_product.assert_awaited_once_with("498518PAK")
 
 
@@ -424,7 +424,7 @@ async def test_get_product(
         ),
         pytest.param(
             {JumboServiceArgument.BARCODE: "0000000000000"},
-            "find_product",
+            "get_product_by_barcode",
             None,
             id="barcode",
         ),

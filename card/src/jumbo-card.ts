@@ -165,7 +165,11 @@ export class JumboCard extends LitElement {
                   aria-labelledby="tab-basket"
                   ?hidden=${this.tab !== "basket"}
                 >
-                  <jumbo-basket-view .snapshot=${snapshot} .i18n=${i18n}></jumbo-basket-view>
+                  <jumbo-basket-view
+                    .snapshot=${snapshot}
+                    .api=${api}
+                    .i18n=${i18n}
+                  ></jumbo-basket-view>
                 </div>
                 <div
                   id="panel-earlier"

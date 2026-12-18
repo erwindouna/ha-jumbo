@@ -28,6 +28,8 @@ orders as sensors, actions for automations and a shop card for your dashboard.
 - Adds a dashboard card to search products (with images), browse what you bought before and your lists,
   and fill your basket. Tap a product for its details: price, ingredients, allergens and Nutri-Score.
   Put a whole list in your basket with one tap.
+- Scan the barcode of an empty package to put it in your basket, on the shopping list of the app or on
+  any to-do list.
 
 The integration never places an order. Checking out is done in the Jumbo app or on the website.
 
@@ -500,6 +502,7 @@ Every action needs the Jumbo account (`config_entry_id`) to use.
 | `jumbo.get_meal_plan` | Returns the planned `meals` from `start_date` (default today) to `end_date` (default six days later) as response data. |
 | `jumbo.add_meal_plan_to_basket` | Adds the products of the ingredients of all meals from `start_date` (default today) to `end_date` (default six days later) to the basket, the same product once with the quantities summed. Optional: `only_missing` and `skip_skus`, as for `jumbo.add_recipe_to_basket`. Optionally returns the `meals`, the `added`, `skipped` and `unavailable` products, the ingredients `without_product` and the meals whose recipe Jumbo no longer has (`recipes_not_found`). |
 | `jumbo.add_list_to_basket` | Adds all products of a product list to the basket, in the quantities of the list (1 for products the list gives no count for, such as weighed ones). Pass exactly one of `list_name` (the name as in the app; upper and lower case do not matter) or `list_id`. Products already in the basket get the list quantity on top. Products that cannot be ordered now are skipped. Optionally returns the `list` title, its `list_id` and the `added` (`sku`, `title`, `quantity`) and `skipped` (`sku`, `title`) products as response data. |
+| `jumbo.scan_product` | Looks up the product with `barcode` (EAN-13, EAN-8, UPC-A or GTIN-14; the number under the bars) and puts it where `to` says: `basket` (default), `list` (the shopping list of the Jumbo app) or `todo` (any to-do list, given as `todo_entity`; the item is the product title, with "2x" in front for a `quantity` above 1). `quantity` (default 1) counts for the basket and to-do lists; the shopping list of the app has no quantities. Products that cannot be ordered online only fail for the basket. Optionally returns the `product` (with its `ean`), where it went (`to`) and the `quantity` (for the basket: how many are in it now). |
 
 Example: add milk when you scan the empty carton.
 
@@ -673,6 +676,45 @@ and an Undo button, which works for 10 minutes (adjustable).
 The dashboard card has no scan button: the barcode scanner of the companion app only hands its result
 to Home Assistant's own dialogs, not to custom cards.
 
+### Scan a barcode
+
+[![Open your Home Assistant instance and show the blueprint import dialog with a specific blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Ferwindouna%2Fha-jumbo%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fjumbo%2Fscan_barcode.yaml)
+
+[`scan_barcode.yaml`](blueprints/automation/jumbo/scan_barcode.yaml) puts every product you scan in the
+basket, on the shopping list of the Jumbo app or on a to-do list (with `jumbo.scan_product`), and sends
+your phone a notification with the product name and image. The barcode comes from a text helper, which
+the blueprint empties after each scan so you can scan the same product twice, or from a tag whose ID is
+the barcode.
+
+1. Create a text helper (Settings > Devices & services > Helpers > Create helper > Text), for example
+   **Jumbo barcode**.
+2. Import the blueprint with the button above and create an automation from it.
+3. Get barcodes into the helper in one of these ways:
+   - **Barcode scanner on a wall tablet.** A USB or Bluetooth scanner types the code like a keyboard.
+     Put an entities card with the helper on the dashboard of the tablet, tap the field once and scan;
+     the scanner presses Enter, which sets the helper.
+   - **iPhone or iPad.** Make a shortcut in the Shortcuts app with the actions **Scan QR or Barcode**
+     and the Home Assistant action **Perform action** `input_text.set_value` (entity: the helper,
+     value: the scanned code). Put the shortcut on your home screen or start it with Siri.
+   - **NFC tags or printed QR codes.** Add a tag in Settings > Tags with the barcode as its tag ID
+     (for example `8711715880154`) and write it to an NFC sticker or print its QR code. Scanning it
+     with the companion app adds the product. Tags with other IDs are ignored, so they keep working for
+     the [Scan a tag](#scan-a-tag-to-add-a-product) blueprint and your other automations.
+
+The companion app has a barcode scanner of its own, but it only hands its result to Home Assistant's
+own dialogs (such as adding a Z-Wave device), not to automations, so it cannot fill the helper.
+
+Without the blueprint, call the action from any automation:
+
+```yaml
+action: jumbo.scan_product
+data:
+  config_entry_id: 01JXXXXXXXXXXXXXXXXXXXXXXX
+  barcode: "8711715880154"
+  to: todo
+  todo_entity: todo.shopping_list
+```
+
 ## Dashboard card
 
 ![Searching products in the card](docs/images/card-search.png)
@@ -706,13 +748,22 @@ If the card does not show after installing or updating, refresh your browser.
 The integration also adds a **Jumbo** page to the sidebar, for administrators. It has the card's
 search, previously bought, basket and product details on a full page, plus:
 
-- **Basket**: an **Empty basket** button that asks for confirmation first.
+- **Basket**: an **Empty basket** button that asks for confirmation first, a **Swap** button on
+  products that are unavailable (it lists the alternatives Jumbo suggests and puts the one you
+  choose in the basket with the same quantity, through `jumbo.swap_product`), and **Running out
+  soon**: the products you will probably need again within a week, from your online order history,
+  each with **Add** and one **Add all to basket** button.
 - **Orders**: your open and recent online orders with their status, delivery slot, total, the time
   you can still change an open order and, while an order is on its way, the expected arrival and the
   number of stops before yours. For the last delivered order it lists what was not delivered or
-  was replaced, with **Add missing to basket**.
-- **Lists**: your in-store shopping list (add, check off and remove items, through its to-do
-  entity) and your product lists, with **Add all to basket**.
+  was replaced, with **Add missing to basket**. With the [delivery slots](#delivery-slots) on, it
+  also shows the slots of the coming days per day, with the first free and the cheapest one.
+- **Lists**: your in-store shopping list, grouped by department in the order of the Jumbo catalog
+  (add, check off and remove items, through its to-do entity), and your product lists, with **Add
+  all to basket**.
+- **Recipes**: search the recipes of Jumbo, open one to see its ingredients with the products and
+  the steps, change the number of portions, and put the products in the basket, only those not in
+  it yet if you want (through `jumbo.add_recipe_to_basket`).
 - **Offers**: your personal offers from Jumbo.
 
 With more than one Jumbo account, pick the account at the top of the page. Turn the page off with

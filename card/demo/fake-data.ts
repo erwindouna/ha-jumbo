@@ -1,5 +1,9 @@
 import type {
+  DeliverySlots,
   Order,
+  Recipe,
+  RecipeSummary,
+  RestockSuggestion,
   Promotion,
   TodoItem,
   Basket,
@@ -570,8 +574,162 @@ export const PROMOTIONS: Promotion[] = [
 ];
 
 export const SHOPPING_LIST: TodoItem[] = [
-  { uid: "item-1", summary: "Bananas", status: "needs_action" },
-  { uid: "item-2", summary: "Coffee beans", status: "needs_action" },
-  { uid: "item-3", summary: "Kitchen roll", status: "needs_action" },
-  { uid: "item-4", summary: "Milk", status: "completed" },
+  {
+    uid: "item-1",
+    summary: "Bananen",
+    status: "needs_action",
+    description: "Aardappelen, groente en fruit",
+  },
+  {
+    uid: "item-5",
+    summary: "Komkommer",
+    status: "needs_action",
+    description: "Aardappelen, groente en fruit",
+  },
+  {
+    uid: "item-4",
+    summary: "Halfvolle melk",
+    status: "completed",
+    description: "Zuivel, boter en eieren",
+  },
+  {
+    uid: "item-2",
+    summary: "Koffiebonen medium roast",
+    status: "needs_action",
+    description: "Koffie en thee",
+  },
+  { uid: "item-3", summary: "Kitchen roll", status: "needs_action", description: null },
 ];
+
+const sku = (index: number): string => `DEMO${String(1001 + index)}`;
+
+export const RECIPES: RecipeSummary[] = [
+  {
+    id: "1001020",
+    title: "Spaghetti bolognese",
+    url: "https://www.jumbo.com/recepten/spaghetti-bolognese-1001020",
+    image: placeholderImage("round", "#c0392b"),
+    cooking_time: 30,
+    persons: 4,
+  },
+  {
+    id: "1001021",
+    title: "Tomatensoep met gehaktballetjes",
+    url: "https://www.jumbo.com/recepten/tomatensoep-1001021",
+    image: placeholderImage("jar", "#e67e22"),
+    cooking_time: 45,
+    persons: 4,
+  },
+  {
+    id: "1001022",
+    title: "Kip met rijst en komkommersalade",
+    url: "https://www.jumbo.com/recepten/kip-rijst-1001022",
+    image: placeholderImage("box", "#27ae60"),
+    cooking_time: 25,
+    persons: 2,
+  },
+];
+
+export function searchRecipes(query: string): RecipeSummary[] {
+  const needle = query.trim().toLowerCase();
+  return RECIPES.filter((recipe) => recipe.title.toLowerCase().includes(needle) || !needle);
+}
+
+/** An invented recipe whose product quantities scale with the portions. */
+export function recipeById(id: string, portions: number): Recipe | undefined {
+  const summary = RECIPES.find((recipe) => recipe.id === id);
+  if (!summary) {
+    return undefined;
+  }
+  const scale = (amount: number): number => Math.max(1, Math.round((amount * portions) / 4));
+  return {
+    ...summary,
+    description: "Een klassieker voor doordeweeks, klaar in een half uur.",
+    ingredients: [
+      {
+        name: "Spaghetti",
+        amount: `${String(scale(400))} g`,
+        quantity: scale(1),
+        product: productBySku(sku(18)) ?? null,
+      },
+      {
+        name: "Rundergehakt",
+        amount: `${String(scale(300))} g`,
+        quantity: scale(3),
+        product: productBySku(sku(16)) ?? null,
+      },
+      {
+        name: "Tomatensaus",
+        amount: "1 pot",
+        quantity: scale(1),
+        product: productBySku(sku(19)) ?? null,
+      },
+      {
+        name: "Trostomaten",
+        amount: "4 stuks",
+        quantity: 1,
+        product: productBySku(sku(15)) ?? null,
+      },
+      { name: "Kipfilet", amount: "200 g", quantity: 1, product: productBySku(sku(17)) ?? null },
+      { name: "Water", amount: "2 l", quantity: 1, product: null },
+    ],
+    instructions: [
+      "Kook de spaghetti volgens de aanwijzingen op de verpakking.",
+      "Bak het gehakt rul en voeg de tomatensaus en de gesneden tomaten toe.",
+      "Laat 10 minuten zachtjes koken en serveer met de spaghetti.",
+    ],
+  };
+}
+
+const isoDate = (offset: number): string => {
+  const day = new Date(Date.now() + offset * 86_400_000);
+  return `${String(day.getFullYear())}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+};
+
+export function restockSuggestions(): RestockSuggestion[] {
+  return [
+    [0, -1, 2],
+    [9, 1, 1],
+    [22, 3, 1],
+    [11, 5, 1],
+  ].map(([index = 0, offset = 0, quantity = 1]) => {
+    const product = PRODUCTS[index];
+    return {
+      sku: product?.sku ?? "",
+      title: product?.title ?? "",
+      image: product?.image ?? null,
+      last_bought: isoDate(offset - 12),
+      expected: isoDate(offset),
+      interval_days: 12,
+      purchases: 6,
+      quantity,
+      confidence: "high",
+      in_basket: false,
+    };
+  });
+}
+
+export function deliverySlots(): DeliverySlots {
+  const slots = [1, 2, 3].flatMap((offset) =>
+    [8, 10, 13, 17, 18, 19, 20].map((hour, index) => {
+      const start = new Date(Date.now() + offset * 86_400_000);
+      start.setHours(hour, 0, 0, 0);
+      const end = new Date(start.getTime() + (hour < 17 ? 2 : 1) * 3_600_000);
+      const cutoff = new Date(start.getTime() - 6 * 3_600_000);
+      return {
+        start: start.toISOString(),
+        end: end.toISOString(),
+        cutoff: cutoff.toISOString(),
+        price: hour >= 17 ? 5.95 : hour === 13 ? 2.95 : 3.95,
+        available: !(offset === 1 && index > 3),
+        tags: [],
+      };
+    }),
+  );
+  const open = slots.filter((slot) => slot.available);
+  const cheapest = open.reduce<(typeof open)[number] | null>(
+    (best, slot) => (best === null || slot.price < best.price ? slot : best),
+    null,
+  );
+  return { slots, next_available: open[0] ?? null, cheapest };
+}

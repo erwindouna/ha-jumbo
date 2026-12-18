@@ -1,16 +1,23 @@
 import type {
   AddListResult,
   AddMissingResult,
+  AddRecipeResult,
+  AddRestockResult,
   Basket,
   ConfigEntry,
+  DeliverySlots,
   HomeAssistant,
   Orders,
   PriceHistory,
+  Product,
   ProductDetail,
   ProductListPage,
   ProductListSummary,
   ProductPage,
   Promotion,
+  Recipe,
+  RecipePage,
+  RestockSuggestion,
   TodoItem,
   UnsubscribeFunc,
 } from "../types";
@@ -132,15 +139,8 @@ export class JumboApi {
   }
 
   /** Add all products of a list through the jumbo.add_list_to_basket action. */
-  async addListToBasket(listId: string): Promise<AddListResult> {
-    const result = await this.request<{ response: AddListResult }>({
-      type: "call_service",
-      domain: DOMAIN,
-      service: "add_list_to_basket",
-      service_data: { config_entry_id: this.entryId, list_id: listId },
-      return_response: true,
-    });
-    return result.response;
+  addListToBasket(listId: string): Promise<AddListResult> {
+    return this.action<AddListResult>("add_list_to_basket", { list_id: listId });
   }
 
   /** Remove everything from the basket through the jumbo.empty_basket action. */
@@ -163,14 +163,59 @@ export class JumboApi {
 
   /** Return the to-do entity of the in-store shopping list of this entry, if it is enabled. */
   shoppingListEntityId(): string | undefined {
-    const { entities = {}, devices = {} } = this.getHass();
-    return Object.values(entities).find(
-      (entity) =>
-        entity.platform === DOMAIN &&
-        entity.translation_key === "shopping_list" &&
-        !!entity.device_id &&
-        devices[entity.device_id]?.config_entries.includes(this.entryId),
-    )?.entity_id;
+    return this.entityId("shopping_list");
+  }
+
+  /** Whether the delivery slot sensors of this entry exist, which the options turn on. */
+  hasDeliverySlots(): boolean {
+    return this.entityId("next_delivery_slot") !== undefined;
+  }
+
+  deliverySlots(): Promise<DeliverySlots> {
+    return this.send<DeliverySlots>("jumbo/delivery_slots", {});
+  }
+
+  async restock(): Promise<RestockSuggestion[]> {
+    const result = await this.send<{ products: RestockSuggestion[] }>("jumbo/restock", {});
+    return result.products;
+  }
+
+  /** Add the products that run out soon and are not in the basket yet. */
+  addRestockToBasket(): Promise<AddRestockResult> {
+    return this.action<AddRestockResult>("get_restock_suggestions", { add_to_basket: true });
+  }
+
+  async alternatives(sku: string): Promise<Product[]> {
+    const result = await this.action<{ alternatives: Product[] }>("get_alternatives", { sku });
+    return result.alternatives;
+  }
+
+  /** Replace a product in the basket by another, with the same quantity. */
+  async swapProduct(sku: string, newSku: string): Promise<void> {
+    await this.action("swap_product", { sku, new_sku: newSku });
+  }
+
+  searchRecipes(query: string, offset = 0, limit = PAGE_SIZE): Promise<RecipePage> {
+    return this.send<RecipePage>("jumbo/recipe/search", { query, offset, limit });
+  }
+
+  recipe(recipeId: string, portions?: number): Promise<Recipe> {
+    return this.send<Recipe>("jumbo/recipe", {
+      recipe_id: recipeId,
+      ...(portions === undefined ? {} : { portions }),
+    });
+  }
+
+  addRecipeToBasket(
+    recipeId: string,
+    portions: number,
+    onlyMissing: boolean,
+  ): Promise<AddRecipeResult> {
+    return this.action<AddRecipeResult>("add_recipe_to_basket", {
+      recipe_id: recipeId,
+      portions,
+      only_missing: onlyMissing,
+    });
   }
 
   subscribeTodoItems(
@@ -201,15 +246,8 @@ export class JumboApi {
   }
 
   /** Add what the last order missed through the jumbo.add_missing_to_basket action. */
-  async addMissingToBasket(): Promise<AddMissingResult> {
-    const result = await this.request<{ response: AddMissingResult }>({
-      type: "call_service",
-      domain: DOMAIN,
-      service: "add_missing_to_basket",
-      service_data: { config_entry_id: this.entryId, include_substituted: false },
-      return_response: true,
-    });
-    return result.response;
+  addMissingToBasket(): Promise<AddMissingResult> {
+    return this.action<AddMissingResult>("add_missing_to_basket", { include_substituted: false });
   }
 
   async subscribeBasket(callback: (basket: Basket) => void): Promise<UnsubscribeFunc> {
@@ -230,6 +268,29 @@ export class JumboApi {
     const connection = this.getHass().connection;
     connection.addEventListener("ready", callback);
     return () => connection.removeEventListener("ready", callback);
+  }
+
+  private entityId(translationKey: string): string | undefined {
+    const { entities = {}, devices = {} } = this.getHass();
+    return Object.values(entities).find(
+      (entity) =>
+        entity.platform === DOMAIN &&
+        entity.translation_key === translationKey &&
+        !!entity.device_id &&
+        devices[entity.device_id]?.config_entries.includes(this.entryId),
+    )?.entity_id;
+  }
+
+  /** Call a Jumbo action of this entry and return its response. */
+  private async action<T>(service: string, data: Record<string, unknown>): Promise<T> {
+    const result = await this.request<{ response: T }>({
+      type: "call_service",
+      domain: DOMAIN,
+      service,
+      service_data: { config_entry_id: this.entryId, ...data },
+      return_response: true,
+    });
+    return result.response;
   }
 
   private async subscribe<T>(

@@ -11,7 +11,12 @@ from aiojumbo import (
     ProductList,
     ProductListItem,
 )
-from homeassistant.const import ATTR_CONFIG_ENTRY_ID
+from homeassistant.components.todo import (
+    ATTR_ITEM,
+    DOMAIN as TODO_DOMAIN,
+    TodoServices,
+)
+from homeassistant.const import ATTR_CONFIG_ENTRY_ID, ATTR_ENTITY_ID
 from homeassistant.core import (
     HomeAssistant,
     ServiceCall,
@@ -28,8 +33,8 @@ from .const import DELIVERY_SLOTS_DAYS, DOMAIN, RESTOCK_DAYS_AHEAD
 from .coordinator import SPENDING_MONTHS, JumboConfigEntry
 from .helpers import (
     ProductMatch,
-    async_find_product,
     async_get_product,
+    async_get_product_by_barcode,
     async_get_product_detail,
     async_match_product,
     in_basket,
@@ -86,6 +91,7 @@ class JumboService(StrEnum):
     UNPLAN_MEAL = "unplan_meal"
     GET_MEAL_PLAN = "get_meal_plan"
     ADD_MEAL_PLAN_TO_BASKET = "add_meal_plan_to_basket"
+    SCAN_PRODUCT = "scan_product"
 
 
 class JumboServiceArgument(StrEnum):
@@ -114,6 +120,16 @@ class JumboServiceArgument(StrEnum):
     MEAL_ID = "meal_id"
     START_DATE = "start_date"
     END_DATE = "end_date"
+    TO = "to"
+    TODO_ENTITY = "todo_entity"
+
+
+class ScanTarget(StrEnum):
+    """Where a scanned product goes."""
+
+    BASKET = "basket"
+    LIST = "list"
+    TODO = "todo"
 
 
 ENTRY_SCHEMA = {probatio.Required(ATTR_CONFIG_ENTRY_ID): cv.string}
@@ -328,6 +344,22 @@ ADD_MEAL_PLAN_TO_BASKET_SCHEMA = probatio.Schema(
     }
 )
 
+SCAN_PRODUCT_SCHEMA = probatio.Schema(
+    {
+        **ENTRY_SCHEMA,
+        probatio.Required(JumboServiceArgument.BARCODE): cv.string,
+        probatio.Optional(JumboServiceArgument.TO, default=ScanTarget.BASKET): (
+            probatio.Coerce(ScanTarget)
+        ),
+        probatio.Optional(JumboServiceArgument.QUANTITY, default=1): probatio.All(
+            probatio.Coerce(int), probatio.Range(min=1, max=99)
+        ),
+        probatio.Optional(JumboServiceArgument.TODO_ENTITY): cv.entity_domain(
+            TODO_DOMAIN
+        ),
+    }
+)
+
 LIST_PAGE_SIZE = 50
 LISTS_PAGE_SIZE = 25
 LIST_QUANTITY_UNITS = {None, "pieces"}
@@ -361,8 +393,8 @@ async def _async_add_product(call: ServiceCall) -> ServiceResponse:
             )
         else:
             match = ProductMatch(
-                product=await async_find_product(
-                    data.client, call.data[JumboServiceArgument.BARCODE]
+                product=await async_get_product_by_barcode(
+                    data.client, call.data[JumboServiceArgument.BARCODE], orderable=True
                 )
             )
         basket = await data.basket.async_add_product(
@@ -417,7 +449,7 @@ async def _async_get_product(call: ServiceCall) -> ServiceResponse:
             sku = call.data[JumboServiceArgument.SKU]
         else:
             barcode = call.data[JumboServiceArgument.BARCODE]
-            sku = (await async_find_product(client, barcode)).sku
+            sku = (await async_get_product_by_barcode(client, barcode)).sku
         product = await async_get_product_detail(client, sku)
     return product_detail_to_json(product)
 
@@ -566,7 +598,7 @@ async def _async_watch_product(call: ServiceCall) -> ServiceResponse:
                 client, call.data[JumboServiceArgument.SKU]
             )
         elif JumboServiceArgument.BARCODE in call.data:
-            product = await async_find_product(
+            product = await async_get_product_by_barcode(
                 client, call.data[JumboServiceArgument.BARCODE]
             )
         else:
@@ -607,7 +639,7 @@ async def _async_unwatch_product(call: ServiceCall) -> ServiceResponse:
     else:
         with jumbo_errors(call.hass, entry):
             sku = (
-                await async_find_product(
+                await async_get_product_by_barcode(
                     entry.runtime_data.client, call.data[JumboServiceArgument.BARCODE]
                 )
             ).sku
@@ -847,6 +879,47 @@ async def _async_add_meal_plan_to_basket(call: ServiceCall) -> ServiceResponse:
     return result.as_dict()
 
 
+async def _async_scan_product(call: ServiceCall) -> ServiceResponse:
+    entry = _entry(call)
+    data = entry.runtime_data
+    target = call.data[JumboServiceArgument.TO]
+    quantity = call.data[JumboServiceArgument.QUANTITY]
+    if target is ScanTarget.TODO and JumboServiceArgument.TODO_ENTITY not in call.data:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="todo_entity_missing"
+        )
+    with jumbo_errors(call.hass, entry):
+        product = await async_get_product_by_barcode(
+            data.client,
+            call.data[JumboServiceArgument.BARCODE],
+            orderable=target is ScanTarget.BASKET,
+        )
+        if target is ScanTarget.BASKET:
+            basket = await data.basket.async_add_product(product.sku, quantity)
+            line = basket.line_for_sku(product.sku)
+            quantity = int(line.quantity) if line else 0
+        elif target is ScanTarget.LIST:
+            await data.client.add_shopping_list_item(sku=product.sku)
+            await data.shopping_list.async_request_refresh()
+    if target is ScanTarget.TODO:
+        title = product.title or product.sku
+        await call.hass.services.async_call(
+            TODO_DOMAIN,
+            TodoServices.ADD_ITEM,
+            {
+                ATTR_ENTITY_ID: call.data[JumboServiceArgument.TODO_ENTITY],
+                ATTR_ITEM: f"{quantity}x {title}" if quantity > 1 else title,
+            },
+            blocking=True,
+            context=call.context,
+        )
+    return {
+        "product": {**product_to_json(product), "ean": product.ean},
+        "to": target.value,
+        "quantity": quantity,
+    }
+
+
 @callback
 async def _async_get_spending(call: ServiceCall) -> ServiceResponse:
     entry = _entry(call)
@@ -1000,5 +1073,12 @@ def async_setup_services(hass: HomeAssistant) -> None:
         JumboService.ADD_MEAL_PLAN_TO_BASKET,
         _async_add_meal_plan_to_basket,
         schema=ADD_MEAL_PLAN_TO_BASKET_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        JumboService.SCAN_PRODUCT,
+        _async_scan_product,
+        schema=SCAN_PRODUCT_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
     )
