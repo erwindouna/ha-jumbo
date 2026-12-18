@@ -503,6 +503,24 @@ were skipped because they cannot be ordered now.
 
 If the card does not show after installing or updating, refresh your browser.
 
+## Sidebar panel
+
+The integration also adds a **Jumbo** page to the sidebar, for administrators. It has the card's
+search, previously bought, basket and product details on a full page, plus:
+
+- **Basket**: an **Empty basket** button that asks for confirmation first.
+- **Orders**: your open and recent online orders with their status, delivery slot, total, the time
+  you can still change an open order and, while an order is on its way, the expected arrival and the
+  number of stops before yours. For the last delivered order it lists what was not delivered or
+  was replaced, with **Add missing to basket**.
+- **Lists**: your in-store shopping list (add, check off and remove items, through its to-do
+  entity) and your product lists, with **Add all to basket**.
+- **Offers**: your personal offers from Jumbo.
+
+With more than one Jumbo account, pick the account at the top of the page. Turn the page off with
+**Show Jumbo in the sidebar** in the options of the integration (**Settings** > **Devices &
+services** > **Jumbo** > **Configure**); it stays as long as one Jumbo account has it on.
+
 ## Diagnostics and problems
 
 Download the diagnostics of the integration from its page in **Settings** > **Devices & services**. Tokens,
@@ -527,7 +545,9 @@ uv run prek run --all-files
 ```
 
 The Python client is [aiojumbo](https://github.com/erwindouna/aiojumbo). The source of the card is in
-`card/`; its build writes `custom_components/jumbo/frontend/jumbo-card.js`.
+`card/`; its build writes the card bundle `custom_components/jumbo/frontend/jumbo-card.js` and the
+sidebar panel bundle `jumbo-panel.js` next to it. Both share the views of the card. `npm run demo`
+in `card/` serves a demo of the card and, at `/panel.html`, of the panel, with invented data.
 
 ## License
 

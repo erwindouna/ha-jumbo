@@ -1,5 +1,6 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { property } from "lit/decorators.js";
+import { defineElement } from "../define";
 import { repeat } from "lit/directives/repeat.js";
 import type { PagedState } from "../data/paged-loader";
 import { sharedStyles } from "../styles";
@@ -8,7 +9,7 @@ import type { I18n } from "./state";
 
 const SKELETONS = Array.from({ length: 8 }, (_, index) => index);
 
-@customElement("jumbo-product-grid")
+@defineElement("jumbo-product-grid")
 export class JumboProductGrid extends LitElement {
   @property({ attribute: false }) state!: PagedState;
 

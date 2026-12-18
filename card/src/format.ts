@@ -38,3 +38,49 @@ export function formatQuantity(quantity: number, language: string): string {
     return String(quantity);
   }
 }
+
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function dateFormatter(language: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = `${language}|${JSON.stringify(options)}`;
+  let formatter = dateFormatters.get(key);
+  if (!formatter) {
+    try {
+      formatter = new Intl.DateTimeFormat(language, options);
+    } catch {
+      formatter = new Intl.DateTimeFormat("en", options);
+    }
+    dateFormatters.set(key, formatter);
+  }
+  return formatter;
+}
+
+/** Parse an ISO 8601 time; undefined when it is missing or not a time. */
+export function parseTime(value: string | null | undefined): Date | undefined {
+  if (!value) {
+    return undefined;
+  }
+  const time = new Date(value);
+  return Number.isNaN(time.getTime()) ? undefined : time;
+}
+
+const DAY: Intl.DateTimeFormatOptions = { weekday: "short", day: "numeric", month: "short" };
+const TIME: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit" };
+
+export function formatDay(time: Date, language: string): string {
+  return dateFormatter(language, DAY).format(time);
+}
+
+export function formatTime(time: Date, language: string): string {
+  return dateFormatter(language, TIME).format(time);
+}
+
+export function formatDayTime(time: Date, language: string): string {
+  return `${formatDay(time, language)} ${formatTime(time, language)}`;
+}
+
+/** "Fri 20 Dec, 18:00 – 19:00" for a slot within a day. */
+export function formatSlot(start: Date, end: Date | undefined, language: string): string {
+  const from = `${formatDay(start, language)}, ${formatTime(start, language)}`;
+  return end ? `${from} – ${formatTime(end, language)}` : from;
+}

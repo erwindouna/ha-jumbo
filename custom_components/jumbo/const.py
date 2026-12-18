@@ -19,6 +19,8 @@ CONF_PREFER_PREVIOUSLY_BOUGHT = "prefer_previously_bought"
 DEFAULT_PREFER_PREVIOUSLY_BOUGHT = True
 CONF_SORT_BY_DEPARTMENT = "sort_by_department"
 DEFAULT_SORT_BY_DEPARTMENT = True
+CONF_SHOW_IN_SIDEBAR = "show_in_sidebar"
+DEFAULT_SHOW_IN_SIDEBAR = True
 
 
 class PricePoll(StrEnum):
