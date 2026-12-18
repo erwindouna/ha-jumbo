@@ -42,13 +42,15 @@
           "prefer_previously_bought": "Prefer products you bought before",
           "price_tracking": "Track prices",
           "price_poll": "Read prices",
-          "show_in_sidebar": "Show Jumbo in the sidebar"
+          "show_in_sidebar": "Show Jumbo in the sidebar",
+          "delivery_slots": "Watch delivery slots"
         },
         "data_description": {
           "prefer_previously_bought": "When you add a product by name, from the to-do list or an action, pick a product you bought before that matches the name, before searching all of Jumbo.",
           "price_tracking": "Read the prices of your watched products, the products in your basket and the products you bought before, keep their history and alert you when they get cheaper.",
           "price_poll": "How often the prices are read.",
-          "show_in_sidebar": "Adds a Jumbo page to the sidebar for administrators, to shop, follow orders and manage lists."
+          "show_in_sidebar": "Adds a Jumbo page to the sidebar for administrators, to shop, follow orders and manage lists.",
+          "delivery_slots": "Check every 30 minutes which home delivery slots are free, for the next available and the cheapest slot sensors. Off by default."
         }
       }
     }
@@ -246,6 +248,34 @@
       "running_out": {
         "name": "Products running out",
         "unit_of_measurement": "products"
+      },
+      "next_delivery_slot": {
+        "name": "Next available delivery slot",
+        "state_attributes": {
+          "end": {
+            "name": "End"
+          },
+          "cutoff": {
+            "name": "Order before"
+          },
+          "price": {
+            "name": "Price"
+          }
+        }
+      },
+      "cheapest_delivery_slot": {
+        "name": "Cheapest delivery slot",
+        "state_attributes": {
+          "end": {
+            "name": "End"
+          },
+          "cutoff": {
+            "name": "Order before"
+          },
+          "price": {
+            "name": "Price"
+          }
+        }
       }
     },
     "todo": {
@@ -514,6 +544,20 @@
         "add_to_basket": {
           "name": "Add to basket",
           "description": "Add the products that are not in the basket yet, in the quantity you usually buy. Products that cannot be ordered now are skipped."
+        }
+      }
+    },
+    "get_delivery_slots": {
+      "name": "Get delivery slots",
+      "description": "Returns the delivery slots of the coming days, with the next available and the cheapest one. Nothing is reserved.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo account",
+          "description": "The Jumbo account to use."
+        },
+        "days": {
+          "name": "Days ahead",
+          "description": "Return the slots that start within this many days."
         }
       }
     }

@@ -18,6 +18,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.jumbo.config_flow import CONF_REDIRECT, HELP_URL
 from custom_components.jumbo.const import (
+    CONF_DELIVERY_SLOTS,
     CONF_PREFER_PREVIOUSLY_BOUGHT,
     CONF_PRICE_POLL,
     CONF_PRICE_TRACKING,
@@ -270,6 +271,7 @@ async def test_options_flow(
         CONF_PRICE_TRACKING: True,
         CONF_PRICE_POLL: PricePoll.TWICE_DAILY,
         CONF_SHOW_IN_SIDEBAR: True,
+        CONF_DELIVERY_SLOTS: False,
     }
 
 
@@ -295,5 +297,6 @@ async def test_options_flow_price_tracking(
         CONF_PRICE_TRACKING: False,
         CONF_PRICE_POLL: PricePoll.DAILY,
         CONF_SHOW_IN_SIDEBAR: True,
+        CONF_DELIVERY_SLOTS: False,
     }
     mock_setup_entry.assert_awaited_once()

@@ -33,10 +33,12 @@ from homeassistant.helpers.selector import (
 import probatio
 
 from .const import (
+    CONF_DELIVERY_SLOTS,
     CONF_PREFER_PREVIOUSLY_BOUGHT,
     CONF_PRICE_POLL,
     CONF_PRICE_TRACKING,
     CONF_SHOW_IN_SIDEBAR,
+    DEFAULT_DELIVERY_SLOTS,
     DEFAULT_PREFER_PREVIOUSLY_BOUGHT,
     DEFAULT_PRICE_POLL,
     DEFAULT_PRICE_TRACKING,
@@ -68,6 +70,9 @@ OPTIONS_SCHEMA = probatio.Schema(
         ),
         probatio.Required(
             CONF_SHOW_IN_SIDEBAR, default=DEFAULT_SHOW_IN_SIDEBAR
+        ): BooleanSelector(),
+        probatio.Required(
+            CONF_DELIVERY_SLOTS, default=DEFAULT_DELIVERY_SLOTS
         ): BooleanSelector(),
     }
 )
@@ -187,7 +192,7 @@ class JumboOptionsFlow(OptionsFlowWithReload):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Let the user choose name matching, price tracking and the sidebar."""
+        """Let the user choose name matching, what is watched and the sidebar."""
         if user_input is not None:
             return self.async_create_entry(data=user_input)
         return self.async_show_form(

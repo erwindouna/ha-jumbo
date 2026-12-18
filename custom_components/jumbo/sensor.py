@@ -19,10 +19,11 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
 from homeassistant.util import dt as dt_util
 
-from .const import RESTOCK_DAYS_AHEAD
+from .const import DELIVERY_SLOTS_DAYS, RESTOCK_DAYS_AHEAD
 from .coordinator import (
     JumboBasketCoordinator,
     JumboConfigEntry,
+    JumboDeliverySlotsCoordinator,
     JumboOrders,
     JumboOrdersCoordinator,
     JumboRestockCoordinator,
@@ -32,6 +33,7 @@ from .coordinator import (
 from .entity import JumboEntity
 from .helpers import in_basket, restock_due, restock_suggestions
 from .prices import JumboPriceCoordinator, JumboPrices, point_to_json
+from .slots import DeliverySlot, cheapest, choosable
 
 PARALLEL_UPDATES = 0
 
@@ -208,6 +210,29 @@ RESTOCK_SENSOR = SensorEntityDescription(
     translation_key="running_out",
 )
 
+
+@dataclass(frozen=True, kw_only=True)
+class JumboDeliverySlotSensorEntityDescription(SensorEntityDescription):
+    """Describes a sensor of a delivery slot."""
+
+    slot_fn: Callable[[list[DeliverySlot]], DeliverySlot | None]
+
+
+DELIVERY_SLOT_SENSORS: tuple[JumboDeliverySlotSensorEntityDescription, ...] = (
+    JumboDeliverySlotSensorEntityDescription(
+        key="next_delivery_slot",
+        translation_key="next_delivery_slot",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        slot_fn=lambda slots: next(iter(slots), None),
+    ),
+    JumboDeliverySlotSensorEntityDescription(
+        key="cheapest_delivery_slot",
+        translation_key="cheapest_delivery_slot",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        slot_fn=cheapest,
+    ),
+)
+
 SPENDING_SENSORS: tuple[JumboSpendingSensorEntityDescription, ...] = (
     JumboSpendingSensorEntityDescription(
         key="spent_this_month",
@@ -253,6 +278,11 @@ async def async_setup_entry(
     )
     if data.prices is not None:
         async_add_entities([JumboDealsSensor(data.prices, DEALS)])
+    if data.delivery_slots is not None:
+        async_add_entities(
+            JumboDeliverySlotSensor(data.delivery_slots, description)
+            for description in DELIVERY_SLOT_SENSORS
+        )
 
 
 class JumboBasketSensor(JumboEntity[JumboBasketCoordinator], SensorEntity):
@@ -352,4 +382,33 @@ class JumboRestockSensor(JumboEntity[JumboRestockCoordinator], SensorEntity):
             "products": restock_suggestions(
                 self.coordinator.config_entry, RESTOCK_DAYS_AHEAD
             )
+        }
+
+
+class JumboDeliverySlotSensor(JumboEntity[JumboDeliverySlotsCoordinator], SensorEntity):
+    """A delivery slot that can be chosen within a week."""
+
+    entity_description: JumboDeliverySlotSensorEntityDescription
+
+    @property
+    def _slot(self) -> DeliverySlot | None:
+        return self.entity_description.slot_fn(
+            choosable(
+                self.coordinator.data or [], dt_util.utcnow(), DELIVERY_SLOTS_DAYS
+            )
+        )
+
+    @property
+    def native_value(self) -> datetime | None:
+        """Return when the slot starts."""
+        return slot.start if (slot := self._slot) else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the end, the deadline to order and the price of the slot."""
+        slot = self._slot
+        return {
+            "end": slot.end if slot else None,
+            "cutoff": slot.cutoff if slot else None,
+            "price": slot.price if slot else None,
         }
