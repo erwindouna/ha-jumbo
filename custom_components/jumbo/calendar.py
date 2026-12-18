@@ -161,8 +161,11 @@ class JumboDeliveryCalendar(JumboEntity[JumboOrdersCoordinator], CalendarEntity)
             if order is not None:
                 self._line_counts[order_id] = len(order.items)
 
-    def _text(self, key: str, **placeholders: str) -> str:
-        return self._texts.get(f"{TEXTS}.{key}", key).format(**placeholders)
+    def _text(self, key: str) -> str:
+        return self._texts.get(f"{TEXTS}.{key}", key)
+
+    def _line(self, key: str, value: str) -> str:
+        return f"{self._text(f'description.state.{key}')}: {value}"
 
     def _event(self, order: OrderSummary) -> CalendarEvent | None:
         reservation = order.reservation
@@ -181,22 +184,15 @@ class JumboDeliveryCalendar(JumboEntity[JumboOrdersCoordinator], CalendarEntity)
             if order.fulfilment_type is FulfilmentType.COLLECTION
             else "home_delivery"
         )
-        lines = [self._text("description.state.order_id", order_id=order.order_id)]
+        lines = [self._line("order_id", order.order_id)]
         if order.total_to_pay is not None:
-            lines.append(
-                self._text(
-                    "description.state.total", total=f"€ {order.total_to_pay.amount}"
-                )
-            )
+            lines.append(self._line("total", f"€ {order.total_to_pay.amount}"))
         if (count := self._line_counts.get(order.order_id)) is not None:
-            lines.append(self._text("description.state.lines", lines=str(count)))
+            lines.append(self._line("lines", str(count)))
         if order.status is not None:
             status = order.status.lower()
             lines.append(
-                self._text(
-                    "description.state.status",
-                    status=self._texts.get(f"{STATUSES}.{status}", status),
-                )
+                self._line("status", self._texts.get(f"{STATUSES}.{status}", status))
             )
         return CalendarEvent(
             start=event_start,

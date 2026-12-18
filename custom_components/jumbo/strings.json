@@ -68,10 +68,10 @@
           },
           "description": {
             "state": {
-              "order_id": "Order number: {order_id}",
-              "total": "Total: {total}",
-              "lines": "Products: {lines}",
-              "status": "Status: {status}"
+              "order_id": "Order number",
+              "total": "Total",
+              "lines": "Products",
+              "status": "Status"
             }
           }
         }
