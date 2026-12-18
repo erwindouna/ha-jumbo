@@ -38,11 +38,13 @@ from .const import (
     CONF_PRICE_POLL,
     CONF_PRICE_TRACKING,
     CONF_SHOW_IN_SIDEBAR,
+    CONF_SORT_BY_DEPARTMENT,
     DEFAULT_DELIVERY_SLOTS,
     DEFAULT_PREFER_PREVIOUSLY_BOUGHT,
     DEFAULT_PRICE_POLL,
     DEFAULT_PRICE_TRACKING,
     DEFAULT_SHOW_IN_SIDEBAR,
+    DEFAULT_SORT_BY_DEPARTMENT,
     DOMAIN,
     LOGGER,
     PricePoll,
@@ -58,6 +60,9 @@ OPTIONS_SCHEMA = probatio.Schema(
     {
         probatio.Required(
             CONF_PREFER_PREVIOUSLY_BOUGHT, default=DEFAULT_PREFER_PREVIOUSLY_BOUGHT
+        ): BooleanSelector(),
+        probatio.Required(
+            CONF_SORT_BY_DEPARTMENT, default=DEFAULT_SORT_BY_DEPARTMENT
         ): BooleanSelector(),
         probatio.Required(
             CONF_PRICE_TRACKING, default=DEFAULT_PRICE_TRACKING
@@ -192,7 +197,7 @@ class JumboOptionsFlow(OptionsFlowWithReload):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Let the user choose name matching, what is watched and the sidebar."""
+        """Let the user choose matching, sorting, what is watched and the sidebar."""
         if user_input is not None:
             return self.async_create_entry(data=user_input)
         return self.async_show_form(

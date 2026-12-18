@@ -40,6 +40,7 @@
         "title": "Jumbo-opties",
         "data": {
           "prefer_previously_bought": "Eerder gekochte producten voorrang geven",
+          "sort_by_department": "Boodschappenlijst sorteren op afdeling",
           "price_tracking": "Prijzen volgen",
           "price_poll": "Prijzen ophalen",
           "show_in_sidebar": "Jumbo in de zijbalk tonen",
@@ -50,6 +51,7 @@
           "price_tracking": "Haal de prijzen op van je gevolgde producten, de producten in je winkelmandje en de producten die je eerder kocht, bewaar hun geschiedenis en krijg een melding als ze goedkoper worden.",
           "price_poll": "Hoe vaak de prijzen worden opgehaald.",
           "show_in_sidebar": "Voegt een Jumbo-pagina toe aan de zijbalk voor beheerders, om te winkelen, bestellingen te volgen en lijstjes te beheren.",
+          "sort_by_department": "Toon de items van je boodschappenlijst voor in de winkel gegroepeerd op de afdelingen van de Jumbo-catalogus, met de afdeling onder elk product. Items zonder product, zoals vrije tekst, komen onderaan.",
           "delivery_slots": "Kijk elke 30 minuten welke bezorgmomenten vrij zijn, voor de sensoren van het eerstvolgende en het goedkoopste bezorgmoment. Staat standaard uit."
         }
       }

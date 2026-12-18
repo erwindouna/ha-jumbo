@@ -249,6 +249,14 @@ basket: nothing on it is ordered.
 
 Home Assistant never switches the Jumbo app between the shopping list and online ordering.
 
+The items are sorted by department, in the order of the Jumbo catalog (fruit and vegetables first,
+household and pets last), with the department below each product. Jumbo does not publish the layout of
+its stores, so this follows the catalog, not the aisles of your store. Free text items have no
+department and come last. Turn this off under **Settings > Devices & services > Jumbo > Configure**
+("Sort the shopping list by department") to keep the order of the app. The basket to-do list shows the
+department below each product too, and products in the websocket and action responses carry a
+`department`.
+
 ### The delivery calendar
 
 The **Deliveries** calendar shows an event for every slot of your online orders: the orders you can

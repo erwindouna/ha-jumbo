@@ -40,6 +40,7 @@
         "title": "Jumbo options",
         "data": {
           "prefer_previously_bought": "Prefer products you bought before",
+          "sort_by_department": "Sort the shopping list by department",
           "price_tracking": "Track prices",
           "price_poll": "Read prices",
           "show_in_sidebar": "Show Jumbo in the sidebar",
@@ -50,6 +51,7 @@
           "price_tracking": "Read the prices of your watched products, the products in your basket and the products you bought before, keep their history and alert you when they get cheaper.",
           "price_poll": "How often the prices are read.",
           "show_in_sidebar": "Adds a Jumbo page to the sidebar for administrators, to shop, follow orders and manage lists.",
+          "sort_by_department": "Show the items of the in-store shopping list grouped by the departments of the Jumbo catalog, with the department below each product. Items without a product, such as free text, come last.",
           "delivery_slots": "Check every 30 minutes which home delivery slots are free, for the next available and the cheapest slot sensors. Off by default."
         }
       }
