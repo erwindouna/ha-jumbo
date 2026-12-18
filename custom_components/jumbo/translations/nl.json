@@ -56,6 +56,27 @@
         "name": "Bestelling aan te passen"
       }
     },
+    "calendar": {
+      "deliveries": {
+        "name": "Bezorgingen",
+        "state_attributes": {
+          "message": {
+            "state": {
+              "home_delivery": "Jumbo bezorging",
+              "collection": "Jumbo ophalen"
+            }
+          },
+          "description": {
+            "state": {
+              "order_id": "Bestelnummer: {order_id}",
+              "total": "Totaal: {total}",
+              "lines": "Producten: {lines}",
+              "status": "Status: {status}"
+            }
+          }
+        }
+      }
+    },
     "event": {
       "order": {
         "name": "Bestelling",

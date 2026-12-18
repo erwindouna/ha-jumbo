@@ -18,6 +18,7 @@ orders as sensors, actions for automations and a shop card for your dashboard.
 - Tells you until when you can still change your order, with a blueprint that reminds you before the
   deadline.
 - Shows the date and total of your last order.
+- Puts your deliveries and pickups in a calendar: the orders to come and the ones you received.
 - Keeps track of what you spend on online orders, per day, for statistics graphs.
 - Adds a dashboard card to search products (with images), browse what you bought before and your lists,
   and fill your basket. Tap a product for its details: price, ingredients, allergens and Nutri-Score.
@@ -104,6 +105,7 @@ All entities belong to one service device named after the config entry.
 | Minimum order amount reached | Binary sensor | Whether the basket is large enough for home delivery. |
 | Order changeable | Binary sensor | Whether you can still change your first open order. Turns off at the deadline. |
 | Order changeable until | Sensor | The deadline to change your first open order. |
+| Deliveries | Calendar | The delivery or collection slots of your orders. |
 | Order | Event | Fires when an order moves to another stage, for example out for delivery or delivered. |
 | Next order status | Sensor | The status of your next order, for example open or ready for delivery. |
 | Next order delivery start | Sensor | The start of the delivery or collection slot. |
@@ -174,6 +176,18 @@ basket: nothing on it is ordered.
 - Delete an item to remove it from the list.
 
 Home Assistant never switches the Jumbo app between the shopping list and online ordering.
+
+### The delivery calendar
+
+The **Deliveries** calendar shows an event for every slot of your online orders: the orders you can
+still change, the orders that are being processed and the orders you received. Cancelled and rejected
+orders are left out. An event is called "Jumbo delivery" or "Jumbo pickup" and its description has the
+order number, the total, the number of products and the status. The calendar is on during the slot of
+your next order.
+
+The calendar uses the orders the integration already follows. When you look further back than the
+last five orders, it loads the older orders once, until the orders are updated again. The number of
+products takes a request per order and is left out when it cannot be loaded.
 
 ### The order event
 
