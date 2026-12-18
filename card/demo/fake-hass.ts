@@ -1,8 +1,11 @@
-import type { Basket, HomeAssistant, UnsubscribeFunc } from "../src/types";
+import type { Basket, HomeAssistant, TodoItem, UnsubscribeFunc } from "../src/types";
 import {
   buildBasket,
+  demoOrders,
   EARLIER_SKUS,
   LISTS,
+  PROMOTIONS,
+  SHOPPING_LIST,
   productBySku,
   productDetailBySku,
   searchProducts,
@@ -48,6 +51,64 @@ export function createFakeHass(options: FakeHassOptions = {}): HomeAssistant {
     Object.entries(scenario === "empty" ? {} : (options.basket ?? DEFAULT_BASKET)),
   );
   const subscribers = new Set<(basket: Basket) => void>();
+  let shoppingList: TodoItem[] =
+    scenario === "empty" ? [] : SHOPPING_LIST.map((item) => ({ ...item }));
+  const listSubscribers = new Set<(event: { items: TodoItem[] }) => void>();
+  const pushList = (): void => {
+    listSubscribers.forEach((subscriber) => subscriber({ items: shoppingList }));
+  };
+  let nextItem = 100;
+
+  const callService = (message: Message): unknown => {
+    const data = (message.service_data ?? {}) as Record<string, unknown>;
+    const key = `${String(message.domain)}.${String(message.service)}`;
+    switch (key) {
+      case "jumbo.empty_basket": {
+        quantities.clear();
+        const basket = buildBasket(quantities);
+        subscribers.forEach((subscriber) => subscriber(basket));
+        return {};
+      }
+      case "jumbo.add_list_to_basket": {
+        const list = LISTS.find((candidate) => candidate.id === data.list_id);
+        const added = (list?.skus ?? []).map((sku) => {
+          quantities.set(sku, (quantities.get(sku) ?? 0) + 1);
+          return { sku, title: productBySku(sku)?.title ?? null, quantity: 1 };
+        });
+        const basket = buildBasket(quantities);
+        subscribers.forEach((subscriber) => subscriber(basket));
+        return { response: { list: list?.title ?? null, added, skipped: [] } };
+      }
+      case "jumbo.add_missing_to_basket":
+        quantities.set("DEMO1001", (quantities.get("DEMO1001") ?? 0) + 2);
+        subscribers.forEach((subscriber) => subscriber(buildBasket(quantities)));
+        return {
+          response: {
+            order_id: "9100178",
+            added: [{ sku: "DEMO1001", title: "Halfvolle melk", quantity: 2 }],
+          },
+        };
+      case "todo.add_item":
+        shoppingList = [
+          ...shoppingList,
+          { uid: `item-${nextItem++}`, summary: String(data.item), status: "needs_action" },
+        ];
+        pushList();
+        return {};
+      case "todo.update_item":
+        shoppingList = shoppingList.map((item) =>
+          item.uid === data.item ? { ...item, status: data.status as TodoItem["status"] } : item,
+        );
+        pushList();
+        return {};
+      case "todo.remove_item":
+        shoppingList = shoppingList.filter((item) => item.uid !== data.item);
+        pushList();
+        return {};
+      default:
+        throw new WebsocketError("not_found", "Action not found.");
+    }
+  };
 
   const wait = <T>(result: () => T): Promise<T> =>
     new Promise((resolve, reject) => {
@@ -82,6 +143,36 @@ export function createFakeHass(options: FakeHassOptions = {}): HomeAssistant {
       ];
     }
     switch (message.type) {
+      case "call_service":
+        return callService(message);
+      case "jumbo/price_history": {
+        const product = productBySku(String(message.sku));
+        if (!product?.price) {
+          throw new WebsocketError("product_not_found", "Product not tracked");
+        }
+        const base = product.price / 100;
+        const history = Array.from({ length: 30 }, (_, index) => {
+          const day = new Date(Date.now() - (29 - index) * 86_400_000);
+          const promo = index % 9 > 6 ? Math.round(base * 80) / 100 : null;
+          const price = Math.round(base * (index < 12 ? 95 : 100)) / 100;
+          return {
+            date: day.toISOString().slice(0, 10),
+            price,
+            promo_price: promo,
+            effective: promo ?? price,
+          };
+        });
+        const effective = history.map((point) => point.effective);
+        return {
+          sku: product.sku,
+          current: history[history.length - 1],
+          lowest: Math.min(...effective),
+          highest: Math.max(...effective),
+          history,
+        };
+      }
+      case "jumbo/promotions":
+        return { promotions: scenario === "empty" ? [] : PROMOTIONS };
       case "jumbo/search": {
         const found = searchProducts(String(message.query)).map((product) => product.sku);
         // Small pages in the demo so that "load more" shows up.
@@ -135,10 +226,33 @@ export function createFakeHass(options: FakeHassOptions = {}): HomeAssistant {
   return {
     language,
     locale: { language },
+    entities: {
+      "todo.jumbo_shopping_list": {
+        entity_id: "todo.jumbo_shopping_list",
+        device_id: "demo-device",
+        platform: "jumbo",
+        translation_key: "shopping_list",
+      },
+    },
+    devices: { "demo-device": { id: "demo-device", config_entries: ["demo-entry"] } },
     connection: {
       sendMessagePromise: <T>(message: Message) => wait(() => handle(message) as T),
       subscribeMessage: <T>(callback: (event: T) => void, message: Message) =>
         wait((): UnsubscribeFunc => {
+          if (message.type === "jumbo/orders/subscribe") {
+            setTimeout(() => {
+              callback({ orders: scenario === "empty" ? [] : demoOrders() } as T);
+            }, 0);
+            return () => undefined;
+          }
+          if (message.type === "todo/item/subscribe") {
+            const subscriber = callback as unknown as (event: { items: TodoItem[] }) => void;
+            listSubscribers.add(subscriber);
+            setTimeout(() => subscriber({ items: shoppingList }), 0);
+            return () => {
+              listSubscribers.delete(subscriber);
+            };
+          }
           if (message.type !== "jumbo/basket/subscribe") {
             throw new WebsocketError("unknown_command", "Unknown command.");
           }

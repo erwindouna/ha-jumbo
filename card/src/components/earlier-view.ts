@@ -1,12 +1,13 @@
 import { css, html, LitElement, type PropertyValues, type TemplateResult } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { property } from "lit/decorators.js";
+import { defineElement } from "../define";
 import type { JumboApi } from "../data/api";
 import { PagedLoader } from "../data/paged-loader";
 import { sharedStyles } from "../styles";
 import "./product-grid";
 import { type I18n, renderError, renderState } from "./state";
 
-@customElement("jumbo-earlier-view")
+@defineElement("jumbo-earlier-view")
 export class JumboEarlierView extends LitElement {
   @property({ attribute: false }) api!: JumboApi;
 
