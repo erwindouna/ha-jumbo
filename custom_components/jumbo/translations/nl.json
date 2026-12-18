@@ -78,6 +78,12 @@
           },
           "status": {
             "name": "Status"
+          },
+          "missing_products": {
+            "name": "Niet geleverd"
+          },
+          "substituted_products": {
+            "name": "Vervangen"
           }
         }
       }
@@ -144,6 +150,18 @@
       },
       "spent_this_month": {
         "name": "Uitgegeven deze maand"
+      },
+      "last_order_missing_products": {
+        "name": "Ontbrekende producten laatste bestelling",
+        "unit_of_measurement": "producten",
+        "state_attributes": {
+          "missing_products": {
+            "name": "Niet geleverd"
+          },
+          "substituted_products": {
+            "name": "Vervangen"
+          }
+        }
       }
     },
     "todo": {
@@ -191,6 +209,12 @@
     },
     "shopping_list_item_too_long": {
       "message": "Een item op de boodschappenlijst mag maximaal 90 tekens lang zijn."
+    },
+    "no_delivered_order": {
+      "message": "Geen bezorgde of opgehaalde bestelling gevonden."
+    },
+    "nothing_missing": {
+      "message": "Er ontbrak niets aan je laatste bestelling."
     }
   },
   "services": {
@@ -303,6 +327,20 @@
         "list_id": {
           "name": "Lijst-ID",
           "description": "De ID van de Jumbo-productlijst. Gebruik dit of de lijstnaam."
+        }
+      }
+    },
+    "add_missing_to_basket": {
+      "name": "Ontbrekende producten in mandje",
+      "description": "Zet de producten die bij je laatste bestelling niet geleverd zijn in je mandje, in de aantallen die ontbraken. Geeft terug wat er is toegevoegd.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo-account",
+          "description": "Het Jumbo-account om te gebruiken."
+        },
+        "include_substituted": {
+          "name": "Ook vervangen producten",
+          "description": "Zet ook de producten die door iets anders vervangen zijn in je mandje."
         }
       }
     }

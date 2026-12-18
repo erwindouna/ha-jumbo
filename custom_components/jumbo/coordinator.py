@@ -51,6 +51,7 @@ from .const import (
     ORDERS_UPDATE_INTERVAL_PROCESSING,
     SHOPPING_LIST_UPDATE_INTERVAL,
 )
+from .missing import MissingProducts, missing_products
 
 ORDERS_LIMIT = 5
 UNFULFILLED_STATUSES = {OrderStatus.CANCELLED, OrderStatus.REJECTED}
@@ -110,6 +111,7 @@ class JumboOrders:
     editable_order: OrderSummary | None
     eta: OrderEta | None
     last_order: OrderSummary | None
+    last_order_missing: MissingProducts | None
     orders: tuple[OrderSummary, ...]
 
     @property
@@ -450,20 +452,37 @@ class JumboOrdersCoordinator(JumboCoordinator[JumboOrders]):
         else:
             self.update_interval = ORDERS_UPDATE_INTERVAL
 
+        last_order = next(
+            (
+                order
+                for order in closed_orders
+                if order.status not in UNFULFILLED_STATUSES
+            ),
+            None,
+        )
         return JumboOrders(
             next_order=next_order,
             editable_order=editable,
             eta=eta,
-            last_order=next(
-                (
-                    order
-                    for order in closed_orders
-                    if order.status not in UNFULFILLED_STATUSES
-                ),
-                None,
-            ),
+            last_order=last_order,
+            last_order_missing=await self._async_missing_products(last_order),
             orders=(*processing_orders, *open_orders, *closed_orders),
         )
+
+    async def _async_missing_products(
+        self, order: OrderSummary | None
+    ) -> MissingProducts | None:
+        """Return what was missing from a completed order, fetched once per order."""
+        if order is None or order.status is not OrderStatus.COMPLETED:
+            return None
+        if (
+            self.data is not None
+            and (known := self.data.last_order_missing) is not None
+            and known.order_id == order.order_id
+        ):
+            return known
+        details = await self.client.get_order(order.order_id)
+        return missing_products(details) if details else None
 
 
 def order_stage(order: OrderSummary) -> OrderStage | None:

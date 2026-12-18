@@ -82,3 +82,10 @@ add_list_to_basket:
       example: "3f1c2a4e-0000-0000-0000-000000000000"
       selector:
         text:
+add_missing_to_basket:
+  fields:
+    config_entry_id: *config_entry_id
+    include_substituted:
+      default: false
+      selector:
+        boolean:

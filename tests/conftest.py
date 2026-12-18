@@ -8,6 +8,7 @@ from aiojumbo import (
     Basket,
     CustomerProductLists,
     EarlierBoughtProducts,
+    Order,
     OrderEta,
     OrderPage,
     OrderStatusCategory,
@@ -103,6 +104,7 @@ def mock_jumbo(
     client.get_basket.return_value = Basket.from_dict(load_fixture("basket.json"))
     client.get_orders.side_effect = get_orders
     client.get_order_eta.return_value = OrderEta.from_dict(load_fixture("eta.json"))
+    client.get_order.return_value = Order.from_dict(load_fixture("order.json"))
     client.search.return_value = search
     client.find_product.return_value = search.products[0]
     client.get_products.return_value = [search.products[3]]
