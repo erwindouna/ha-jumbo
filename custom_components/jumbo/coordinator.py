@@ -52,6 +52,7 @@ from .const import (
     SHOPPING_LIST_UPDATE_INTERVAL,
 )
 from .missing import MissingProducts, missing_products
+from .slots import DeliverySlot, delivery_slots
 
 ORDERS_LIMIT = 5
 UNFULFILLED_STATUSES = {OrderStatus.CANCELLED, OrderStatus.REJECTED}
@@ -60,6 +61,7 @@ EARLIER_BOUGHT_PAGE_SIZE = 24
 EARLIER_BOUGHT_MAX_PAGES = 10
 
 SPENDING_UPDATE_INTERVAL = timedelta(hours=1)
+DELIVERY_SLOTS_UPDATE_INTERVAL = timedelta(minutes=30)
 SPENDING_PAGE_SIZE = 50
 SPENT_STATUSES = {OrderStatus.COMPLETED}
 # Jumbo delivers in the Netherlands; the dates of its orders are Dutch dates
@@ -144,6 +146,7 @@ class JumboData:
     orders: JumboOrdersCoordinator
     earlier_bought: JumboEarlierBoughtCoordinator
     shopping_list: JumboShoppingListCoordinator
+    delivery_slots: JumboDeliverySlotsCoordinator | None = None
 
 
 type JumboConfigEntry = ConfigEntry[JumboData]
@@ -574,3 +577,22 @@ class JumboShoppingListCoordinator(JumboCoordinator[ShoppingList]):
                 {product.sku: product.title for product in products}
             )
         return shopping_list
+
+
+class JumboDeliverySlotsCoordinator(JumboCoordinator[list[DeliverySlot]]):
+    """Coordinator for the delivery slots that can be chosen at checkout."""
+
+    def __init__(
+        self, hass: HomeAssistant, config_entry: JumboConfigEntry, client: Jumbo
+    ) -> None:
+        """Initialize the coordinator."""
+        super().__init__(
+            hass,
+            config_entry,
+            client,
+            name="delivery_slots",
+            update_interval=DELIVERY_SLOTS_UPDATE_INTERVAL,
+        )
+
+    async def _async_fetch(self) -> list[DeliverySlot]:
+        return delivery_slots(await self.client.get_delivery_periods())

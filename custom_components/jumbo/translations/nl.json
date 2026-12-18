@@ -39,10 +39,12 @@
       "init": {
         "title": "Jumbo-opties",
         "data": {
-          "prefer_previously_bought": "Eerder gekochte producten voorrang geven"
+          "prefer_previously_bought": "Eerder gekochte producten voorrang geven",
+          "delivery_slots": "Bezorgmomenten volgen"
         },
         "data_description": {
-          "prefer_previously_bought": "Als je een product op naam toevoegt, via de takenlijst of een actie, kies dan eerst een eerder gekocht product dat bij de naam past, voordat heel Jumbo wordt doorzocht."
+          "prefer_previously_bought": "Als je een product op naam toevoegt, via de takenlijst of een actie, kies dan eerst een eerder gekocht product dat bij de naam past, voordat heel Jumbo wordt doorzocht.",
+          "delivery_slots": "Kijk elke 30 minuten welke bezorgmomenten vrij zijn, voor de sensoren van het eerstvolgende en het goedkoopste bezorgmoment. Staat standaard uit."
         }
       }
     }
@@ -181,6 +183,34 @@
           },
           "substituted_products": {
             "name": "Vervangen"
+          }
+        }
+      },
+      "next_delivery_slot": {
+        "name": "Eerstvolgende vrije bezorgmoment",
+        "state_attributes": {
+          "end": {
+            "name": "Einde"
+          },
+          "cutoff": {
+            "name": "Bestellen voor"
+          },
+          "price": {
+            "name": "Prijs"
+          }
+        }
+      },
+      "cheapest_delivery_slot": {
+        "name": "Goedkoopste bezorgmoment",
+        "state_attributes": {
+          "end": {
+            "name": "Einde"
+          },
+          "cutoff": {
+            "name": "Bestellen voor"
+          },
+          "price": {
+            "name": "Prijs"
           }
         }
       }
@@ -362,6 +392,20 @@
         "include_substituted": {
           "name": "Ook vervangen producten",
           "description": "Zet ook de producten die door iets anders vervangen zijn in je mandje."
+        }
+      }
+    },
+    "get_delivery_slots": {
+      "name": "Bezorgmomenten ophalen",
+      "description": "Geeft de bezorgmomenten van de komende dagen, met het eerstvolgende vrije en het goedkoopste. Er wordt niets gereserveerd.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo-account",
+          "description": "Het Jumbo-account om te gebruiken."
+        },
+        "days": {
+          "name": "Dagen vooruit",
+          "description": "Geef de bezorgmomenten die binnen dit aantal dagen beginnen."
         }
       }
     }

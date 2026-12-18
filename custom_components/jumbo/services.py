@@ -20,9 +20,10 @@ from homeassistant.core import (
 )
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv, service
+from homeassistant.util import dt as dt_util
 import probatio
 
-from .const import DOMAIN
+from .const import DELIVERY_SLOTS_DAYS, DOMAIN
 from .coordinator import JumboConfigEntry
 from .helpers import (
     ProductMatch,
@@ -36,6 +37,7 @@ from .helpers import (
     product_to_json,
 )
 from .matching import is_available
+from .slots import delivery_slots, slots_response
 
 
 class JumboService(StrEnum):
@@ -48,6 +50,7 @@ class JumboService(StrEnum):
     GET_PRODUCT = "get_product"
     ADD_LIST_TO_BASKET = "add_list_to_basket"
     ADD_MISSING_TO_BASKET = "add_missing_to_basket"
+    GET_DELIVERY_SLOTS = "get_delivery_slots"
 
 
 class JumboServiceArgument(StrEnum):
@@ -63,6 +66,7 @@ class JumboServiceArgument(StrEnum):
     LIST_ID = "list_id"
     INCLUDE_SUBSTITUTED = "include_substituted"
     LIST_NAME = "list_name"
+    DAYS = "days"
 
 
 ENTRY_SCHEMA = {probatio.Required(ATTR_CONFIG_ENTRY_ID): cv.string}
@@ -136,6 +140,15 @@ ADD_MISSING_TO_BASKET_SCHEMA = probatio.Schema(
         probatio.Optional(
             JumboServiceArgument.INCLUDE_SUBSTITUTED, default=False
         ): cv.boolean,
+    }
+)
+
+GET_DELIVERY_SLOTS_SCHEMA = probatio.Schema(
+    {
+        **ENTRY_SCHEMA,
+        probatio.Optional(
+            JumboServiceArgument.DAYS, default=DELIVERY_SLOTS_DAYS
+        ): probatio.All(probatio.Coerce(int), probatio.Range(min=1, max=14)),
     }
 )
 
@@ -394,6 +407,15 @@ async def _async_add_missing_to_basket(call: ServiceCall) -> ServiceResponse:
     }
 
 
+async def _async_get_delivery_slots(call: ServiceCall) -> ServiceResponse:
+    entry = _entry(call)
+    with jumbo_errors(call.hass, entry):
+        days = await entry.runtime_data.client.get_delivery_periods()
+    return slots_response(
+        delivery_slots(days), dt_util.utcnow(), call.data[JumboServiceArgument.DAYS]
+    )
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the actions of the Jumbo integration."""
@@ -443,4 +465,11 @@ def async_setup_services(hass: HomeAssistant) -> None:
         _async_add_missing_to_basket,
         schema=ADD_MISSING_TO_BASKET_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        JumboService.GET_DELIVERY_SLOTS,
+        _async_get_delivery_slots,
+        schema=GET_DELIVERY_SLOTS_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
     )

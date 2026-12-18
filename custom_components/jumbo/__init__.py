@@ -9,11 +9,17 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 
 from .card import async_setup_card
-from .const import DOMAIN, EARLIER_BOUGHT_UPDATE_INTERVAL
+from .const import (
+    CONF_DELIVERY_SLOTS,
+    DEFAULT_DELIVERY_SLOTS,
+    DOMAIN,
+    EARLIER_BOUGHT_UPDATE_INTERVAL,
+)
 from .coordinator import (
     JumboBasketCoordinator,
     JumboConfigEntry,
     JumboData,
+    JumboDeliverySlotsCoordinator,
     JumboEarlierBoughtCoordinator,
     JumboOrdersCoordinator,
     JumboShoppingListCoordinator,
@@ -76,6 +82,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> boo
         )
     )
 
+    delivery_slots: JumboDeliverySlotsCoordinator | None = None
+    if entry.options.get(CONF_DELIVERY_SLOTS, DEFAULT_DELIVERY_SLOTS):
+        delivery_slots = JumboDeliverySlotsCoordinator(hass, entry, client)
+        # Not needed for the rest of the integration, so a failure does not stop it
+        await delivery_slots.async_refresh()
+
     entry.runtime_data = JumboData(
         client=client,
         basket=basket,
@@ -83,6 +95,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> boo
         orders=orders,
         earlier_bought=earlier_bought,
         shopping_list=shopping_list,
+        delivery_slots=delivery_slots,
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(async_register_llm_api(hass, entry))

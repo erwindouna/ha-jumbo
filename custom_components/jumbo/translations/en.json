@@ -39,10 +39,12 @@
       "init": {
         "title": "Jumbo options",
         "data": {
-          "prefer_previously_bought": "Prefer products you bought before"
+          "prefer_previously_bought": "Prefer products you bought before",
+          "delivery_slots": "Watch delivery slots"
         },
         "data_description": {
-          "prefer_previously_bought": "When you add a product by name, from the to-do list or an action, pick a product you bought before that matches the name, before searching all of Jumbo."
+          "prefer_previously_bought": "When you add a product by name, from the to-do list or an action, pick a product you bought before that matches the name, before searching all of Jumbo.",
+          "delivery_slots": "Check every 30 minutes which home delivery slots are free, for the next available and the cheapest slot sensors. Off by default."
         }
       }
     }
@@ -181,6 +183,34 @@
           },
           "substituted_products": {
             "name": "Substituted"
+          }
+        }
+      },
+      "next_delivery_slot": {
+        "name": "Next available delivery slot",
+        "state_attributes": {
+          "end": {
+            "name": "End"
+          },
+          "cutoff": {
+            "name": "Order before"
+          },
+          "price": {
+            "name": "Price"
+          }
+        }
+      },
+      "cheapest_delivery_slot": {
+        "name": "Cheapest delivery slot",
+        "state_attributes": {
+          "end": {
+            "name": "End"
+          },
+          "cutoff": {
+            "name": "Order before"
+          },
+          "price": {
+            "name": "Price"
           }
         }
       }
@@ -362,6 +392,20 @@
         "include_substituted": {
           "name": "Include substituted products",
           "description": "Also add the products that were replaced by something else."
+        }
+      }
+    },
+    "get_delivery_slots": {
+      "name": "Get delivery slots",
+      "description": "Returns the delivery slots of the coming days, with the next available and the cheapest one. Nothing is reserved.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo account",
+          "description": "The Jumbo account to use."
+        },
+        "days": {
+          "name": "Days ahead",
+          "description": "Return the slots that start within this many days."
         }
       }
     }
