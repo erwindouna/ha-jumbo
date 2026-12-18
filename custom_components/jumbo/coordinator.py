@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
 from functools import partial
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from aiojumbo import (
     Basket,
@@ -56,6 +56,9 @@ from .const import (
 )
 from .missing import MissingProducts, missing_products
 from .restock import Purchase, RestockPrediction, order_purchases, predict
+
+if TYPE_CHECKING:
+    from .prices import JumboPriceCoordinator
 
 ORDERS_LIMIT = 5
 UNFULFILLED_STATUSES = {OrderStatus.CANCELLED, OrderStatus.REJECTED}
@@ -159,6 +162,7 @@ class JumboData:
     earlier_bought: JumboEarlierBoughtCoordinator
     shopping_list: JumboShoppingListCoordinator
     restock: JumboRestockCoordinator
+    prices: JumboPriceCoordinator | None = None
 
 
 type JumboConfigEntry = ConfigEntry[JumboData]

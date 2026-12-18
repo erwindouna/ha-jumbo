@@ -9,7 +9,16 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.typing import ConfigType
 
 from .card import async_setup_card
-from .const import DOMAIN, EARLIER_BOUGHT_UPDATE_INTERVAL
+from .const import (
+    CONF_PRICE_POLL,
+    CONF_PRICE_TRACKING,
+    DEFAULT_PRICE_POLL,
+    DEFAULT_PRICE_TRACKING,
+    DOMAIN,
+    EARLIER_BOUGHT_UPDATE_INTERVAL,
+    PRICE_POLL_INTERVALS,
+    PricePoll,
+)
 from .coordinator import (
     JumboBasketCoordinator,
     JumboConfigEntry,
@@ -22,6 +31,7 @@ from .coordinator import (
     restock_store,
 )
 from .llm_api import async_register_llm_api
+from .prices import JumboPriceCoordinator, price_store
 from .services import async_setup_services
 from .websocket_api import async_setup_websocket_api
 
@@ -80,6 +90,23 @@ async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> boo
         )
     )
 
+    prices: JumboPriceCoordinator | None = None
+    if entry.options.get(CONF_PRICE_TRACKING, DEFAULT_PRICE_TRACKING):
+        prices = JumboPriceCoordinator(
+            hass,
+            entry,
+            client,
+            basket=basket,
+            earlier_bought=earlier_bought,
+            interval=PRICE_POLL_INTERVALS[
+                PricePoll(entry.options.get(CONF_PRICE_POLL, DEFAULT_PRICE_POLL))
+            ],
+        )
+        await prices.async_load()
+        # Price tracking is optional: a failed poll leaves the rest working and is
+        # tried again after an hour
+        await prices.async_refresh()
+
     entry.runtime_data = JumboData(
         client=client,
         basket=basket,
@@ -87,6 +114,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> boo
         orders=orders,
         earlier_bought=earlier_bought,
         shopping_list=shopping_list,
+        prices=prices,
         restock=restock,
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -100,5 +128,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> bo
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> None:
-    """Remove the products of the orders that were kept for the entry."""
+    """Remove what was kept for an entry; its statistics stay."""
+    await price_store(hass, entry.entry_id).async_remove()
     await restock_store(hass, entry.entry_id).async_remove()

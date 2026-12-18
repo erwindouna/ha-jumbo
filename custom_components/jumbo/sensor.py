@@ -31,6 +31,7 @@ from .coordinator import (
 )
 from .entity import JumboEntity
 from .helpers import in_basket, restock_due, restock_suggestions
+from .prices import JumboPriceCoordinator, JumboPrices, point_to_json
 
 PARALLEL_UPDATES = 0
 
@@ -219,6 +220,13 @@ SPENDING_SENSORS: tuple[JumboSpendingSensorEntityDescription, ...] = (
 )
 
 
+DEALS = SensorEntityDescription(
+    key="deals",
+    translation_key="deals",
+    state_class=SensorStateClass.MEASUREMENT,
+)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: JumboConfigEntry,
@@ -243,6 +251,8 @@ async def async_setup_entry(
             JumboRestockSensor(data.restock, RESTOCK_SENSOR),
         ]
     )
+    if data.prices is not None:
+        async_add_entities([JumboDealsSensor(data.prices, DEALS)])
 
 
 class JumboBasketSensor(JumboEntity[JumboBasketCoordinator], SensorEntity):
@@ -282,6 +292,34 @@ class JumboSpendingSensor(JumboEntity[JumboSpendingCoordinator], SensorEntity):
     def native_value(self) -> SensorValue:
         """Return the value of the sensor."""
         return self.entity_description.value_fn(self.coordinator.data)
+
+
+class JumboDealsSensor(JumboEntity[JumboPriceCoordinator], SensorEntity):
+    """The number of tracked products on promotion, with the list in an attribute."""
+
+    _unrecorded_attributes = frozenset({"deals"})
+
+    @property
+    def native_value(self) -> int:
+        """Return the number of deals."""
+        return len(self.coordinator.data.deals)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the deals."""
+        data: JumboPrices = self.coordinator.data
+        return {
+            "deals": [
+                {
+                    "sku": product.sku,
+                    "title": product.title,
+                    "image": product.image,
+                    "watched": product.sku in data.watched,
+                    **point_to_json(point),
+                }
+                for product, point in data.deals
+            ]
+        }
 
 
 class JumboRestockSensor(JumboEntity[JumboRestockCoordinator], SensorEntity):

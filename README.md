@@ -21,6 +21,8 @@ orders as sensors, actions for automations and a shop card for your dashboard.
   replaced, with an action to put the missing products back in your basket.
 - Puts your deliveries and pickups in a calendar: the orders to come and the ones you received.
 - Keeps track of what you spend on online orders, per day, for statistics graphs.
+- Tracks the prices of your products (the ones you watch, have in your basket or bought before), with
+  price history graphs, a deals sensor and alerts when a product gets cheaper or goes on promotion.
 - Adds a dashboard card to search products (with images), browse what you bought before and your lists,
   and fill your basket. Tap a product for its details: price, ingredients, allergens and Nutri-Score.
   Put a whole list in your basket with one tap.
@@ -119,6 +121,8 @@ All entities belong to one service device named after the config entry.
 | Last order total | Sensor | The amount of your last order, in euros. |
 | Missing products last order | Sensor | The number of products of your last delivered or collected order that were not delivered. The attributes list them, and the products that were replaced. |
 | Spent this month | Sensor | What your completed online orders of this month cost, in euros. |
+| Price alert | Event | Fires when a tracked product gets cheaper or goes on promotion. See [Price tracking](#price-tracking). |
+| Deals on your products | Sensor | The number of tracked products on promotion now, with the list in the `deals` attribute. |
 | Products running out | Sensor | The number of products you are expected to need within a week that are not in your basket yet. See [Running out](#running-out). |
 
 The next order is the order that is being processed or on its way; without one, it is the first order
@@ -143,6 +147,46 @@ as the statistic **Jumbo online orders** (`jumbo:spent_<Jumbo customer id>`). Sh
   add the same account again.
 - In-store purchases are not included.
 - The statistics need the recorder, which is on by default. Without it, only the sensor is available.
+
+### Price tracking
+
+The integration reads the prices of your products twice a day (or once a day, in the options), in one
+request for every 50 products:
+
+- the products you watch, with `jumbo.watch_product`;
+- the products in your basket;
+- the products you bought before (the 240 you bought most).
+
+Each price is imported into the long-term statistics as **`jumbo:price_<sku>`** (for example
+`jumbo:price_305425pak`), named after the product, in euros: the price you pay, with a fixed-price
+promotion taken into account. Show it with a **Statistics graph** card (statistic types mean, min or max).
+The statistics stay when you stop watching a product or remove the integration; delete them under
+**Developer tools > Statistics** if you want to. The integration also keeps the last 90 days of daily
+prices itself, for the alerts and `jumbo.get_price_history`; products that are no longer tracked are
+forgotten 90 days after their last price.
+
+The **Price alert** event entity fires once per product and poll:
+
+| Event type | Meaning |
+| --- | --- |
+| `promotion_started` | The product is in a new promotion: a lower price, or a deal such as "1+1 gratis" or "2 voor 2,99". |
+| `lowest_in_30_days` | The price is lower than every price of the last 30 days. Needs 30 days of history. |
+| `price_drop` | The price is lower than at the previous poll. |
+
+The event has the attributes `sku`, `title`, `image`, `old_price` and `new_price` (in euros, what you
+pay per piece), `regular_price`, `on_promotion`, `promotion` (the promotion text, such as "1+1 gratis"),
+`promotion_start`, `promotion_end` and `watched` (whether you watch the product). It does not fire for
+the first price of a product, nor for products that cannot be ordered. Multi-buy deals do not change the
+price per piece, so they only show as `promotion_started` and in the deals sensor.
+
+The **Deals on your products** sensor counts the tracked products that are on promotion now. Its `deals`
+attribute lists them with `sku`, `title`, `image`, `watched`, `price`, `promo_price`, `effective`,
+`promotion`, `promotion_start` and `promotion_end`; it is not recorded in the history.
+
+After a restart, the next poll waits until the interval since the previous one has passed. A failed poll
+is tried again after an hour. Products that Jumbo no longer knows are kept with `available: false` and
+`missing_since`. Turn price tracking off, or choose how often to poll, under **Settings > Devices &
+services > Jumbo > Configure**.
 
 ### Running out
 
@@ -295,8 +339,8 @@ The basket and the shopping list are read every 5 minutes. Orders are read every
 minutes while there is an order you can still change and every 5 minutes while an order is being processed.
 While an order is arriving (out for delivery, the expected arrival is near, or the delivery or collection
 slot has started) orders are read every minute. The products you bought before are read every 12 hours
-(the 240 you bought most). New completed orders are read for the running-out prediction every 6 hours.
-Changes you make through Home Assistant show at once.
+(the 240 you bought most). Prices are read every 12 or 24 hours. New completed orders are read for
+the running-out prediction every 6 hours. Changes you make through Home Assistant show at once.
 
 ## Actions
 
@@ -309,6 +353,9 @@ Every action needs the Jumbo account (`config_entry_id`) to use.
 | `jumbo.empty_basket` | Removes everything from the basket. |
 | `jumbo.search_products` | Searches for `query` and returns up to `limit` (default 10) products as response data. |
 | `jumbo.get_product` | Returns the details of a product as response data: price, image, ingredients, allergens (`contains`, `may_contain`), Nutri-Score, description, storage, origin and barcode. Pass exactly one of `sku` or `barcode`. |
+| `jumbo.watch_product` | Watches a product: its price is tracked and price alerts fire for it. Pass exactly one of `sku`, `barcode` or `name` (the best match, preferring products you bought before). Records the price at once and optionally returns the `product` and all `watched` SKUs. |
+| `jumbo.unwatch_product` | Stops watching a product, by `sku`, `barcode` or `name` (of a watched product). Its history and statistics are kept. |
+| `jumbo.get_price_history` | Returns the prices of the product with `sku` over the last `days` (default 30, at most 90) as response data: `current`, `lowest`, `highest` and the `history` per day (`date`, `price`, `promo_price`, `effective`, `promotion`), plus `watched`, `available` and its `statistic_id`. Without `sku`, returns all products with a price history, without the `history`. |
 | `jumbo.add_missing_to_basket` | Adds the products that were not delivered with your last order to the basket, in the quantities that were missing (1 for weighed products), on top of what is in the basket. With `include_substituted: true` the replaced products are added too. Optionally returns the `order_id` and the `added` products (`sku`, `title`, `quantity`) as response data. |
 | `jumbo.get_restock_suggestions` | Returns the products expected to run out within `days` (default 7) as `products`, the way the **Products running out** sensor lists them. With `add_to_basket: true` it also adds the ones that are not in the basket yet, in the quantity you usually buy, and returns them as `added`; products that cannot be ordered now are returned as `skipped`. |
 | `jumbo.add_list_to_basket` | Adds all products of a product list to the basket, in the quantities of the list (1 for products the list gives no count for, such as weighed ones). Pass exactly one of `list_name` (the name as in the app; upper and lower case do not matter) or `list_id`. Products already in the basket get the list quantity on top. Products that cannot be ordered now are skipped. Optionally returns the `list` title, its `list_id` and the `added` (`sku`, `title`, `quantity`) and `skipped` (`sku`, `title`) products as response data. |
@@ -352,6 +399,21 @@ actions:
     data:
       config_entry_id: 01JXXXXXXXXXXXXXXXXXXXXXXX
       list_name: Weekboodschappen
+```
+
+Example: watch coffee and ask for its prices of the last two weeks.
+
+```yaml
+- action: jumbo.watch_product
+  data:
+    config_entry_id: 01JXXXXXXXXXXXXXXXXXXXXXXX
+    name: koffiebonen
+- action: jumbo.get_price_history
+  data:
+    config_entry_id: 01JXXXXXXXXXXXXXXXXXXXXXXX
+    sku: 123456KG
+    days: 14
+  response_variable: prices
 ```
 
 Example: every Saturday, put what is running out in the basket and tell what was added.
@@ -420,6 +482,25 @@ data:
 To import it by hand, go to **Settings** > **Automations & scenes** > **Blueprints** > **Import blueprint**
 and paste `https://github.com/erwindouna/ha-jumbo/blob/main/blueprints/automation/jumbo/order_change_reminder.yaml`.
 
+### Price alert notification
+
+[![Import the blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Ferwindouna%2Fha-jumbo%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fjumbo%2Fprice_alert_notification.yaml)
+
+[`price_alert_notification.yaml`](blueprints/automation/jumbo/price_alert_notification.yaml) runs your
+actions when the **Price alert** event fires, by default only for the products you watch and for every
+kind of alert. Choose the event entity of your account and what to do. By default it creates a
+notification in Home Assistant. Available are `{{ title }}`, `{{ sku }}`, `{{ image }}`,
+`{{ old_price }}`, `{{ new_price }}`, `{{ promotion }}` and `{{ message }}`, a ready-made sentence:
+
+```yaml
+action: notify.mobile_app_your_phone
+data:
+  title: Jumbo
+  message: "{{ message }}"
+  data:
+    image: "{{ image }}"
+```
+
 ### Scan a tag to add a product
 
 [![Open your Home Assistant instance and show the blueprint import dialog with a specific blueprint pre-filled.](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Ferwindouna%2Fha-jumbo%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fjumbo%2Fscan_tag_add_product.yaml)
@@ -473,7 +554,8 @@ your customer number, addresses and order numbers are left out. Add them to an
 ## Removing the integration
 
 Remove the Jumbo entry in **Settings** > **Devices & services**, then remove the integration in the
-Marketplace (or HACS) and restart Home Assistant.
+Marketplace (or HACS) and restart Home Assistant. The price history the integration keeps itself is
+removed with the entry; the spending and price statistics stay in the recorder.
 
 ## Development
 
