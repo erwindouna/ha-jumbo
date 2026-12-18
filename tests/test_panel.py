@@ -74,29 +74,20 @@ async def test_panel_is_registered_and_removed(
 async def test_panel_option(
     hass: HomeAssistant, mock_config_entry: MockConfigEntry
 ) -> None:
-    """Test that the sidebar option adds and removes the panel without a reload."""
-    mock_config_entry.add_to_hass(hass)
-    hass.config_entries.async_update_entry(
-        mock_config_entry, options={CONF_SHOW_IN_SIDEBAR: False}
-    )
+    """Test that the sidebar option in the options flow adds and removes the panel."""
     await setup_integration(hass, mock_config_entry)
 
-    assert PANEL not in hass.data[DATA_PANELS]
+    for shown in (False, True):
+        result = await hass.config_entries.options.async_init(
+            mock_config_entry.entry_id
+        )
+        await hass.config_entries.options.async_configure(
+            result["flow_id"], {CONF_SHOW_IN_SIDEBAR: shown}
+        )
+        await hass.async_block_till_done()
 
-    hass.config_entries.async_update_entry(
-        mock_config_entry, options={CONF_SHOW_IN_SIDEBAR: True}
-    )
-    await hass.async_block_till_done()
-
-    assert PANEL in hass.data[DATA_PANELS]
-
-    hass.config_entries.async_update_entry(
-        mock_config_entry, options={CONF_SHOW_IN_SIDEBAR: False}
-    )
-    await hass.async_block_till_done()
-
-    assert PANEL not in hass.data[DATA_PANELS]
-    assert mock_config_entry.state is ConfigEntryState.LOADED
+        assert (PANEL in hass.data[DATA_PANELS]) is shown
+        assert mock_config_entry.state is ConfigEntryState.LOADED
 
 
 @pytest.mark.usefixtures("mock_jumbo")

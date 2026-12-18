@@ -210,7 +210,7 @@ wheels = [
 
 [[package]]
 name = "aiojumbo"
-version = "0.2.1"
+version = "0.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
@@ -218,9 +218,9 @@ dependencies = [
     { name = "orjson" },
     { name = "yarl" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a0/22/8cdabc87e150d32521c17dbf91e896e145a01898ae415b41a4fc21584f81/aiojumbo-0.2.1.tar.gz", hash = "sha256:5b0fa5adb2a4fac4d5d58e7300c30e4574d8ba52c6947fe5100035c1235ebae7", size = 36142, upload-time = "2026-12-18T06:25:17.282Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/00/61/185da81f9702e14ba57096eba73dea25a7ddd3ed1ba4037bf2a228816dae/aiojumbo-0.3.0.tar.gz", hash = "sha256:cf00aa153290e248b843a5f2b894694897098b1129f839423e1ba30673d3839b", size = 38898, upload-time = "2026-12-18T06:46:22.897Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/f0/a5/f2dfa0f8989871959bb1234de821ff9f7432168a0725fb8152fe1f64da1c/aiojumbo-0.2.1-py3-none-any.whl", hash = "sha256:9723935be9fd2f727aab57981ee2b6fd8158316d61faf42d1decf19d18f55eb9", size = 49185, upload-time = "2026-12-18T06:25:15.957Z" },
+    { url = "https://files.pythonhosted.org/packages/ef/16/08dd491392f16d5d388c1437076148391e9552e39b1e67a6f0d7c9760dbe/aiojumbo-0.3.0-py3-none-any.whl", hash = "sha256:565b8f1c98c575bc33670967ba62d5878a49fe98b2e6aa0a9f0fc56d04984dbe", size = 53325, upload-time = "2026-12-18T06:46:21.499Z" },
 ]
 
 [[package]]
@@ -1224,7 +1224,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "aiojumbo", specifier = "==0.2.1" }]
+requires-dist = [{ name = "aiojumbo", specifier = "==0.3.0" }]
 
 [package.metadata.requires-dev]
 dev = [

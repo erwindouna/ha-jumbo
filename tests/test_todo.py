@@ -261,7 +261,8 @@ async def test_shopping_list_product_titles(
 ) -> None:
     """Test that only products without a known title are looked up again."""
     await setup_integration(hass, mock_config_entry)
-    mock_jumbo.get_products.assert_awaited_once_with(["771364CAN", "999999ZZZ"])
+    # The price tracking reads products at setup too
+    mock_jumbo.get_products.assert_any_await(["771364CAN", "999999ZZZ"])
     mock_jumbo.get_products.reset_mock()
 
     freezer.tick(timedelta(minutes=5))
