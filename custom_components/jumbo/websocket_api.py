@@ -8,21 +8,24 @@ from aiojumbo import JumboAuthenticationError, JumboConnectionError, JumboError
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import VolDictType
 from homeassistant.util import dt as dt_util
 import probatio
 
 from .const import DELIVERY_SLOTS_DAYS, DOMAIN, RESTOCK_DAYS_AHEAD
-from .coordinator import JumboConfigEntry
+from .coordinator import SPENDING_MONTHS, JumboConfigEntry
 from .helpers import (
     basket_to_json,
+    monthly_budget,
     orders_to_json,
     product_detail_to_json,
     product_to_json,
     promotion_to_json,
     restock_suggestions,
 )
+from .meal_plan import meal_plan_period
 from .prices import HISTORY_DAYS, price_overview_to_json, product_prices_to_json
 from .recipes import recipe_summary_to_json, recipe_to_json
 from .slots import delivery_slots, slots_response
@@ -518,7 +521,104 @@ async def ws_recipe(
     connection.send_result(msg["id"], recipe_to_json(recipe))
 
 
+MEAL_PLAN_SCHEMA: VolDictType = {
+    probatio.Required("entry_id"): cv.string,
+    probatio.Optional("start_date"): cv.date,
+    probatio.Optional("end_date"): cv.date,
+}
+
+
 @callback
+def _async_meal_plan_sender(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> tuple[JumboConfigEntry, Callable[[], dict[str, Any]]] | None:
+    """Return the entry and how to read the meals of a command's period."""
+    if (entry := _async_get_entry(hass, connection, msg)) is None:
+        return None
+    try:
+        start, end = meal_plan_period(msg.get("start_date"), msg.get("end_date"))
+    except ServiceValidationError:
+        connection.send_error(msg["id"], ERR_INVALID, "The end is before the start")
+        return None
+    meal_plan = entry.runtime_data.meal_plan
+
+    def meals() -> dict[str, Any]:
+        return {
+            "start_date": start.isoformat(),
+            "end_date": end.isoformat(),
+            "meals": [meal.as_dict() for meal in meal_plan.between(start, end)],
+        }
+
+    return entry, meals
+
+
+@websocket_api.websocket_command(
+    {probatio.Required("type"): "jumbo/meal_plan", **MEAL_PLAN_SCHEMA}
+)
+@callback
+def ws_meal_plan(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return the meals planned in a period; by default the coming week."""
+    if (sender := _async_meal_plan_sender(hass, connection, msg)) is None:
+        return
+    connection.send_result(msg["id"], sender[1]())
+
+
+@websocket_api.websocket_command(
+    {probatio.Required("type"): "jumbo/meal_plan/subscribe", **MEAL_PLAN_SCHEMA}
+)
+@callback
+def ws_meal_plan_subscribe(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Send the meals planned in a period now and on every change."""
+    if (sender := _async_meal_plan_sender(hass, connection, msg)) is None:
+        return
+    entry, meals = sender
+
+    @callback
+    def send_meals() -> None:
+        connection.send_message(websocket_api.event_message(msg["id"], meals()))
+
+    connection.subscriptions[msg["id"]] = (
+        entry.runtime_data.meal_plan.async_add_listener(send_meals)
+    )
+    connection.send_result(msg["id"])
+    send_meals()
+
+
+@callback
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "jumbo/spending",
+        probatio.Required("entry_id"): cv.string,
+        probatio.Optional("months", default=6): probatio.All(
+            int, probatio.Range(min=1, max=SPENDING_MONTHS)
+        ),
+    }
+)
+@callback
+def ws_spending(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return what was spent per month and department, and the budget."""
+    if (entry := _async_get_entry(hass, connection, msg)) is None:
+        return
+    connection.send_result(
+        msg["id"],
+        entry.runtime_data.spending.data.to_json(msg["months"], monthly_budget(entry)),
+    )
+
+
 def async_setup_websocket_api(hass: HomeAssistant) -> None:
     """Register the websocket commands."""
     websocket_api.async_register_command(hass, ws_search)
@@ -536,3 +636,6 @@ def async_setup_websocket_api(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_delivery_slots)
     websocket_api.async_register_command(hass, ws_recipe_search)
     websocket_api.async_register_command(hass, ws_recipe)
+    websocket_api.async_register_command(hass, ws_spending)
+    websocket_api.async_register_command(hass, ws_meal_plan)
+    websocket_api.async_register_command(hass, ws_meal_plan_subscribe)

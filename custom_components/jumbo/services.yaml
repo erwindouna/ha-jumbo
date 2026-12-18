@@ -229,3 +229,72 @@ add_recipe_to_basket:
       selector:
         text:
           multiple: true
+get_spending:
+  fields:
+    config_entry_id: *config_entry_id
+    months:
+      default: 6
+      selector:
+        number:
+          min: 1
+          max: 12
+          mode: box
+plan_meal:
+  fields:
+    config_entry_id: *config_entry_id
+    date:
+      required: true
+      example: "2026-12-25"
+      selector:
+        date:
+    recipe_id:
+      example: "506082"
+      selector:
+        text:
+    url:
+      example: "https://www.jumbo.com/recepten/lasagne-met-courgette-en-ricotta-506082"
+      selector:
+        text:
+    query:
+      example: "lasagne"
+      selector:
+        text:
+    portions:
+      selector:
+        number:
+          min: 1
+          max: 20
+          mode: box
+unplan_meal:
+  fields:
+    config_entry_id: *config_entry_id
+    meal_id:
+      selector:
+        text:
+    date:
+      example: "2026-12-25"
+      selector:
+        date:
+get_meal_plan:
+  fields:
+    config_entry_id: *config_entry_id
+    start_date: &meal_plan_start_date
+      selector:
+        date:
+    end_date: &meal_plan_end_date
+      selector:
+        date:
+add_meal_plan_to_basket:
+  fields:
+    config_entry_id: *config_entry_id
+    start_date: *meal_plan_start_date
+    end_date: *meal_plan_end_date
+    only_missing:
+      default: false
+      selector:
+        boolean:
+    skip_skus:
+      example: "418264FLS"
+      selector:
+        text:
+          multiple: true

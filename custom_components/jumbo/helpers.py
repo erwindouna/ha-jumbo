@@ -3,6 +3,7 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from decimal import Decimal
 import re
 from typing import Any
 
@@ -26,7 +27,9 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.json import JsonValueType
 
 from .const import (
+    CONF_MONTHLY_BUDGET,
     CONF_PREFER_PREVIOUSLY_BOUGHT,
+    DEFAULT_MONTHLY_BUDGET,
     DEFAULT_PREFER_PREVIOUSLY_BOUGHT,
     DOMAIN,
     WEBSITE_URL,
@@ -323,3 +326,9 @@ def restock_suggestions(entry: JumboConfigEntry, days: int) -> list[JsonValueTyp
         prediction.to_json(in_basket=in_basket(entry, prediction.sku))
         for prediction in restock_due(entry, days)
     ]
+
+
+def monthly_budget(entry: JumboConfigEntry) -> Decimal | None:
+    """Return the monthly budget of an entry, or None when it has none."""
+    budget = entry.options.get(CONF_MONTHLY_BUDGET, DEFAULT_MONTHLY_BUDGET)
+    return Decimal(str(budget)) if budget else None
