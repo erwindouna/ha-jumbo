@@ -29,6 +29,7 @@ from .meal_plan import meal_plan_period
 from .prices import HISTORY_DAYS, price_overview_to_json, product_prices_to_json
 from .recipes import recipe_summary_to_json, recipe_to_json
 from .slots import delivery_slots, slots_response
+from .store import store_to_json
 
 ERR_AUTH_FAILED = "auth_failed"
 ERR_INVALID = "invalid"
@@ -36,6 +37,7 @@ ERR_NOT_FOUND = "not_found"
 ERR_PRICE_TRACKING_DISABLED = "price_tracking_disabled"
 ERR_PRODUCT_NOT_FOUND = "product_not_found"
 ERR_RECIPE_NOT_FOUND = "recipe_not_found"
+ERR_NO_STORE = "no_store"
 ERR_UNAVAILABLE = "unavailable"
 
 DEFAULT_PAGE_SIZE = 24
@@ -594,6 +596,30 @@ def ws_meal_plan_subscribe(
     send_meals()
 
 
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "jumbo/store",
+        probatio.Required("entry_id"): cv.string,
+    }
+)
+@callback
+def ws_store(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return the chosen store with its hours this week and its special hours."""
+    if (entry := _async_get_entry(hass, connection, msg)) is None:
+        return
+    if (store := entry.runtime_data.store) is None:
+        connection.send_error(msg["id"], ERR_NO_STORE, "No store chosen")
+        return
+    if not store.last_update_success:
+        connection.send_error(msg["id"], ERR_UNAVAILABLE, "Store could not be read")
+        return
+    connection.send_result(msg["id"], store_to_json(store.data, dt_util.now()))
+
+
 @callback
 @websocket_api.websocket_command(
     {
@@ -639,3 +665,4 @@ def async_setup_websocket_api(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_spending)
     websocket_api.async_register_command(hass, ws_meal_plan)
     websocket_api.async_register_command(hass, ws_meal_plan_subscribe)
+    websocket_api.async_register_command(hass, ws_store)

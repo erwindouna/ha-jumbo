@@ -21,8 +21,9 @@ from .coordinator import (
     JumboOrdersCoordinator,
     JumboSpendingCoordinator,
 )
-from .entity import JumboEntity
+from .entity import JumboEntity, JumboStoreEntity
 from .helpers import monthly_budget
+from .store import special_days, store_day_to_json, store_today
 
 PARALLEL_UPDATES = 0
 
@@ -48,6 +49,11 @@ OVER_BUDGET = BinarySensorEntityDescription(
     device_class=BinarySensorDeviceClass.PROBLEM,
 )
 
+STORE_OPEN = BinarySensorEntityDescription(
+    key="store_open",
+    translation_key="store_open",
+)
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -67,6 +73,8 @@ async def async_setup_entry(
         async_add_entities(
             [JumboOverBudgetBinarySensor(data.spending, OVER_BUDGET, budget)]
         )
+    if data.store is not None:
+        async_add_entities([JumboStoreOpenBinarySensor(data.store, STORE_OPEN)])
 
 
 class JumboMinimumOrderBinarySensor(
@@ -182,3 +190,25 @@ class JumboOverBudgetBinarySensor(
     def is_on(self) -> bool:
         """Return whether the monthly budget is exceeded."""
         return self.coordinator.data.this_month > self._budget
+
+
+class JumboStoreOpenBinarySensor(JumboStoreEntity, BinarySensorEntity):
+    """Whether the chosen store is open now."""
+
+    _unrecorded_attributes = frozenset({"special_hours"})
+
+    @property
+    def is_on(self) -> bool:
+        """Return whether the store is open now."""
+        return self.store_day.is_open_at(dt_util.now())
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the store and the days with other hours than usual."""
+        store = self.coordinator.data
+        return {
+            "store": store.name,
+            "special_hours": [
+                store_day_to_json(day) for day in special_days(store, store_today())
+            ],
+        }

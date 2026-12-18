@@ -7,6 +7,7 @@ from urllib.parse import unquote
 
 from aiojumbo import (
     AuthorizationRequest,
+    Jumbo,
     JumboAuthenticationError,
     JumboConnectionError,
     JumboError,
@@ -16,6 +17,7 @@ from aiojumbo import (
 )
 from homeassistant.config_entries import (
     ConfigEntry,
+    ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlowWithReload,
@@ -28,8 +30,10 @@ from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
+    SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
 )
@@ -43,6 +47,7 @@ from .const import (
     CONF_PRICE_TRACKING,
     CONF_SHOW_IN_SIDEBAR,
     CONF_SORT_BY_DEPARTMENT,
+    CONF_STORE,
     CONF_TRACK_FAVOURITES,
     DEFAULT_DELIVERY_SLOTS,
     DEFAULT_MONTHLY_BUDGET,
@@ -56,6 +61,7 @@ from .const import (
     LOGGER,
     PricePoll,
 )
+from .store import StoreChoices, async_store_choices, postal_code, store_label
 
 CONF_REDIRECT = "redirect"
 HELP_URL = "https://github.com/erwindouna/ha-jumbo#logging-in"
@@ -214,15 +220,123 @@ class JumboConfigFlow(ConfigFlow, domain=DOMAIN):
 class JumboOptionsFlow(OptionsFlowWithReload):
     """Handle the options of a Jumbo entry."""
 
+    _known: frozenset[str] = frozenset()
+
+    def _client(self) -> tuple[Jumbo, bool]:
+        """Return the client of the loaded entry, else one without a login."""
+        if self.config_entry.state is ConfigEntryState.LOADED:
+            return self.config_entry.runtime_data.client, True
+        return Jumbo(session=async_get_clientsession(self.hass)), False
+
+    async def _async_find_store(
+        self, client: Jumbo, chosen: str, known: frozenset[str], errors: dict[str, str]
+    ) -> str | None:
+        """Return the id of the store chosen by id or by its page on jumbo.com."""
+        if chosen in known:
+            return chosen
+        try:
+            store = await (
+                client.get_store_by_slug(chosen)
+                if "/" in chosen
+                else client.get_store(chosen)
+            )
+        except JumboConnectionError:
+            errors["base"] = "cannot_connect"
+            return None
+        except JumboError:
+            LOGGER.exception("Unexpected answer from Jumbo")
+            errors["base"] = "unknown"
+            return None
+        if store is None:
+            errors[CONF_STORE] = "store_not_found"
+            return None
+        return store.store_id
+
+    async def _async_near_postal_code(
+        self, client: Jumbo, found: tuple[str, int], errors: dict[str, str]
+    ) -> tuple[float, float] | None:
+        """Return the location of an address, to list the stores near it."""
+        try:
+            addresses = await client.search_address(*found)
+        except JumboConnectionError:
+            errors["base"] = "cannot_connect"
+            return None
+        except JumboError:
+            LOGGER.exception("Unexpected answer from Jumbo")
+            errors["base"] = "unknown"
+            return None
+        address = next(
+            (
+                address
+                for address in addresses
+                if address.latitude is not None and address.longitude is not None
+            ),
+            None,
+        )
+        if address is None:
+            errors[CONF_STORE] = "address_not_found"
+            return None
+        if TYPE_CHECKING:
+            assert address.latitude is not None
+            assert address.longitude is not None
+        return address.latitude, address.longitude
+
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Let the user choose matching, sorting, what is watched and the sidebar."""
+        """Let the user choose matching, sorting, what is watched and the store."""
+        errors: dict[str, str] = {}
+        client, logged_in = self._client()
+        current = self.config_entry.options.get(CONF_STORE)
+        location: tuple[float, float] | None = None
         if user_input is not None:
-            return self.async_create_entry(data=user_input)
+            options = {
+                key: value for key, value in user_input.items() if key != CONF_STORE
+            }
+            chosen = str(user_input.get(CONF_STORE, "")).strip()
+            if not chosen:
+                return self.async_create_entry(data=options)
+            if (found := postal_code(chosen)) is not None:
+                location = await self._async_near_postal_code(client, found, errors)
+            elif store_id := await self._async_find_store(
+                client, chosen, self._known, errors
+            ):
+                return self.async_create_entry(data={**options, CONF_STORE: store_id})
+        choices = await async_store_choices(
+            self.hass,
+            client,
+            current=current,
+            logged_in=logged_in,
+            latitude=location[0] if location else None,
+            longitude=location[1] if location else None,
+        )
+        self._known = frozenset(store.store_id for store in choices.stores)
+        values = dict(user_input or self.config_entry.options)
+        if location is not None:
+            values[CONF_STORE] = choices.stores[0].store_id if choices.stores else None
+        elif user_input is None:
+            values[CONF_STORE] = current or choices.suggested
         return self.async_show_form(
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(
-                OPTIONS_SCHEMA, self.config_entry.options
+                _options_schema(choices), values
             ),
+            errors=errors,
         )
+
+
+def _options_schema(choices: StoreChoices) -> probatio.Schema:
+    return OPTIONS_SCHEMA.extend(
+        {
+            probatio.Optional(CONF_STORE): SelectSelector(
+                SelectSelectorConfig(
+                    options=[
+                        SelectOptionDict(value=store.store_id, label=store_label(store))
+                        for store in choices.stores
+                    ],
+                    custom_value=True,
+                    mode=SelectSelectorMode.DROPDOWN,
+                )
+            )
+        }
+    )

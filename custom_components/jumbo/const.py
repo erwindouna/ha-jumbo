@@ -31,6 +31,8 @@ DELIVERY_SLOTS_DAYS = 7
 CONF_MONTHLY_BUDGET = "monthly_budget"
 DEFAULT_MONTHLY_BUDGET = 0
 
+CONF_STORE = "store"
+
 
 class PricePoll(StrEnum):
     """How often the prices of the tracked products are read."""

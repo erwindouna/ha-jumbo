@@ -13,6 +13,7 @@ from .const import (
     CONF_DELIVERY_SLOTS,
     CONF_PRICE_POLL,
     CONF_PRICE_TRACKING,
+    CONF_STORE,
     CONF_TRACK_FAVOURITES,
     DEFAULT_DELIVERY_SLOTS,
     DEFAULT_PRICE_POLL,
@@ -40,6 +41,7 @@ from .meal_plan import JumboMealPlan, meal_plan_store
 from .panel import async_setup_panel, async_update_panel
 from .prices import JumboPriceCoordinator, price_store
 from .services import async_setup_services
+from .store import JumboStoreCoordinator
 from .websocket_api import async_setup_websocket_api
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -134,6 +136,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> boo
         # Not needed for the rest of the integration, so a failure does not stop it
         await delivery_slots.async_refresh()
 
+    store: JumboStoreCoordinator | None = None
+    if store_id := entry.options.get(CONF_STORE):
+        store = JumboStoreCoordinator(hass, entry, client, store_id)
+        # Opening hours are extra: a failure leaves the rest working
+        await store.async_refresh()
+
     entry.runtime_data = JumboData(
         client=client,
         basket=basket,
@@ -145,6 +153,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> boo
         restock=restock,
         meal_plan=meal_plan,
         delivery_slots=delivery_slots,
+        store=store,
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(async_register_llm_api(hass, entry))
