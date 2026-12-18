@@ -211,6 +211,32 @@
           'currency': 'EUR',
         }),
       }),
+      'last_order_missing': dict({
+        'missing_products': list([
+          dict({
+            'quantity': 2,
+            'sku': '771364CAN',
+            'title': 'Jumbo Halfvolle Melk 2 L',
+            'unit': 'pieces',
+          }),
+        ]),
+        'substituted_products': list([
+          dict({
+            'quantity': 1,
+            'sku': '47868DSL',
+            'substituted_by': list([
+              dict({
+                'quantity': 1,
+                'sku': '498518PAK',
+                'title': 'Jumbo Verse Halfvolle Melk 1 L',
+                'unit': 'pieces',
+              }),
+            ]),
+            'title': 'Arla Bio Halfvolle Melk 1 L',
+            'unit': 'pieces',
+          }),
+        ]),
+      }),
       'next_order': dict({
         'creation_time': '2026-12-10T09:30:00.000Z',
         'customer_id': '**REDACTED**',

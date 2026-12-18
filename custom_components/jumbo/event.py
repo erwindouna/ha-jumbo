@@ -20,6 +20,8 @@ from .prices import (
 
 PARALLEL_UPDATES = 0
 
+DONE_STAGES = {OrderStage.DELIVERED, OrderStage.COLLECTED}
+
 ORDER = EventEntityDescription(
     key="order",
     translation_key="order",
@@ -59,18 +61,23 @@ class JumboOrderEvent(JumboEntity[JumboOrdersCoordinator], EventEntity):
 
     @callback
     def _handle_coordinator_update(self) -> None:
+        missing = self.coordinator.data.last_order_missing
         for order in self.coordinator.data.orders:
             stage = order_stage(order)
             if stage is None or self._stages.get(order.order_id) is stage:
                 continue
             self._stages[order.order_id] = stage
-            self._trigger_event(
-                stage,
-                {
-                    "order_id": order.order_id,
-                    "status": order.status.lower() if order.status else None,
-                },
-            )
+            data = {
+                "order_id": order.order_id,
+                "status": order.status.lower() if order.status else None,
+            }
+            if (
+                stage in DONE_STAGES
+                and missing is not None
+                and missing.order_id == order.order_id
+            ):
+                data.update(missing.as_dict())
+            self._trigger_event(stage, data)
             self.async_write_ha_state()
 
 

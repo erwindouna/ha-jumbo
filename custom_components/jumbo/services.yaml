@@ -126,3 +126,10 @@ get_price_history:
           min: 1
           max: 90
           mode: box
+add_missing_to_basket:
+  fields:
+    config_entry_id: *config_entry_id
+    include_substituted:
+      default: false
+      selector:
+        boolean:
