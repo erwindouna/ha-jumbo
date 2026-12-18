@@ -1,10 +1,11 @@
 import { css, html, LitElement, type TemplateResult } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
+import { defineElement } from "./define";
 import { DOMAIN } from "./data/api";
 import { createLocalize, hassLanguage } from "./i18n";
 import type { HomeAssistant, JumboCardConfig } from "./types";
 
-@customElement("jumbo-card-editor")
+@defineElement("jumbo-card-editor")
 export class JumboCardEditor extends LitElement {
   @property({ attribute: false }) hass?: HomeAssistant;
 

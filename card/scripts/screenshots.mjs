@@ -133,6 +133,53 @@ const SHOTS = [
   },
 ];
 
+const PANEL_SHOTS = [
+  {
+    name: "panel-shop",
+    page: "panel.html",
+    run: async (page) => {
+      await page.locator("jumbo-search-view input").fill("melk");
+      await page.locator("jumbo-search-view input").press("Enter");
+      await page.locator("jumbo-product-tile").first().waitFor();
+      await page.waitForTimeout(400);
+    },
+  },
+  {
+    name: "panel-basket",
+    page: "panel.html",
+    hash: "/basket",
+    run: async (page) => {
+      await page.locator("jumbo-basket-view .line").first().waitFor();
+      await page.locator("jumbo-panel .basket-actions .empty").click();
+    },
+  },
+  {
+    name: "panel-orders",
+    page: "panel.html",
+    hash: "/orders",
+    run: async (page) => {
+      await page.locator("jumbo-orders-view .order").first().waitFor();
+    },
+  },
+  {
+    name: "panel-lists",
+    page: "panel.html",
+    hash: "/lists",
+    run: async (page) => {
+      await page.locator("jumbo-shopping-list-view li").first().waitFor();
+      await page.locator("jumbo-lists-view .list").first().waitFor();
+    },
+  },
+  {
+    name: "panel-promotions",
+    page: "panel.html",
+    hash: "/promotions",
+    run: async (page) => {
+      await page.locator("jumbo-promotions-view .promotion").first().waitFor();
+    },
+  },
+];
+
 const executablePath = findChromium();
 if (!executablePath) {
   console.error("No Chromium found. Set CHROMIUM_PATH or run `npx playwright install chromium`.");
@@ -147,14 +194,17 @@ try {
   for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
     for (const theme of ["light", "dark"]) {
       const context = await browser.newContext({ viewport, deviceScaleFactor: 2 });
-      for (const shot of SHOTS) {
+      for (const shot of [...SHOTS, ...PANEL_SHOTS]) {
         if (only.length > 0 && !only.includes(shot.name)) {
           continue;
         }
         const page = await context.newPage();
         const lang = theme === "dark" ? "nl" : "en";
-        await page.goto(`${demo.url}?theme=${theme}&lang=${lang}&${shot.query ?? ""}`);
-        await page.locator("jumbo-card").waitFor();
+        const hash = shot.hash ? `#${shot.hash}` : "";
+        await page.goto(
+          `${demo.url}${shot.page ?? ""}?theme=${theme}&lang=${lang}&${shot.query ?? ""}${hash}`,
+        );
+        await page.locator(shot.page ? "jumbo-panel" : "jumbo-card").waitFor();
         await shot.run(page);
         const file = join(outDir, `${shot.name}-${viewportName}-${theme}.png`);
         await page.screenshot({ path: file });

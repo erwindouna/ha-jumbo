@@ -1,4 +1,13 @@
-import type { Basket, BasketLine, Product, ProductDetail, ProductListSummary } from "../src/types";
+import type {
+  Order,
+  Promotion,
+  TodoItem,
+  Basket,
+  BasketLine,
+  Product,
+  ProductDetail,
+  ProductListSummary,
+} from "../src/types";
 
 type Shape = "bottle" | "box" | "round" | "jar" | "loaf";
 
@@ -468,3 +477,101 @@ export function buildBasket(quantities: ReadonlyMap<string, number>): Basket {
     },
   };
 }
+
+const HOUR = 3_600_000;
+
+function at(dayOffset: number, hour: number): Date {
+  const time = new Date();
+  time.setDate(time.getDate() + dayOffset);
+  time.setHours(hour, 0, 0, 0);
+  return time;
+}
+
+/** Invented orders around today: one on its way, one open and two delivered. */
+export function demoOrders(): Order[] {
+  const now = new Date();
+  const today = at(0, now.getHours());
+  const order = (id: string, start: Date, overrides: Partial<Order> = {}): Order => ({
+    id,
+    status: "open",
+    stage: "open",
+    delivery_type: "home_delivery",
+    start: start.toISOString(),
+    end: new Date(start.getTime() + HOUR).toISOString(),
+    cutoff: new Date(start.getTime() - 20 * HOUR).toISOString(),
+    delivery_date: start.toISOString(),
+    total: "54.31",
+    currency: "EUR",
+    eta: null,
+    missing: null,
+    ...overrides,
+  });
+  return [
+    order("9100231", today, {
+      status: "ready_for_delivery",
+      stage: "out_for_delivery",
+      total: "87.45",
+      eta: {
+        state: "see_you_soon",
+        stops_ahead: 3,
+        start: new Date(today.getTime() + 10 * 60_000).toISOString(),
+        end: new Date(today.getTime() + 40 * 60_000).toISOString(),
+      },
+    }),
+    order("9100245", at(3, 18)),
+    order("9100178", at(-6, 10), {
+      status: "completed",
+      stage: "collected",
+      delivery_type: "collection",
+      total: "42.10",
+      missing: {
+        missing_products: [
+          { sku: "DEMO1001", title: "Halfvolle melk", quantity: 2, unit: "pieces" },
+        ],
+        substituted_products: [
+          {
+            sku: "DEMO1012",
+            title: "Bananen",
+            quantity: 1,
+            unit: "pieces",
+            substituted_by: [
+              { sku: "DEMO1013", title: "Biologische bananen", quantity: 1, unit: "pieces" },
+            ],
+          },
+        ],
+      },
+    }),
+    order("9100102", at(-13, 19), { status: "completed", stage: "delivered", total: "63.12" }),
+  ];
+}
+
+export const PROMOTIONS: Promotion[] = [
+  {
+    id: "demo-promo-1",
+    title: "10% off your next order",
+    description: "Spend 50 euros or more on groceries and get 10% off.",
+    start: at(-3, 0).toISOString(),
+    end: at(11, 23).toISOString(),
+  },
+  {
+    id: "demo-promo-2",
+    title: "Free delivery",
+    description: "Your next home delivery is on us.",
+    start: null,
+    end: at(6, 23).toISOString(),
+  },
+  {
+    id: "demo-promo-3",
+    title: "Double points on fruit",
+    description: null,
+    start: at(0, 0).toISOString(),
+    end: at(7, 23).toISOString(),
+  },
+];
+
+export const SHOPPING_LIST: TodoItem[] = [
+  { uid: "item-1", summary: "Bananas", status: "needs_action" },
+  { uid: "item-2", summary: "Coffee beans", status: "needs_action" },
+  { uid: "item-3", summary: "Kitchen roll", status: "needs_action" },
+  { uid: "item-4", summary: "Milk", status: "completed" },
+];
