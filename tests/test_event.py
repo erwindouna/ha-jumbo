@@ -1,10 +1,11 @@
 """Tests for the Jumbo events."""
 
 from datetime import timedelta
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from aiojumbo import (
     FulfilmentType,
+    Order,
     OrderPage,
     OrderStatus,
     OrderStatusCategory,
@@ -22,7 +23,7 @@ from pytest_homeassistant_custom_component.common import (
 )
 from syrupy.assertion import SnapshotAssertion
 
-from . import setup_integration
+from . import load_fixture, setup_integration
 
 ORDER_EVENT = "event.jumbo_order"
 PROCESSING_ORDER_ID = "1234560"
@@ -180,3 +181,33 @@ async def test_event_fires_once_per_stage(
     await _poll_orders(hass, freezer)
 
     assert hass.states.get(ORDER_EVENT).state == fired
+
+
+async def test_delivered_event_lists_missing_products(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_jumbo: MagicMock,
+    orders: dict[OrderStatusCategory, OrderPage],
+    freezer: FrozenDateTimeFactory,
+    snapshot: SnapshotAssertion,
+) -> None:
+    """Test that the delivered event lists what was missing, fetched once."""
+    await setup_integration(hass, mock_config_entry)
+    order = orders[OrderStatusCategory.PROCESSING].orders.pop()
+    order.status = OrderStatus.COMPLETED
+    orders[OrderStatusCategory.CLOSED].orders.insert(0, order)
+    mock_jumbo.get_order.return_value = Order.from_dict(
+        {**load_fixture("order.json"), "orderId": PROCESSING_ORDER_ID}
+    )
+    mock_jumbo.get_order.reset_mock()
+
+    await _poll_orders(hass, freezer)
+    await _poll_orders(hass, freezer)
+
+    state = hass.states.get(ORDER_EVENT)
+    assert state.attributes["event_type"] == "delivered"
+    assert {
+        key: state.attributes[key]
+        for key in ("order_id", "missing_products", "substituted_products")
+    } == snapshot
+    mock_jumbo.get_order.assert_awaited_once_with(PROCESSING_ORDER_ID)

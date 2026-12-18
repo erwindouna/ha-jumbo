@@ -51,6 +51,7 @@ from .const import (
     ORDERS_UPDATE_INTERVAL_PROCESSING,
     SHOPPING_LIST_UPDATE_INTERVAL,
 )
+from .missing import MissingProducts, missing_products
 
 ORDERS_LIMIT = 5
 UNFULFILLED_STATUSES = {OrderStatus.CANCELLED, OrderStatus.REJECTED}
@@ -110,7 +111,9 @@ class JumboOrders:
     editable_order: OrderSummary | None
     eta: OrderEta | None
     last_order: OrderSummary | None
+    last_order_missing: MissingProducts | None
     orders: tuple[OrderSummary, ...]
+    closed_orders: tuple[OrderSummary, ...]
 
     @property
     def editable_order_cutoff(self) -> datetime | None:
@@ -190,7 +193,7 @@ class JumboCoordinator[DataT](DataUpdateCoordinator[DataT]):
         raise NotImplementedError
 
 
-def _order_date(order: OrderSummary) -> date | None:
+def order_date(order: OrderSummary) -> date | None:
     """Return the Dutch date an order was delivered or collected on."""
     reservation = order.reservation
     value = order.delivery_date or (
@@ -233,7 +236,7 @@ class JumboSpendingCoordinator(JumboCoordinator[JumboSpending]):
                 OrderStatusCategory.CLOSED, offset=offset, limit=SPENDING_PAGE_SIZE
             )
             for order in page.orders:
-                day = _order_date(order)
+                day = order_date(order)
                 if (
                     day is not None
                     and (since is None or day >= since)
@@ -242,7 +245,7 @@ class JumboSpendingCoordinator(JumboCoordinator[JumboSpending]):
                 ):
                     spent[day] += order.total_to_pay.amount
             # Closed orders come newest first
-            oldest = _order_date(page.orders[-1]) if page.orders else None
+            oldest = order_date(page.orders[-1]) if page.orders else None
             if (
                 len(page.orders) < SPENDING_PAGE_SIZE
                 or page.has_next is False
@@ -450,20 +453,38 @@ class JumboOrdersCoordinator(JumboCoordinator[JumboOrders]):
         else:
             self.update_interval = ORDERS_UPDATE_INTERVAL
 
+        last_order = next(
+            (
+                order
+                for order in closed_orders
+                if order.status not in UNFULFILLED_STATUSES
+            ),
+            None,
+        )
         return JumboOrders(
             next_order=next_order,
             editable_order=editable,
             eta=eta,
-            last_order=next(
-                (
-                    order
-                    for order in closed_orders
-                    if order.status not in UNFULFILLED_STATUSES
-                ),
-                None,
-            ),
+            last_order=last_order,
+            last_order_missing=await self._async_missing_products(last_order),
             orders=(*processing_orders, *open_orders, *closed_orders),
+            closed_orders=tuple(closed_orders),
         )
+
+    async def _async_missing_products(
+        self, order: OrderSummary | None
+    ) -> MissingProducts | None:
+        """Return what was missing from a completed order, fetched once per order."""
+        if order is None or order.status is not OrderStatus.COMPLETED:
+            return None
+        if (
+            self.data is not None
+            and (known := self.data.last_order_missing) is not None
+            and known.order_id == order.order_id
+        ):
+            return known
+        details = await self.client.get_order(order.order_id)
+        return missing_products(details) if details else None
 
 
 def order_stage(order: OrderSummary) -> OrderStage | None:

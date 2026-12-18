@@ -58,6 +58,27 @@
         "name": "Bestelling aan te passen"
       }
     },
+    "calendar": {
+      "deliveries": {
+        "name": "Bezorgingen",
+        "state_attributes": {
+          "message": {
+            "state": {
+              "home_delivery": "Jumbo bezorging",
+              "collection": "Jumbo ophalen"
+            }
+          },
+          "description": {
+            "state": {
+              "order_id": "Bestelnummer",
+              "total": "Totaal",
+              "lines": "Producten",
+              "status": "Status"
+            }
+          }
+        }
+      }
+    },
     "event": {
       "order": {
         "name": "Bestelling",
@@ -80,6 +101,12 @@
           },
           "status": {
             "name": "Status"
+          },
+          "missing_products": {
+            "name": "Niet geleverd"
+          },
+          "substituted_products": {
+            "name": "Vervangen"
           }
         }
       }
@@ -146,6 +173,18 @@
       },
       "spent_this_month": {
         "name": "Uitgegeven deze maand"
+      },
+      "last_order_missing_products": {
+        "name": "Ontbrekende producten laatste bestelling",
+        "unit_of_measurement": "producten",
+        "state_attributes": {
+          "missing_products": {
+            "name": "Niet geleverd"
+          },
+          "substituted_products": {
+            "name": "Vervangen"
+          }
+        }
       }
     },
     "todo": {
@@ -179,6 +218,12 @@
     "list_not_found": {
       "message": "Geen productlijst gevonden met ID {list}."
     },
+    "list_name_not_found": {
+      "message": "Er is geen productlijst die {name} heet. Je lijsten: {lists}."
+    },
+    "list_name_ambiguous": {
+      "message": "Er zijn meerdere productlijsten die {name} heten. Gebruik dan de lijst-ID: {ids}."
+    },
     "list_nothing_to_add": {
       "message": "De lijst {list} heeft geen producten die je nu kunt bestellen."
     },
@@ -187,6 +232,12 @@
     },
     "shopping_list_item_too_long": {
       "message": "Een item op de boodschappenlijst mag maximaal 90 tekens lang zijn."
+    },
+    "no_delivered_order": {
+      "message": "Geen bezorgde of opgehaalde bestelling gevonden."
+    },
+    "nothing_missing": {
+      "message": "Er ontbrak niets aan je laatste bestelling."
     }
   },
   "services": {
@@ -292,9 +343,27 @@
           "name": "Jumbo-account",
           "description": "Het Jumbo-account om te gebruiken."
         },
+        "list_name": {
+          "name": "Lijstnaam",
+          "description": "De naam van de Jumbo-productlijst, zoals in de app. Hoofdletters maken niet uit. Gebruik dit of de lijst-ID."
+        },
         "list_id": {
           "name": "Lijst-ID",
-          "description": "De ID van de Jumbo-productlijst."
+          "description": "De ID van de Jumbo-productlijst. Gebruik dit of de lijstnaam."
+        }
+      }
+    },
+    "add_missing_to_basket": {
+      "name": "Ontbrekende producten in mandje",
+      "description": "Zet de producten die bij je laatste bestelling niet geleverd zijn in je mandje, in de aantallen die ontbraken. Geeft terug wat er is toegevoegd.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo-account",
+          "description": "Het Jumbo-account om te gebruiken."
+        },
+        "include_substituted": {
+          "name": "Ook vervangen producten",
+          "description": "Zet ook de producten die door iets anders vervangen zijn in je mandje."
         }
       }
     }

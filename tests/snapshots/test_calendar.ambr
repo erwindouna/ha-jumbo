@@ -1,0 +1,120 @@
+# serializer version: 1
+# name: test_calendar[calendar.jumbo_deliveries-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': <ANY>,
+    'device_class': None,
+    'device_id': <ANY>,
+    'disabled_by': None,
+    'domain': 'calendar',
+    'entity_category': None,
+    'entity_id': 'calendar.jumbo_deliveries',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Deliveries',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Deliveries',
+    'platform': 'jumbo',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'deliveries',
+    'unique_id': '12345_deliveries',
+    'unit_of_measurement': None,
+  })
+# ---
+# name: test_calendar[calendar.jumbo_deliveries-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <CalendarEntityStateAttribute.ALL_DAY: 'all_day'>: False,
+      <CalendarEntityStateAttribute.DESCRIPTION: 'description'>: '''
+        Order number: 1234560
+        Total: € 87.45
+        Status: Ready for delivery
+      ''',
+      <CalendarEntityStateAttribute.END_TIME: 'end_time'>: '2026-12-18 10:00:00',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Jumbo Deliveries',
+      <CalendarEntityStateAttribute.LOCATION: 'location'>: '',
+      <CalendarEntityStateAttribute.MESSAGE: 'message'>: 'Jumbo delivery',
+      <CalendarEntityStateAttribute.START_TIME: 'start_time'>: '2026-12-18 09:00:00',
+    }),
+    'context': <ANY>,
+    'entity_id': 'calendar.jumbo_deliveries',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'off',
+  })
+# ---
+# name: test_get_events
+  list([
+    dict({
+      'description': '''
+        Order number: 1234510
+        Total: € 42.50
+        Products: 2
+        Status: Completed
+      ''',
+      'end': '2026-12-01T10:00:00-08:00',
+      'start': '2026-12-01T09:00:00-08:00',
+      'summary': 'Jumbo delivery',
+    }),
+    dict({
+      'description': '''
+        Order number: 1234530
+        Total: € 42.50
+        Products: 2
+        Status: Completed
+      ''',
+      'end': '2026-12-08T10:00:00-08:00',
+      'start': '2026-12-08T09:00:00-08:00',
+      'summary': 'Jumbo delivery',
+    }),
+    dict({
+      'description': '''
+        Order number: 1234550
+        Total: € 42.50
+        Products: 2
+        Status: Completed
+      ''',
+      'end': '2026-12-15T10:00:00-08:00',
+      'start': '2026-12-15T09:00:00-08:00',
+      'summary': 'Jumbo pickup',
+    }),
+    dict({
+      'description': '''
+        Order number: 1234560
+        Total: € 87.45
+        Products: 2
+        Status: Ready for delivery
+      ''',
+      'end': '2026-12-18T10:00:00-08:00',
+      'start': '2026-12-18T09:00:00-08:00',
+      'summary': 'Jumbo delivery',
+    }),
+    dict({
+      'description': '''
+        Order number: 1234567
+        Total: € 54.31
+        Products: 2
+        Status: Open
+      ''',
+      'end': '2026-12-20T10:00:00-08:00',
+      'start': '2026-12-20T09:00:00-08:00',
+      'summary': 'Jumbo delivery',
+    }),
+  ])
+# ---
