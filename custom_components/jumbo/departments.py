@@ -6,7 +6,7 @@ from aiojumbo import Jumbo, JumboError
 
 from .const import LOGGER
 
-# The root categories in the order of the Jumbo catalog; Jumbo has no aisle layout of its stores
+# Root categories in catalog order; Jumbo publishes no aisle layout of its stores
 DEPARTMENTS = (
     "Aardappelen, groente en fruit",
     "Verse maaltijden en gemak",
@@ -34,7 +34,7 @@ _ORDER = {name: index for index, name in enumerate(DEPARTMENTS)}
 
 
 def department_sort_key(department: str | None) -> tuple[int, str]:
-    """Sort known departments in catalog order, then other departments by name, then items without one."""
+    """Sort known departments in catalog order, then others by name, then none."""
     if department is None:
         return (len(DEPARTMENTS) + 1, "")
     return (_ORDER.get(department, len(DEPARTMENTS)), department)
@@ -45,7 +45,8 @@ async def async_lookup_departments(
 ) -> None:
     """Add the departments of products that are not in `departments` yet.
 
-    Departments only sort and describe items, so a failed lookup is tried again on the next update.
+    Departments only sort and describe items, so a failed lookup is retried
+    on the next update.
     """
     if not (unknown := sorted(set(skus) - departments.keys())):
         return

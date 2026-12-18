@@ -25,6 +25,8 @@ from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     BooleanSelector,
+    SelectSelector,
+    SelectSelectorConfig,
     TextSelector,
     TextSelectorConfig,
 )
@@ -32,11 +34,16 @@ import probatio
 
 from .const import (
     CONF_PREFER_PREVIOUSLY_BOUGHT,
+    CONF_PRICE_POLL,
+    CONF_PRICE_TRACKING,
     CONF_SORT_BY_DEPARTMENT,
     DEFAULT_PREFER_PREVIOUSLY_BOUGHT,
+    DEFAULT_PRICE_POLL,
+    DEFAULT_PRICE_TRACKING,
     DEFAULT_SORT_BY_DEPARTMENT,
     DOMAIN,
     LOGGER,
+    PricePoll,
 )
 
 CONF_REDIRECT = "redirect"
@@ -53,6 +60,15 @@ OPTIONS_SCHEMA = probatio.Schema(
         probatio.Required(
             CONF_SORT_BY_DEPARTMENT, default=DEFAULT_SORT_BY_DEPARTMENT
         ): BooleanSelector(),
+        probatio.Required(
+            CONF_PRICE_TRACKING, default=DEFAULT_PRICE_TRACKING
+        ): BooleanSelector(),
+        probatio.Required(CONF_PRICE_POLL, default=DEFAULT_PRICE_POLL): SelectSelector(
+            SelectSelectorConfig(
+                options=[poll.value for poll in PricePoll],
+                translation_key=CONF_PRICE_POLL,
+            )
+        ),
     }
 )
 
@@ -171,7 +187,7 @@ class JumboOptionsFlow(OptionsFlowWithReload):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Let the user choose how names are matched and lists are sorted."""
+        """Let the user choose matching, sorting and price tracking."""
         if user_input is not None:
             return self.async_create_entry(data=user_input)
         return self.async_show_form(

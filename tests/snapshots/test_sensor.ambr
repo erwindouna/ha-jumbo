@@ -108,6 +108,62 @@
     'state': '10.69',
   })
 # ---
+# name: test_sensors[sensor.jumbo_deals_on_your_products-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': dict({
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+    }),
+    'config_entry_id': <ANY>,
+    'config_subentry_id': <ANY>,
+    'device_class': None,
+    'device_id': <ANY>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.jumbo_deals_on_your_products',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Deals on your products',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Deals on your products',
+    'platform': 'jumbo',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'deals',
+    'unique_id': '12345_deals',
+    'unit_of_measurement': 'products',
+  })
+# ---
+# name: test_sensors[sensor.jumbo_deals_on_your_products-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      'deals': list([
+      ]),
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Jumbo Deals on your products',
+      <SensorEntityCapabilityAttribute.STATE_CLASS: 'state_class'>: <SensorStateClass.MEASUREMENT: 'measurement'>,
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: 'products',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.jumbo_deals_on_your_products',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': '0',
+  })
+# ---
 # name: test_sensors[sensor.jumbo_last_order_date-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([
