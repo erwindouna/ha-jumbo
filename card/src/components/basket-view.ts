@@ -1,25 +1,53 @@
-import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import { property } from "lit/decorators.js";
+import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { property, state } from "lit/decorators.js";
 import { defineElement } from "../define";
 import { repeat } from "lit/directives/repeat.js";
+import { type JumboApi, type JumboError, toJumboError } from "../data/api";
 import type { BasketSnapshot } from "../data/basket-store";
 import { formatEuros, parseMoney } from "../format";
 import { icon } from "../icons";
 import { sharedStyles } from "../styles";
-import type { Basket, BasketLine, SetQuantityDetail } from "../types";
+import type { Basket, BasketLine, Product, SetQuantityDetail } from "../types";
 import { openProduct } from "./open-product";
 import { renderPrice, renderUnitPrice } from "./price";
 import "./product-image";
 import "./quantity-stepper";
-import { type I18n, renderState } from "./state";
+import { errorText, type I18n, renderState } from "./state";
 
 const SKELETONS = [0, 1, 2];
+const MAX_ALTERNATIVES = 5;
+
+/** The alternatives shown for an unavailable product in the basket. */
+interface SwapState {
+  sku: string;
+  alternatives: Product[] | undefined;
+  error: JumboError | undefined;
+  /** The SKU of the alternative that is being swapped in. */
+  swapping: string | undefined;
+}
 
 @defineElement("jumbo-basket-view")
 export class JumboBasketView extends LitElement {
   @property({ attribute: false }) snapshot!: BasketSnapshot;
 
   @property({ attribute: false }) i18n!: I18n;
+
+  /** Without an api the basket offers no alternatives for unavailable products. */
+  @property({ attribute: false }) api: JumboApi | undefined;
+
+  @state() private swap: SwapState | undefined;
+
+  private swapToken = 0;
+
+  protected willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("api") && changed.get("api") !== undefined) {
+      this.closeSwap();
+    }
+    const swap = this.swap;
+    if (swap && !this.snapshot.lines.some((line) => line.sku === swap.sku)) {
+      this.closeSwap();
+    }
+  }
 
   protected render(): TemplateResult {
     const { snapshot, i18n } = this;
@@ -48,7 +76,9 @@ export class JumboBasketView extends LitElement {
         ${repeat(
           snapshot.lines,
           (line) => line.id,
-          (line) => this.renderLine(line),
+          (line) =>
+            html`${this.renderLine(line)}
+            ${this.swap?.sku === line.sku ? this.renderSwap(this.swap, line) : nothing}`,
         )}
       </ul>
       <aside class="summary" aria-busy=${snapshot.pending ? "true" : "false"}>
@@ -87,6 +117,11 @@ export class JumboBasketView extends LitElement {
         </button>
         ${product?.subtitle ? html`<span class="subtitle">${product.subtitle}</span>` : nothing}
         ${
+          product?.available === false
+            ? html`<span class="unavailable">${i18n.localize("product.unavailable")}</span>`
+            : nothing
+        }
+        ${
           product
             ? html`<span class="prices"
                 >${renderPrice(product, i18n)} ${renderUnitPrice(product, i18n)}</span
@@ -95,6 +130,19 @@ export class JumboBasketView extends LitElement {
         }
       </div>
       <div class="actions">
+        ${
+          this.api && product?.available === false
+            ? html`<button
+                type="button"
+                class="button swap"
+                aria-expanded=${this.swap?.sku === line.sku ? "true" : "false"}
+                aria-label=${i18n.localize("swap.label", { title })}
+                @click=${() => this.toggleSwap(line.sku)}
+              >
+                ${icon("swap")}<span>${i18n.localize("swap.button")}</span>
+              </button>`
+            : nothing
+        }
         <jumbo-quantity-stepper
           .sku=${line.sku}
           .label=${title}
@@ -114,6 +162,137 @@ export class JumboBasketView extends LitElement {
         </button>
       </div>
     </li>`;
+  }
+
+  private renderSwap(swap: SwapState, line: BasketLine): TemplateResult {
+    const { i18n } = this;
+    const { localize } = i18n;
+    const title = line.product?.title ?? line.sku;
+    const error = swap.error
+      ? html`<p class="swap-note error" role="alert">
+          ${icon("alert")}<span>${errorText(localize, swap.error)}</span>
+        </p>`
+      : nothing;
+    let content: TemplateResult | typeof nothing;
+    if (swap.alternatives === undefined) {
+      content = swap.error
+        ? nothing
+        : html`<div class="skeleton swap-skeleton" aria-hidden="true"></div>`;
+    } else if (swap.alternatives.length === 0) {
+      content = html`<p class="swap-note">${localize("swap.none")}</p>`;
+    } else {
+      content = html`<ul class="alternatives">
+        ${swap.alternatives.map(
+          (alternative) =>
+            html`<li>
+              <jumbo-product-image
+                .src=${alternative.image}
+                .alt=${alternative.title}
+              ></jumbo-product-image>
+              <div class="text">
+                <span class="alt-title">${alternative.title}</span>
+                ${
+                  alternative.subtitle
+                    ? html`<span class="subtitle">${alternative.subtitle}</span>`
+                    : nothing
+                }
+                <span class="prices">${renderPrice(alternative, i18n)}</span>
+              </div>
+              <button
+                type="button"
+                class="button choose"
+                ?disabled=${swap.swapping !== undefined}
+                aria-label=${localize("swap.choose_label", {
+                  title: alternative.title,
+                  old: title,
+                })}
+                @click=${() => void this.swapTo(line.sku, alternative.sku)}
+              >
+                ${localize(swap.swapping === alternative.sku ? "swap.swapping" : "swap.choose")}
+              </button>
+            </li>`,
+        )}
+      </ul>`;
+    }
+    return html`<li class="swap-panel" aria-label=${localize("swap.title", { title })}>
+      <div class="swap-header">
+        <span>${localize("swap.title", { title })}</span>
+        <button
+          type="button"
+          class="close"
+          aria-label=${localize("swap.close")}
+          title=${localize("swap.close")}
+          @click=${this.closeSwap}
+        >
+          ${icon("close")}
+        </button>
+      </div>
+      ${error} ${content}
+    </li>`;
+  }
+
+  private toggleSwap(sku: string): void {
+    if (this.swap?.sku === sku) {
+      this.closeSwap();
+      return;
+    }
+    void this.loadAlternatives(sku);
+  }
+
+  private readonly closeSwap = (): void => {
+    this.swapToken++;
+    this.swap = undefined;
+  };
+
+  private async loadAlternatives(sku: string): Promise<void> {
+    const api = this.api;
+    if (!api) {
+      return;
+    }
+    const token = ++this.swapToken;
+    const pending: SwapState = {
+      sku,
+      alternatives: undefined,
+      error: undefined,
+      swapping: undefined,
+    };
+    this.swap = pending;
+    try {
+      const products = await api.alternatives(sku);
+      if (token === this.swapToken) {
+        this.swap = {
+          ...pending,
+          alternatives: products
+            .filter((product) => product.available !== false)
+            .slice(0, MAX_ALTERNATIVES),
+        };
+      }
+    } catch (err) {
+      if (token === this.swapToken) {
+        this.swap = { ...pending, error: toJumboError(err) };
+      }
+    }
+  }
+
+  private async swapTo(sku: string, newSku: string): Promise<void> {
+    const api = this.api;
+    const swap = this.swap;
+    if (!api || !swap) {
+      return;
+    }
+    const token = this.swapToken;
+    this.swap = { ...swap, swapping: newSku, error: undefined };
+    try {
+      // The basket subscription brings the new line.
+      await api.swapProduct(sku, newSku);
+      if (token === this.swapToken) {
+        this.closeSwap();
+      }
+    } catch (err) {
+      if (token === this.swapToken) {
+        this.swap = { ...swap, swapping: undefined, error: toJumboError(err) };
+      }
+    }
   }
 
   private renderMinimum(basket: Basket): TemplateResult | typeof nothing {
@@ -424,6 +603,101 @@ export class JumboBasketView extends LitElement {
         font-size: 1.15rem;
         font-weight: 700;
         color: var(--primary-text-color);
+      }
+
+      .unavailable {
+        font-size: 0.8rem;
+        font-weight: 500;
+        color: var(--_error);
+      }
+
+      .button.swap {
+        min-height: 36px;
+        padding: 0 14px;
+      }
+
+      .button.swap .icon {
+        width: 18px;
+        height: 18px;
+      }
+
+      .swap-panel {
+        margin: 0 0 10px;
+        padding: 12px;
+        border-radius: 12px;
+        background: color-mix(in srgb, var(--_accent) 8%, transparent);
+        border-bottom: 1px solid var(--_divider);
+      }
+
+      .swap-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-weight: 500;
+      }
+
+      .close {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        color: var(--_muted);
+        flex: none;
+      }
+
+      .alternatives {
+        margin: 8px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .alternatives li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 6px 0;
+      }
+
+      .alternatives jumbo-product-image {
+        width: 44px;
+        height: 44px;
+        flex: none;
+      }
+
+      .alt-title {
+        font-weight: 500;
+        overflow-wrap: anywhere;
+      }
+
+      .button.choose {
+        flex: none;
+        min-height: 36px;
+        padding: 0 14px;
+      }
+
+      .swap-note {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 8px 0 0;
+        color: var(--_muted);
+      }
+
+      .swap-note.error {
+        color: var(--_error);
+      }
+
+      .swap-note .icon {
+        width: 20px;
+        height: 20px;
+      }
+
+      .skeleton.swap-skeleton {
+        height: 56px;
+        margin-top: 8px;
       }
 
       .updating {

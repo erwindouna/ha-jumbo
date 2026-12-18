@@ -171,6 +171,45 @@ const PANEL_SHOTS = [
     },
   },
   {
+    name: "panel-swap",
+    page: "panel.html",
+    hash: "/basket",
+    run: async (page) => {
+      await page.locator("jumbo-basket-view .button.swap").first().click();
+      await page.locator("jumbo-basket-view .swap-panel .choose").first().waitFor();
+    },
+  },
+  {
+    name: "panel-restock",
+    page: "panel.html",
+    hash: "/basket",
+    run: async (page) => {
+      await page.locator("jumbo-restock-view li").first().scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+    },
+  },
+  {
+    name: "panel-slots",
+    page: "panel.html",
+    hash: "/orders",
+    run: async (page) => {
+      await page.locator("jumbo-delivery-slots-view .slot").first().scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+    },
+  },
+  {
+    name: "panel-recipes",
+    page: "panel.html",
+    hash: "/recipes",
+    run: async (page) => {
+      await page.locator("jumbo-recipes-view input").fill("spaghetti");
+      await page.locator("jumbo-recipes-view input").press("Enter");
+      await page.locator("jumbo-recipes-view .recipe-card").first().click();
+      await page.locator("jumbo-recipes-view .ingredient").first().waitFor();
+      await page.waitForTimeout(300);
+    },
+  },
+  {
     name: "panel-promotions",
     page: "panel.html",
     hash: "/promotions",
