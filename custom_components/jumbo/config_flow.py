@@ -39,12 +39,14 @@ from .const import (
     CONF_PRICE_TRACKING,
     CONF_SHOW_IN_SIDEBAR,
     CONF_SORT_BY_DEPARTMENT,
+    CONF_TRACK_FAVOURITES,
     DEFAULT_DELIVERY_SLOTS,
     DEFAULT_PREFER_PREVIOUSLY_BOUGHT,
     DEFAULT_PRICE_POLL,
     DEFAULT_PRICE_TRACKING,
     DEFAULT_SHOW_IN_SIDEBAR,
     DEFAULT_SORT_BY_DEPARTMENT,
+    DEFAULT_TRACK_FAVOURITES,
     DOMAIN,
     LOGGER,
     PricePoll,
@@ -78,6 +80,9 @@ OPTIONS_SCHEMA = probatio.Schema(
         ): BooleanSelector(),
         probatio.Required(
             CONF_DELIVERY_SLOTS, default=DEFAULT_DELIVERY_SLOTS
+        ): BooleanSelector(),
+        probatio.Required(
+            CONF_TRACK_FAVOURITES, default=DEFAULT_TRACK_FAVOURITES
         ): BooleanSelector(),
     }
 )

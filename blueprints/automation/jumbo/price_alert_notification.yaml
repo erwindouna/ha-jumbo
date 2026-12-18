@@ -3,7 +3,9 @@ blueprint:
   name: Jumbo price alert notification
   description: >-
     Tells you when one of your Jumbo products gets cheaper: a price drop, a new promotion or
-    the lowest price in 30 days. By default only for the products you watch.
+    the lowest price in 30 days, by default only for the products you watch. Also tells you
+    once per promotion when one of your favourites is on offer: a product you bought in at
+    least 3 orders or one on your Jumbo favourites list.
   domain: automation
   author: Erwin Douna
   source_url: https://github.com/erwindouna/ha-jumbo/blob/main/blueprints/automation/jumbo/price_alert_notification.yaml
@@ -23,6 +25,7 @@ blueprint:
         - price_drop
         - promotion_started
         - lowest_in_30_days
+        - favourite_on_offer
       selector:
         select:
           multiple: true
@@ -33,11 +36,13 @@ blueprint:
               value: promotion_started
             - label: Lowest in 30 days
               value: lowest_in_30_days
+            - label: Favourite on offer
+              value: favourite_on_offer
     only_watched:
       name: Only watched products
       description: >-
         Only tell about the products you watch with the jumbo.watch_product action, not about
-        the products in your basket or bought before.
+        the products in your basket or bought before. "Favourite on offer" is always told.
       default: true
       selector:
         boolean:
@@ -78,12 +83,16 @@ variables:
   promotion: "{{ alert.promotion or '' }}"
   message: >-
     {% if event_type == 'promotion_started' %}{{ title }} is in a promotion{{ ': ' ~ promotion if promotion }}, now € {{ new_price }}.
+    {%- elif event_type == 'favourite_on_offer' %}{{ title }}, one of your favourites, is on offer{{ ': ' ~ promotion if promotion }}, now € {{ new_price }}.
     {%- elif event_type == 'lowest_in_30_days' %}{{ title }} costs € {{ new_price }}, the lowest in 30 days (was € {{ old_price }}).
     {%- else %}{{ title }} is cheaper: € {{ new_price }} instead of € {{ old_price }}.{% endif %}
 
 conditions:
   - condition: template
     value_template: >-
-      {{ event_type in alert_types and (alert.watched or not only_watched) }}
+      {{ event_type in alert_types
+         and (event_type == 'favourite_on_offer' or alert.watched or not only_watched)
+         and not (event_type == 'promotion_started' and alert.favourite
+                  and 'favourite_on_offer' in alert_types) }}
 
 actions: !input actions

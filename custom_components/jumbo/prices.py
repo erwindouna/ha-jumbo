@@ -1,10 +1,11 @@
 """Price tracking of the products of a Jumbo customer."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from enum import StrEnum
+from functools import partial
 from itertools import batched
-from typing import Any, TypedDict
+from typing import Any, NotRequired, TypedDict
 
 from aiojumbo import Jumbo, Product
 from homeassistant.components.recorder.models import (
@@ -26,6 +27,7 @@ from .coordinator import (
     JumboConfigEntry,
     JumboCoordinator,
     JumboEarlierBoughtCoordinator,
+    JumboRestockCoordinator,
 )
 from .matching import is_available
 
@@ -43,6 +45,7 @@ class PriceAlertType(StrEnum):
     PRICE_DROP = "price_drop"
     PROMOTION_STARTED = "promotion_started"
     LOWEST_IN_30_DAYS = "lowest_in_30_days"
+    FAVOURITE_ON_OFFER = "favourite_on_offer"
 
 
 class StoredPoint(TypedDict):
@@ -72,6 +75,8 @@ class StoredPrices(TypedDict):
     watched: list[str]
     last_poll: str | None
     products: dict[str, StoredProduct]
+    favourites_list: NotRequired[list[str]]
+    offers: NotRequired[dict[str, str]]
 
 
 def euros(cents: int) -> float:
@@ -118,6 +123,17 @@ class PricePoint:
             return self.promo_price
         return self.price
 
+    @property
+    def offer_key(self) -> str:
+        """Return what tells one promotion period apart from the next."""
+        return "|".join(
+            (
+                self.promotion or "",
+                _isoformat(self.promotion_end) or "",
+                str(self.promo_price) if self.promotion is None else "",
+            )
+        )
+
 
 @dataclass(kw_only=True)
 class TrackedProduct:
@@ -156,6 +172,8 @@ class PriceAlert:
     old: PricePoint
     new: PricePoint
     watched: bool
+    frequently_bought: bool
+    on_favourites_list: bool
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -165,6 +183,8 @@ class JumboPrices:
     products: dict[str, TrackedProduct]
     watched: tuple[str, ...]
     tracked: frozenset[str]
+    frequently_bought: frozenset[str] = frozenset()
+    favourites_list: frozenset[str] = frozenset()
     alerts: tuple[PriceAlert, ...] = ()
     last_poll: datetime | None = None
 
@@ -180,6 +200,10 @@ class JumboPrices:
             and (current := product.current)
             and current.on_promotion
         ]
+
+    def is_favourite(self, sku: str) -> bool:
+        """Return whether a product is tracked as one of the favourites."""
+        return sku in self.frequently_bought or sku in self.favourites_list
 
 
 def price_point(product: Product, day: date) -> PricePoint | None:
@@ -271,9 +295,11 @@ class JumboPriceCoordinator(JumboCoordinator[JumboPrices]):
     """Coordinator that reads the prices of the products of the customer.
 
     It tracks the watched products, the products in the basket and the products
-    bought before. A poll reads them all with as few requests as possible, records
-    the prices as external statistics and in a local history for the alerts. After
-    a restart, the next poll waits until the interval since the last one has passed.
+    bought before, and unless turned off the favourites: the products bought in at
+    least 3 orders and the products on the favourites list of the customer. A poll
+    reads them all with as few requests as possible, records the prices as external
+    statistics and in a local history for the alerts. After a restart, the next
+    poll waits until the interval since the last one has passed.
     """
 
     def __init__(
@@ -284,7 +310,9 @@ class JumboPriceCoordinator(JumboCoordinator[JumboPrices]):
         *,
         basket: JumboBasketCoordinator,
         earlier_bought: JumboEarlierBoughtCoordinator,
+        restock: JumboRestockCoordinator,
         interval: timedelta,
+        track_favourites: bool,
     ) -> None:
         """Initialize the coordinator."""
         super().__init__(
@@ -293,11 +321,16 @@ class JumboPriceCoordinator(JumboCoordinator[JumboPrices]):
         self._interval = interval
         self._basket = basket
         self._earlier_bought = earlier_bought
+        self._restock = restock
+        self._track_favourites = track_favourites
         self._store = price_store(hass, config_entry.entry_id)
         self._products: dict[str, TrackedProduct] = {}
         # A dict keeps the order in which products were watched
         self._watched: dict[str, None] = {}
         self._last_poll: datetime | None = None
+        self._favourites_list: list[str] = []
+        # The promotion each favourite was alerted for, to alert once per promotion
+        self._offers: dict[str, str] = {}
 
     async def async_load(self) -> None:
         """Load the history and the watched products, as the data until a poll."""
@@ -308,6 +341,8 @@ class JumboPriceCoordinator(JumboCoordinator[JumboPrices]):
                 sku: _product_from_store(sku, product)
                 for sku, product in stored["products"].items()
             }
+            self._favourites_list = stored.get("favourites_list", [])
+            self._offers = stored.get("offers", {})
         self.data = self._snapshot()
 
     def _to_store(self) -> StoredPrices:
@@ -328,12 +363,26 @@ class JumboPriceCoordinator(JumboCoordinator[JumboPrices]):
                 }
                 for sku, product in self._products.items()
             },
+            "favourites_list": self._favourites_list,
+            "offers": self._offers,
         }
+
+    def _frequently_bought(self) -> frozenset[str]:
+        if not self._track_favourites:
+            return frozenset()
+        return frozenset(prediction.sku for prediction in self._restock.data)
+
+    def _on_favourites_list(self) -> frozenset[str]:
+        if not self._track_favourites:
+            return frozenset()
+        return frozenset(self._favourites_list)
 
     def _tracked_skus(self) -> list[str]:
         skus = dict(self._watched)
         skus.update((line.sku, None) for line in self._basket.data.lines if line.sku)
         skus.update((product.sku, None) for product in self._earlier_bought.data)
+        skus.update(dict.fromkeys(sorted(self._frequently_bought())))
+        skus.update(dict.fromkeys(sorted(self._on_favourites_list())))
         return list(skus)
 
     def _snapshot(self, alerts: tuple[PriceAlert, ...] = ()) -> JumboPrices:
@@ -341,9 +390,18 @@ class JumboPriceCoordinator(JumboCoordinator[JumboPrices]):
             products=self._products,
             watched=tuple(self._watched),
             tracked=frozenset(self._tracked_skus()),
+            frequently_bought=self._frequently_bought(),
+            favourites_list=self._on_favourites_list(),
             alerts=alerts,
             last_poll=self._last_poll,
         )
+
+    async def _async_favourites_list(self) -> list[str]:
+        """Return the SKUs on the favourites list of the customer."""
+        lists = await self.client.get_product_lists(limit=1)
+        if (favourites := lists.favourites) is None:
+            return []
+        return await self.client.get_product_list_skus(favourites.id)
 
     async def _async_fetch(self) -> JumboPrices:
         now = dt_util.utcnow()
@@ -355,6 +413,8 @@ class JumboPriceCoordinator(JumboCoordinator[JumboPrices]):
             return self._snapshot()
         # Try again sooner than the interval when the poll fails
         self.update_interval = RETRY_INTERVAL
+        if self._track_favourites:
+            self._favourites_list = await self._async_favourites_list()
         skus = self._tracked_skus()
         found: dict[str, Product] = {}
         for chunk in batched(skus, PRODUCTS_PER_REQUEST, strict=False):
@@ -375,7 +435,15 @@ class JumboPriceCoordinator(JumboCoordinator[JumboPrices]):
         """Record the prices that were read and return the alerts."""
         today = dt_util.as_local(now).date()
         alerts: list[PriceAlert] = []
+        offers: list[PriceAlert] = []
         recorded: list[tuple[TrackedProduct, PricePoint]] = []
+        frequently_bought = self._frequently_bought()
+        favourites_list = self._on_favourites_list()
+        self._offers = {
+            sku: key
+            for sku, key in self._offers.items()
+            if sku in frequently_bought | favourites_list
+        }
         for sku in skus:
             tracked = self._products.get(sku)
             product = found.get(sku)
@@ -388,24 +456,35 @@ class JumboPriceCoordinator(JumboCoordinator[JumboPrices]):
                     tracked.missing_since = now
                 continue
             tracked = self._update_product(product)
+            alert = partial(
+                PriceAlert,
+                product=tracked,
+                new=point,
+                watched=sku in self._watched,
+                frequently_bought=sku in frequently_bought,
+                on_favourites_list=sku in favourites_list,
+            )
             if (
                 tracked.available
                 and (old := tracked.current) is not None
                 and (alert_type := _alert_type(tracked, old, point)) is not None
             ):
-                alerts.append(
-                    PriceAlert(
-                        type=alert_type,
-                        product=tracked,
-                        old=old,
-                        new=point,
-                        watched=sku in self._watched,
+                alerts.append(alert(type=alert_type, old=old))
+            if sku in frequently_bought or sku in favourites_list:
+                if not point.on_promotion:
+                    self._offers.pop(sku, None)
+                elif tracked.available and self._offers.get(sku) != point.offer_key:
+                    self._offers[sku] = point.offer_key
+                    offers.append(
+                        alert(
+                            type=PriceAlertType.FAVOURITE_ON_OFFER,
+                            old=replace(point, promo_price=None, promotion=None),
+                        )
                     )
-                )
             tracked.add(point)
             recorded.append((tracked, point))
         self._async_import_statistics(recorded, now)
-        return alerts
+        return [*alerts, *offers]
 
     def _update_product(self, product: Product) -> TrackedProduct:
         """Update the title, image and availability of a product that was read."""
@@ -500,6 +579,7 @@ def product_prices_to_json(
         "image": product.image,
         "watched": product.sku in prices.watched,
         "tracked": product.sku in prices.tracked,
+        "favourite": prices.is_favourite(product.sku),
         "available": product.available and product.missing_since is None,
         "missing_since": (_isoformat(product.missing_since)),
         "statistic_id": price_statistic_id(product.sku),
@@ -539,4 +619,7 @@ def alert_to_event_data(alert: PriceAlert) -> dict[str, Any]:
         "promotion_start": _isoformat(alert.new.promotion_start),
         "promotion_end": _isoformat(alert.new.promotion_end),
         "watched": alert.watched,
+        "favourite": alert.frequently_bought or alert.on_favourites_list,
+        "frequently_bought": alert.frequently_bought,
+        "on_favourites_list": alert.on_favourites_list,
     }
