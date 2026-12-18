@@ -45,7 +45,8 @@
           "price_poll": "Read prices",
           "show_in_sidebar": "Show Jumbo in the sidebar",
           "delivery_slots": "Watch delivery slots",
-          "track_favourites": "Track your favourites"
+          "track_favourites": "Track your favourites",
+          "monthly_budget": "Monthly budget"
         },
         "data_description": {
           "prefer_previously_bought": "When you add a product by name, from the to-do list or an action, pick a product you bought before that matches the name, before searching all of Jumbo.",
@@ -54,7 +55,8 @@
           "show_in_sidebar": "Adds a Jumbo page to the sidebar for administrators, to shop, follow orders and manage lists.",
           "sort_by_department": "Show the items of the in-store shopping list grouped by the departments of the Jumbo catalog, with the department below each product. Items without a product, such as free text, come last.",
           "delivery_slots": "Check every 30 minutes which home delivery slots are free, for the next available and the cheapest slot sensors. Off by default.",
-          "track_favourites": "Also track the prices of the products you bought in at least 3 orders and the products on your Jumbo favourites list, and tell you once per promotion when one of them is on offer. Needs price tracking."
+          "track_favourites": "Also track the prices of the products you bought in at least 3 orders and the products on your Jumbo favourites list, and tell you once per promotion when one of them is on offer. Needs price tracking.",
+          "monthly_budget": "What you want to spend per month on online orders, in euro. Adds the Over budget and Budget left sensors. 0 turns the budget off."
         }
       }
     }
@@ -74,6 +76,9 @@
             "name": "Products"
           }
         }
+      },
+      "over_budget": {
+        "name": "Over budget"
       }
     },
     "calendar": {
@@ -343,6 +348,12 @@
             "name": "Price"
           }
         }
+      },
+      "spent_last_month": {
+        "name": "Spent last month"
+      },
+      "budget_left": {
+        "name": "Budget left"
       }
     },
     "todo": {
@@ -826,6 +837,20 @@
         "skip_skus": {
           "name": "Skip products",
           "description": "SKUs of products not to add, for example what you always have at home."
+        }
+      }
+    },
+    "get_spending": {
+      "name": "Get spending",
+      "description": "Returns what was spent on completed online orders per month, with the departments of the products, and the monthly budget.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo account",
+          "description": "The Jumbo account to use."
+        },
+        "months": {
+          "name": "Months",
+          "description": "How many months to return, the current month first."
         }
       }
     },

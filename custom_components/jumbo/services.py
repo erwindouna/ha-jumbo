@@ -30,7 +30,7 @@ from homeassistant.util import dt as dt_util
 import probatio
 
 from .const import DELIVERY_SLOTS_DAYS, DOMAIN, RESTOCK_DAYS_AHEAD
-from .coordinator import JumboConfigEntry
+from .coordinator import SPENDING_MONTHS, JumboConfigEntry
 from .helpers import (
     ProductMatch,
     async_get_product,
@@ -39,6 +39,7 @@ from .helpers import (
     async_match_product,
     in_basket,
     jumbo_errors,
+    monthly_budget,
     prefers_previously_bought,
     product_detail_to_json,
     product_to_json,
@@ -85,6 +86,7 @@ class JumboService(StrEnum):
     SWAP_PRODUCT = "swap_product"
     SEARCH_RECIPES = "search_recipes"
     ADD_RECIPE_TO_BASKET = "add_recipe_to_basket"
+    GET_SPENDING = "get_spending"
     PLAN_MEAL = "plan_meal"
     UNPLAN_MEAL = "unplan_meal"
     GET_MEAL_PLAN = "get_meal_plan"
@@ -113,6 +115,7 @@ class JumboServiceArgument(StrEnum):
     PORTIONS = "portions"
     ONLY_MISSING = "only_missing"
     SKIP_SKUS = "skip_skus"
+    MONTHS = "months"
     DATE = "date"
     MEAL_ID = "meal_id"
     START_DATE = "start_date"
@@ -292,6 +295,14 @@ ADD_RECIPE_TO_BASKET_SCHEMA = probatio.All(
     probatio.ExactlyOne(*RECIPE_FIELDS),
 )
 
+GET_SPENDING_SCHEMA = probatio.Schema(
+    {
+        **ENTRY_SCHEMA,
+        probatio.Optional(JumboServiceArgument.MONTHS, default=6): probatio.All(
+            probatio.Coerce(int), probatio.Range(min=1, max=SPENDING_MONTHS)
+        ),
+    }
+)
 PLAN_MEAL_SCHEMA = probatio.All(
     probatio.Schema(
         {
@@ -910,6 +921,13 @@ async def _async_scan_product(call: ServiceCall) -> ServiceResponse:
 
 
 @callback
+async def _async_get_spending(call: ServiceCall) -> ServiceResponse:
+    entry = _entry(call)
+    return entry.runtime_data.spending.data.to_json(
+        call.data[JumboServiceArgument.MONTHS], monthly_budget(entry)
+    )
+
+
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the actions of the Jumbo integration."""
     hass.services.async_register(
@@ -1021,6 +1039,13 @@ def async_setup_services(hass: HomeAssistant) -> None:
         _async_add_recipe_to_basket,
         schema=ADD_RECIPE_TO_BASKET_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        JumboService.GET_SPENDING,
+        _async_get_spending,
+        schema=GET_SPENDING_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,

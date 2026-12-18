@@ -58,6 +58,14 @@ from .departments import async_lookup_departments
 from .missing import MissingProducts, missing_products
 from .restock import Purchase, RestockPrediction, order_purchases, predict
 from .slots import DeliverySlot, delivery_slots
+from .spending import (
+    JumboSpending,
+    MonthSpending,
+    add_months,
+    department_spending,
+    month_start,
+    order_lines,
+)
 from .unavailable import UnavailableProducts
 
 if TYPE_CHECKING:
@@ -74,6 +82,7 @@ SPENDING_UPDATE_INTERVAL = timedelta(hours=1)
 DELIVERY_SLOTS_UPDATE_INTERVAL = timedelta(minutes=30)
 SPENDING_PAGE_SIZE = 50
 SPENT_STATUSES = {OrderStatus.COMPLETED}
+SPENDING_MONTHS = 12
 
 RESTOCK_UPDATE_INTERVAL = timedelta(hours=6)
 RESTOCK_BACKFILL_INTERVAL = timedelta(minutes=5)
@@ -148,13 +157,6 @@ class JumboOrders:
         ):
             return None
         return _parse_timestamp(self.editable_order.reservation.cutoff_date_time)
-
-
-@dataclass(frozen=True, kw_only=True)
-class JumboSpending:
-    """What was spent on completed online orders."""
-
-    this_month: Decimal
 
 
 @dataclass(kw_only=True)
@@ -241,7 +243,11 @@ class JumboSpendingCoordinator(JumboCoordinator[JumboSpending]):
     """
 
     def __init__(
-        self, hass: HomeAssistant, config_entry: JumboConfigEntry, client: Jumbo
+        self,
+        hass: HomeAssistant,
+        config_entry: JumboConfigEntry,
+        client: Jumbo,
+        restock: JumboRestockCoordinator,
     ) -> None:
         """Initialize the coordinator."""
         super().__init__(
@@ -251,8 +257,19 @@ class JumboSpendingCoordinator(JumboCoordinator[JumboSpending]):
             name="spending",
             update_interval=SPENDING_UPDATE_INTERVAL,
         )
+        self.restock = restock
         # Keyed on the customer id so the history survives adding the account again
         self.statistic_id = f"{DOMAIN}:spent_{slugify(str(config_entry.unique_id))}"
+        self._totals: dict[date, Decimal] | None = None
+        self._imported_departments: dict[date, dict[str | None, Decimal]] = {}
+
+    def _department_statistic_id(self, department: str | None) -> str:
+        """Return the id of the monthly statistic of a department."""
+        name = slugify(department) if department else ""
+        return (
+            f"{DOMAIN}:spending_{slugify(str(self.config_entry.unique_id))}"
+            f"_{name or 'other'}"
+        )
 
     async def _async_spent_per_day(self, since: date | None) -> dict[date, Decimal]:
         """Return what completed orders cost per day, from a date or of all orders."""
@@ -313,25 +330,120 @@ class JumboSpendingCoordinator(JumboCoordinator[JumboSpending]):
 
     async def _async_fetch(self) -> JumboSpending:
         today = dt_util.now(JUMBO_TIME_ZONE).date()
-        month_start = today.replace(day=1)
-        # Last month too, for orders that were completed or corrected late
-        lookback = (month_start - timedelta(days=1)).replace(day=1)
+        current = month_start(today)
+        window = add_months(current, 1 - SPENDING_MONTHS)
+        # Last month too, for orders that were completed or corrected late; the
+        # months before are read once
+        totals_from = window if self._totals is None else add_months(current, -1)
         recorder = "recorder" in self.hass.config.components
-        since: date | None = lookback
+        since: date | None = totals_from
         if recorder:
             last = await self._async_last_statistic_date()
             # Without statistics yet, all orders are imported
-            since = min(lookback, last) if last else None
+            since = min(totals_from, last) if last else None
 
         spent = await self._async_spent_per_day(since)
         if recorder and (first := since or min(spent, default=None)) is not None:
             await self._async_import(first, today, spent)
+
+        totals: defaultdict[date, Decimal] = defaultdict(
+            Decimal,
+            {
+                month: amount
+                for month, amount in (self._totals or {}).items()
+                if window <= month < totals_from
+            },
+        )
+        for day, amount in spent.items():
+            if day >= totals_from:
+                totals[month_start(day)] += amount
+        self._totals = dict(totals)
+
+        departments = department_spending(
+            self.restock.orders.values(), self.restock.departments
+        )
+        if recorder:
+            await self._async_import_departments(current, departments)
         return JumboSpending(
-            this_month=sum(
-                (amount for day, amount in spent.items() if day >= month_start),
-                Decimal(0),
+            months=tuple(
+                MonthSpending(
+                    month=month,
+                    total=totals[month],
+                    departments=departments.get(month, {}),
+                )
+                for month in (
+                    add_months(current, -index) for index in range(SPENDING_MONTHS)
+                )
             )
         )
+
+    async def _async_department_sums_before(
+        self, month: date, statistic_ids: set[str]
+    ) -> dict[str, float]:
+        """Return the sum of the last row before a month of every statistic."""
+        stats = await get_instance(self.hass).async_add_executor_job(
+            statistics_during_period,
+            self.hass,
+            dt_util.utc_from_timestamp(0),
+            dt_util.start_of_local_day(month),
+            statistic_ids,
+            "hour",
+            None,
+            {"sum"},
+        )
+        return {
+            statistic_id: rows[-1].get("sum") or 0.0
+            for statistic_id, rows in stats.items()
+            if rows
+        }
+
+    async def _async_import_departments(
+        self, current: date, departments: dict[date, dict[str | None, Decimal]]
+    ) -> None:
+        """Import the monthly statistics of the departments.
+
+        Only the months of which every order is read are written; the months
+        before keep the rows written when they were.
+        """
+        first = add_months(month_start(current - RESTOCK_BACKFILL), 1)
+        months: list[date] = []
+        month = first
+        while month <= current:
+            months.append(month)
+            month = add_months(month, 1)
+        spent = {month: departments.get(month, {}) for month in months}
+        if spent == self._imported_departments:
+            return
+        names = {name for amounts in spent.values() for name in amounts}
+        statistic_ids = {name: self._department_statistic_id(name) for name in names}
+        sums = await self._async_department_sums_before(
+            first, set(statistic_ids.values())
+        )
+        for name, statistic_id in statistic_ids.items():
+            total = sums.get(statistic_id, 0.0)
+            statistics: list[StatisticData] = []
+            for month in months:
+                amount = float(spent[month].get(name, 0))
+                total = round(total + amount, 2)
+                statistics.append(
+                    StatisticData(
+                        start=dt_util.start_of_local_day(month), state=amount, sum=total
+                    )
+                )
+            async_add_external_statistics(
+                self.hass,
+                StatisticMetaData(
+                    mean_type=StatisticMeanType.NONE,
+                    has_sum=True,
+                    name=f"{self.config_entry.title} {name or 'other products'}",
+                    source=DOMAIN,
+                    statistic_id=statistic_id,
+                    unit_class=None,
+                    unit_of_measurement=CURRENCY_EURO,
+                ),
+                statistics,
+            )
+        self._imported_departments = spent
 
     async def _async_import(
         self, first: date, today: date, spent: dict[date, Decimal]
@@ -651,17 +763,23 @@ class JumboRestockCoordinator(JumboCoordinator[list[RestockPrediction]]):
         self.store = restock_store(hass, config_entry.entry_id)
         self.orders: dict[str, dict[str, Any]] = {}
         self.products: dict[str, dict[str, str | None]] = {}
+        self.departments: dict[str, str | None] = {}
 
     async def async_load(self) -> None:
         """Load the orders read before, and predict from them until an update."""
         if stored := await self.store.async_load():
             self.orders = stored["orders"]
             self.products = stored["products"]
+            self.departments = stored.get("departments", {})
         self.data = self._predict()
 
     @callback
     def _data_to_store(self) -> dict[str, Any]:
-        return {"orders": self.orders, "products": self.products}
+        return {
+            "orders": self.orders,
+            "products": self.products,
+            "departments": self.departments,
+        }
 
     async def _async_unread_orders(
         self, since: date
@@ -679,7 +797,8 @@ class JumboRestockCoordinator(JumboCoordinator[list[RestockPrediction]]):
                 if (day := order_date(order)) is not None
                 and day >= since
                 and order.status in SPENT_STATUSES
-                and order.order_id not in self.orders
+                # Orders read before the spending per department have no lines
+                and "lines" not in self.orders.get(order.order_id, {})
             )
             # Closed orders come newest first
             oldest = order_date(page.orders[-1]) if page.orders else None
@@ -699,6 +818,7 @@ class JumboRestockCoordinator(JumboCoordinator[list[RestockPrediction]]):
                 purchase.sku: purchase.quantity
                 for purchase in (order_purchases(order) if order else [])
             },
+            "lines": order_lines(order) if order else {},
         }
         for item in order.items if order else []:
             if item.details is not None:
@@ -720,6 +840,12 @@ class JumboRestockCoordinator(JumboCoordinator[list[RestockPrediction]]):
         bought = {sku for order in kept.values() for sku in order["products"]}
         self.products = {
             sku: product for sku, product in self.products.items() if sku in bought
+        }
+        paid = {sku for order in kept.values() for sku in order.get("lines", {})}
+        self.departments = {
+            sku: department
+            for sku, department in self.departments.items()
+            if sku in paid
         }
         return True
 
@@ -752,6 +878,14 @@ class JumboRestockCoordinator(JumboCoordinator[list[RestockPrediction]]):
         finally:
             if changed:
                 self.store.async_delay_save(self._data_to_store)
+        known = len(self.departments)
+        await async_lookup_departments(
+            self.client,
+            self.departments,
+            (sku for order in self.orders.values() for sku in order.get("lines", {})),
+        )
+        if len(self.departments) != known:
+            self.store.async_delay_save(self._data_to_store)
         self.update_interval = (
             RESTOCK_BACKFILL_INTERVAL
             if len(unread) > RESTOCK_ORDERS_PER_UPDATE

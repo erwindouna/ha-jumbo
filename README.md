@@ -125,7 +125,10 @@ All entities belong to one service device named after the config entry.
 | Last order date | Sensor | The delivery date of your last order. |
 | Last order total | Sensor | The amount of your last order, in euros. |
 | Missing products last order | Sensor | The number of products of your last delivered or collected order that were not delivered. The attributes list them, and the products that were replaced. |
-| Spent this month | Sensor | What your completed online orders of this month cost, in euros. |
+| Spent this month | Sensor | What your completed online orders of this month cost, in euros. Starts again at 0 on the first of the month. |
+| Spent last month | Sensor | What your completed online orders of last month cost, in euros. |
+| Budget left | Sensor | Your monthly budget minus what you spent this month, in euros; negative when you are over it. Only with a [budget](#spending-per-month-and-budget). |
+| Over budget | Binary sensor | On when you spent more this month than your monthly budget. Only with a [budget](#spending-per-month-and-budget). |
 | Next available delivery slot | Sensor | The start of the first free home delivery slot. Only with [Delivery slots](#delivery-slots) on. |
 | Cheapest delivery slot | Sensor | The start of the cheapest free home delivery slot of the coming 7 days. Only with [Delivery slots](#delivery-slots) on. |
 | Price alert | Event | Fires when a tracked product gets cheaper or goes on promotion, and once per promotion when one of your favourites is on offer. See [Price tracking](#price-tracking). |
@@ -156,6 +159,39 @@ as the statistic **Jumbo online orders** (`jumbo:spent_<Jumbo customer id>`). Sh
   add the same account again.
 - In-store purchases are not included.
 - The statistics need the recorder, which is on by default. Without it, only the sensor is available.
+
+### Spending per month and budget
+
+**Spent this month** has the state class total and resets on the first of the month (Dutch time), so
+Home Assistant keeps its long-term statistics too. **Spent last month** shows the month before.
+
+What you spend per department comes from the products of your orders, which the integration reads once
+per order for [Running out](#running-out) (the orders of the last 26 weeks, kept for a year). It counts what
+you paid per product after discounts; a product counts in its department of the Jumbo catalog.
+
+- Each department is imported as a monthly statistic **Jumbo <department>**
+  (`jumbo:spending_<Jumbo customer id>_<department>`, for example
+  `jumbo:spending_12345_zuivel_boter_en_eieren`). Products whose department is unknown count as
+  `jumbo:spending_<Jumbo customer id>_other`. Show them with a **Statistics graph** card with the period
+  set to month and the type set to change, or stacked as bars.
+- Only the months of which every order has been read are imported: the months after the month 26 weeks
+  ago. Older months keep the rows written while they were in that range.
+- Delivery costs and deposits are not part of a department. The `jumbo.get_spending` action and the `jumbo/spending` websocket command (same data) return them
+  in `other`, together with products of orders that have not been read (yet).
+
+Set a **Monthly budget** in the options of the integration to get the **Budget left** and
+**Over budget** sensors; 0 turns the budget off. Example: a notification when you go over it.
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.jumbo_over_budget
+    to: "on"
+actions:
+  - action: notify.mobile_app_phone
+    data:
+      message: "You spent more than your Jumbo budget this month."
+```
 
 ### Price tracking
 
@@ -434,6 +470,7 @@ Every action needs the Jumbo account (`config_entry_id`) to use.
 | `jumbo.swap_product` | Replaces the product with `sku` in the basket by the product with `new_sku`, in the same quantity unless you pass `quantity`. Optionally returns the new `product` and its `quantity`. |
 | `jumbo.search_recipes` | Searches Jumbo's recipes for `query` and returns up to `limit` (default 5) `recipes` (`id`, `title`, `url`, `image`, `cooking_time` in minutes, `persons`) and the `total` as response data. |
 | `jumbo.add_recipe_to_basket` | Adds the products of the ingredients of a Jumbo recipe to the basket, on top of what is in it. Pass exactly one of `recipe_id`, `url` (the link on jumbo.com) or `query` (the first recipe found). Optional: `portions` (default: the recipe's), `only_missing` (skip products already in the basket) and `skip_skus` (products you always have). Optionally returns the `recipe` and the `added` (`sku`, `title`, `quantity`), `skipped` and `unavailable` products, and the ingredients `without_product` (such as water or a baking dish). |
+| `jumbo.get_spending` | Returns what completed online orders cost per month, for the last `months` (default 6, at most 12), current month first, as response data: `this_month`, `last_month`, `budget` and `budget_left` (`null` without a budget), `currency`, and `months` with per month the `month` (`YYYY-MM`), the `total`, the `departments` (`department`, `amount`, most spent first) and `other`. See [Spending per month and budget](#spending-per-month-and-budget). |
 | `jumbo.plan_meal` | Plans a Jumbo recipe on `date` in the [meal plan](#meal-plan). Pass exactly one of `recipe_id`, `url` or `query` (the first recipe found), and optionally `portions` (default: the recipe's). Optionally returns the planned meal (`id`, `date`, `recipe_id`, `title`, `url`, `image`, `portions`). |
 | `jumbo.unplan_meal` | Removes the meal with `meal_id`, or all meals on `date`, from the meal plan. Optionally returns the `removed` meals. |
 | `jumbo.get_meal_plan` | Returns the planned `meals` from `start_date` (default today) to `end_date` (default six days later) as response data. |
@@ -685,13 +722,22 @@ If the card does not show after installing or updating, refresh your browser.
 The integration also adds a **Jumbo** page to the sidebar, for administrators. It has the card's
 search, previously bought, basket and product details on a full page, plus:
 
-- **Basket**: an **Empty basket** button that asks for confirmation first.
+- **Basket**: an **Empty basket** button that asks for confirmation first, a **Swap** button on
+  products that are unavailable (it lists the alternatives Jumbo suggests and puts the one you
+  choose in the basket with the same quantity, through `jumbo.swap_product`), and **Running out
+  soon**: the products you will probably need again within a week, from your online order history,
+  each with **Add** and one **Add all to basket** button.
 - **Orders**: your open and recent online orders with their status, delivery slot, total, the time
   you can still change an open order and, while an order is on its way, the expected arrival and the
   number of stops before yours. For the last delivered order it lists what was not delivered or
-  was replaced, with **Add missing to basket**.
-- **Lists**: your in-store shopping list (add, check off and remove items, through its to-do
-  entity) and your product lists, with **Add all to basket**.
+  was replaced, with **Add missing to basket**. With the [delivery slots](#delivery-slots) on, it
+  also shows the slots of the coming days per day, with the first free and the cheapest one.
+- **Lists**: your in-store shopping list, grouped by department in the order of the Jumbo catalog
+  (add, check off and remove items, through its to-do entity), and your product lists, with **Add
+  all to basket**.
+- **Recipes**: search the recipes of Jumbo, open one to see its ingredients with the products and
+  the steps, change the number of portions, and put the products in the basket, only those not in
+  it yet if you want (through `jumbo.add_recipe_to_basket`).
 - **Offers**: your personal offers from Jumbo.
 
 With more than one Jumbo account, pick the account at the top of the page. Turn the page off with
