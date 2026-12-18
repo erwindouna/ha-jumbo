@@ -56,6 +56,27 @@
         "name": "Order changeable"
       }
     },
+    "calendar": {
+      "deliveries": {
+        "name": "Deliveries",
+        "state_attributes": {
+          "message": {
+            "state": {
+              "home_delivery": "Jumbo delivery",
+              "collection": "Jumbo pickup"
+            }
+          },
+          "description": {
+            "state": {
+              "order_id": "Order number",
+              "total": "Total",
+              "lines": "Products",
+              "status": "Status"
+            }
+          }
+        }
+      }
+    },
     "event": {
       "order": {
         "name": "Order",

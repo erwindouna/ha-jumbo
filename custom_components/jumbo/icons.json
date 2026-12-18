@@ -14,6 +14,11 @@
         }
       }
     },
+    "calendar": {
+      "deliveries": {
+        "default": "mdi:truck-delivery"
+      }
+    },
     "event": {
       "order": {
         "default": "mdi:package-variant-closed"

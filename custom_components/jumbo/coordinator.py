@@ -113,6 +113,7 @@ class JumboOrders:
     last_order: OrderSummary | None
     last_order_missing: MissingProducts | None
     orders: tuple[OrderSummary, ...]
+    closed_orders: tuple[OrderSummary, ...]
 
     @property
     def editable_order_cutoff(self) -> datetime | None:
@@ -192,7 +193,7 @@ class JumboCoordinator[DataT](DataUpdateCoordinator[DataT]):
         raise NotImplementedError
 
 
-def _order_date(order: OrderSummary) -> date | None:
+def order_date(order: OrderSummary) -> date | None:
     """Return the Dutch date an order was delivered or collected on."""
     reservation = order.reservation
     value = order.delivery_date or (
@@ -235,7 +236,7 @@ class JumboSpendingCoordinator(JumboCoordinator[JumboSpending]):
                 OrderStatusCategory.CLOSED, offset=offset, limit=SPENDING_PAGE_SIZE
             )
             for order in page.orders:
-                day = _order_date(order)
+                day = order_date(order)
                 if (
                     day is not None
                     and (since is None or day >= since)
@@ -244,7 +245,7 @@ class JumboSpendingCoordinator(JumboCoordinator[JumboSpending]):
                 ):
                     spent[day] += order.total_to_pay.amount
             # Closed orders come newest first
-            oldest = _order_date(page.orders[-1]) if page.orders else None
+            oldest = order_date(page.orders[-1]) if page.orders else None
             if (
                 len(page.orders) < SPENDING_PAGE_SIZE
                 or page.has_next is False
@@ -467,6 +468,7 @@ class JumboOrdersCoordinator(JumboCoordinator[JumboOrders]):
             last_order=last_order,
             last_order_missing=await self._async_missing_products(last_order),
             orders=(*processing_orders, *open_orders, *closed_orders),
+            closed_orders=tuple(closed_orders),
         )
 
     async def _async_missing_products(
