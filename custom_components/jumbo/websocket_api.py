@@ -1,4 +1,4 @@
-"""Websocket commands for the Jumbo dashboard card."""
+"""Websocket commands for the Jumbo dashboard card and sidebar panel."""
 
 from collections.abc import Callable, Coroutine
 from functools import wraps
@@ -16,8 +16,10 @@ from .const import DOMAIN, RESTOCK_DAYS_AHEAD
 from .coordinator import JumboConfigEntry
 from .helpers import (
     basket_to_json,
+    orders_to_json,
     product_detail_to_json,
     product_to_json,
+    promotion_to_json,
     restock_suggestions,
 )
 from .prices import HISTORY_DAYS, price_overview_to_json, product_prices_to_json
@@ -356,6 +358,62 @@ def ws_price_history(
 
 @websocket_api.websocket_command(
     {
+        probatio.Required("type"): "jumbo/orders/subscribe",
+        probatio.Required("entry_id"): cv.string,
+    }
+)
+@callback
+def ws_orders_subscribe(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Send the orders now and on every update."""
+    if (entry := _async_get_entry(hass, connection, msg)) is None:
+        return
+    coordinator = entry.runtime_data.orders
+
+    @callback
+    def send_orders() -> None:
+        connection.send_message(
+            websocket_api.event_message(msg["id"], orders_to_json(coordinator.data))
+        )
+
+    connection.subscriptions[msg["id"]] = coordinator.async_add_listener(send_orders)
+    connection.send_result(msg["id"])
+    send_orders()
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "jumbo/promotions",
+        probatio.Required("entry_id"): cv.string,
+    }
+)
+@websocket_api.async_response
+@_with_entry
+async def ws_promotions(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    entry: JumboConfigEntry,
+) -> None:
+    """Return the active personal promotions of the customer."""
+    promotions = await entry.runtime_data.client.get_promotions()
+    connection.send_result(
+        msg["id"],
+        {
+            "promotions": [
+                promotion_to_json(promotion)
+                for promotion in promotions
+                if promotion.active is not False
+            ]
+        },
+    )
+
+
+@websocket_api.websocket_command(
+    {
         probatio.Required("type"): "jumbo/restock",
         probatio.Required("entry_id"): cv.string,
         probatio.Optional("days", default=RESTOCK_DAYS_AHEAD): probatio.All(
@@ -388,5 +446,7 @@ def async_setup_websocket_api(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_earlier_bought)
     websocket_api.async_register_command(hass, ws_lists)
     websocket_api.async_register_command(hass, ws_list)
+    websocket_api.async_register_command(hass, ws_orders_subscribe)
+    websocket_api.async_register_command(hass, ws_promotions)
     websocket_api.async_register_command(hass, ws_price_history)
     websocket_api.async_register_command(hass, ws_restock)

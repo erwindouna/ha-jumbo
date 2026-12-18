@@ -1,5 +1,6 @@
 import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
+import { defineElement } from "../define";
 import { type JumboApi, type JumboError, toJumboError } from "../data/api";
 import { PagedLoader } from "../data/paged-loader";
 import { icon } from "../icons";
@@ -15,7 +16,7 @@ interface Feedback {
   text: string;
 }
 
-@customElement("jumbo-lists-view")
+@defineElement("jumbo-lists-view")
 export class JumboListsView extends LitElement {
   @property({ attribute: false }) api!: JumboApi;
 

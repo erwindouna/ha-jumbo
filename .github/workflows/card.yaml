@@ -42,8 +42,8 @@ jobs:
       - name: Check that the committed bundle is up to date
         working-directory: .
         run: |
-          if [ -n "$(git status --porcelain -- custom_components/jumbo/frontend/jumbo-card.js)" ]; then
-            echo "::error::The bundle differs from a fresh build. Run 'npm run build' in card/ and commit it."
-            git diff --stat -- custom_components/jumbo/frontend/jumbo-card.js
+          if [ -n "$(git status --porcelain -- custom_components/jumbo/frontend/)" ]; then
+            echo "::error::The bundles differ from a fresh build. Run 'npm run build' in card/ and commit it."
+            git diff --stat -- custom_components/jumbo/frontend/
             exit 1
           fi

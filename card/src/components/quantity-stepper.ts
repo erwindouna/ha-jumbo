@@ -1,5 +1,6 @@
 import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { property } from "lit/decorators.js";
+import { defineElement } from "../define";
 import { canIncrease, decreaseQuantity, increaseQuantity } from "../data/quantity";
 import { formatQuantity } from "../format";
 import { icon } from "../icons";
@@ -7,7 +8,7 @@ import { sharedStyles } from "../styles";
 import type { QuantitySpec, SetQuantityDetail } from "../types";
 import type { I18n } from "./state";
 
-@customElement("jumbo-quantity-stepper")
+@defineElement("jumbo-quantity-stepper")
 export class JumboQuantityStepper extends LitElement {
   @property() sku = "";
 

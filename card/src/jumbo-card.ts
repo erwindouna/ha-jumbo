@@ -1,23 +1,17 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
 import "./components/basket-view";
 import "./components/earlier-view";
 import "./components/lists-view";
-import "./components/product-detail";
 import "./components/search-view";
-import { errorText, type I18n, renderError } from "./components/state";
-import { JumboApi, JumboError, resolveEntryId, toJumboError } from "./data/api";
-import { type BasketSnapshot, BasketStore } from "./data/basket-store";
+import { renderDetail, renderToast, toastStyles } from "./components/shell";
+import { type I18n, renderError } from "./components/state";
+import { JumboSession } from "./data/session";
+import { defineElement } from "./define";
 import { createLocalize, hassLanguage } from "./i18n";
 import { icon, type IconName } from "./icons";
 import { sharedStyles } from "./styles";
-import type {
-  HomeAssistant,
-  JumboCardConfig,
-  OpenProductDetail,
-  SetQuantityDetail,
-  TabId,
-} from "./types";
+import type { HomeAssistant, JumboCardConfig, TabId } from "./types";
 
 const TABS: { id: TabId; icon: IconName }[] = [
   { id: "search", icon: "search" },
@@ -26,9 +20,7 @@ const TABS: { id: TabId; icon: IconName }[] = [
   { id: "lists", icon: "lists" },
 ];
 
-export const TOAST_DURATION = 6000;
-
-@customElement("jumbo-card")
+@defineElement("jumbo-card")
 export class JumboCard extends LitElement {
   @property({ attribute: false }) hass?: HomeAssistant;
 
@@ -36,28 +28,9 @@ export class JumboCard extends LitElement {
 
   @state() private tab: TabId = "search";
 
-  @state() private api: JumboApi | undefined;
-
-  @state() private snapshot: BasketSnapshot | undefined;
-
-  @state() private setupError: JumboError | undefined;
-
-  @state() private toast: string | undefined;
-
-  @state() private detail: OpenProductDetail | undefined;
-
-  /** Gets the focus back when the details close. */
-  private detailOpener: HTMLElement | undefined;
-
-  private store: BasketStore | undefined;
-
-  private storeCleanup: (() => void)[] = [];
-
-  private setupToken = 0;
+  private readonly session = new JumboSession(this, () => this.i18n.localize);
 
   private needsSetup = true;
-
-  private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
   private i18nCache: I18n | undefined;
 
@@ -95,17 +68,10 @@ export class JumboCard extends LitElement {
     }
   }
 
-  disconnectedCallback(): void {
-    super.disconnectedCallback();
-    this.setupToken++;
-    this.teardownStore();
-    clearTimeout(this.toastTimer);
-  }
-
   protected willUpdate(): void {
     if (this.needsSetup && this.hass && this.config) {
       this.needsSetup = false;
-      void this.setup();
+      void this.session.start(this.config.entry_id);
     }
   }
 
@@ -122,31 +88,19 @@ export class JumboCard extends LitElement {
       return html``;
     }
     const i18n = this.i18n;
-    const error = this.setupError ?? this.snapshot?.error;
+    const { session } = this;
+    const error = session.setupError ?? session.snapshot?.error;
     return html`<ha-card>
       ${error ? renderError(i18n.localize, error, this.retry) : this.renderApp(i18n)}
-      ${
-        this.toast
-          ? html`<div class="toast" role="alert">
-              <span>${this.toast}</span>
-              <button
-                type="button"
-                aria-label=${i18n.localize("error.dismiss")}
-                @click=${this.dismissToast}
-              >
-                ${icon("close")}
-              </button>
-            </div>`
-          : nothing
-      }
+      ${renderToast(session, i18n)}
     </ha-card>`;
   }
 
   private renderApp(i18n: I18n): TemplateResult {
-    const { api, snapshot } = this;
+    const { session } = this;
+    const { api, snapshot, detail } = session;
     const quantities = snapshot?.quantities ?? new Map<string, number>();
     const count = snapshot?.lineCount ?? 0;
-    const detail = this.detail;
     return html`<div
         class="tabs"
         role="tablist"
@@ -188,8 +142,8 @@ export class JumboCard extends LitElement {
       <div
         class="content"
         ?hidden=${detail !== undefined}
-        @jumbo-set-quantity=${this.onSetQuantity}
-        @jumbo-open-product=${this.onOpenProduct}
+        @jumbo-set-quantity=${session.onSetQuantity}
+        @jumbo-open-product=${session.onOpenProduct}
       >
         ${
           api && snapshot
@@ -245,108 +199,12 @@ export class JumboCard extends LitElement {
               </div>`
         }
       </div>
-      ${
-        api && detail
-          ? html`<div
-              class="content"
-              @jumbo-set-quantity=${this.onSetQuantity}
-              @jumbo-close-product=${this.closeProduct}
-            >
-              <jumbo-product-detail
-                .api=${api}
-                .sku=${detail.sku}
-                .preview=${detail.product}
-                .quantity=${quantities.get(detail.sku) ?? 0}
-                .i18n=${i18n}
-              ></jumbo-product-detail>
-            </div>`
-          : nothing
-      }`;
-  }
-
-  private async setup(): Promise<void> {
-    const token = ++this.setupToken;
-    const hass = this.hass;
-    const config = this.config;
-    if (!hass || !config) {
-      return;
-    }
-    this.teardownStore();
-    this.setupError = undefined;
-    this.api = undefined;
-    this.snapshot = undefined;
-    this.detail = undefined;
-    let entryId: string;
-    try {
-      entryId = config.entry_id || (await resolveEntryId(hass));
-    } catch (err) {
-      if (token === this.setupToken) {
-        this.setupError = toJumboError(err);
-      }
-      return;
-    }
-    if (token !== this.setupToken) {
-      return;
-    }
-    const api = new JumboApi(() => {
-      if (!this.hass) {
-        throw new JumboError("unavailable");
-      }
-      return this.hass;
-    }, entryId);
-    const store = new BasketStore(api);
-    this.storeCleanup = [
-      store.subscribe((snapshot) => {
-        this.snapshot = snapshot;
-      }),
-      store.onChangeFailed((error) => this.showToast(error)),
-    ];
-    this.store = store;
-    this.api = api;
-    this.snapshot = store.snapshot;
-    await store.connect();
-  }
-
-  private teardownStore(): void {
-    this.storeCleanup.forEach((cleanup) => cleanup());
-    this.storeCleanup = [];
-    this.store?.disconnect();
-    this.store = undefined;
+      ${renderDetail(session, i18n)}`;
   }
 
   private readonly retry = (): void => {
     this.needsSetup = true;
     this.requestUpdate();
-  };
-
-  private onSetQuantity(event: CustomEvent<SetQuantityDetail>): void {
-    this.store?.setQuantity(event.detail.sku, event.detail.quantity);
-  }
-
-  private onOpenProduct(event: CustomEvent<OpenProductDetail>): void {
-    const [origin] = event.composedPath();
-    this.detailOpener = origin instanceof HTMLElement ? origin : undefined;
-    this.detail = event.detail;
-  }
-
-  private readonly closeProduct = (): void => {
-    this.detail = undefined;
-    const opener = this.detailOpener;
-    this.detailOpener = undefined;
-    void this.updateComplete.then(() => opener?.focus());
-  };
-
-  private showToast(error: JumboError): void {
-    const { localize } = this.i18n;
-    const reason = error.kind === "unknown" ? "" : ` ${errorText(localize, error)}`;
-    this.toast = `${localize("error.change_failed")}${reason}`;
-    clearTimeout(this.toastTimer);
-    this.toastTimer = setTimeout(this.dismissToast, TOAST_DURATION);
-  }
-
-  private readonly dismissToast = (): void => {
-    clearTimeout(this.toastTimer);
-    this.toast = undefined;
   };
 
   private selectTab(tab: TabId): void {
@@ -379,6 +237,7 @@ export class JumboCard extends LitElement {
 
   static styles = [
     sharedStyles,
+    toastStyles,
     css`
       :host {
         display: block;
@@ -513,45 +372,6 @@ export class JumboCard extends LitElement {
       .skeleton.block {
         height: 180px;
         border-radius: 12px;
-      }
-
-      .toast {
-        position: sticky;
-        z-index: 3;
-        bottom: 12px;
-        margin: 0 12px 12px;
-        flex: none;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 10px 8px 10px 16px;
-        border-radius: 8px;
-        background: var(--_error);
-        color: #fff;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-      }
-
-      .toast span {
-        flex: 1;
-      }
-
-      .toast button {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 36px;
-        height: 36px;
-        border-radius: 50%;
-        flex: none;
-      }
-
-      .toast button:focus-visible {
-        outline-color: #fff;
-      }
-
-      .toast .icon {
-        width: 20px;
-        height: 20px;
       }
     `,
   ];

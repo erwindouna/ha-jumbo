@@ -1,0 +1,26 @@
+[
+  {
+    "id": "promo-1",
+    "title": "10% off your next order",
+    "description": "Get 10% off groceries when you spend 50 euros or more.",
+    "active": true,
+    "canBeRedeemed": true,
+    "startDate": "2026-12-01T00:00:00.000Z",
+    "expirationDate": "2026-12-31T23:59:59.000Z"
+  },
+  {
+    "id": "promo-2",
+    "title": "Free delivery",
+    "description": null,
+    "active": true,
+    "startDate": "2026-12-01T00:00:00.000Z",
+    "expirationDate": "2026-12-31T23:59:59.000Z",
+    "personalizedStartDate": "2026-12-15T00:00:00.000Z",
+    "personalizedEndDate": "2026-12-22T23:59:59.000Z"
+  },
+  {
+    "id": "promo-3",
+    "title": "Expired offer",
+    "active": false
+  }
+]

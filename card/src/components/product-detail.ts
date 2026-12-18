@@ -1,11 +1,13 @@
 import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
-import { customElement, property, query, state } from "lit/decorators.js";
+import { property, query, state } from "lit/decorators.js";
+import { defineElement } from "../define";
 import { type JumboApi, type JumboError, toJumboError } from "../data/api";
 import type { TranslationKey } from "../i18n";
 import { icon } from "../icons";
 import { sharedStyles } from "../styles";
 import type { Product, ProductDetail } from "../types";
 import { hasPromo, renderPrice, renderUnitPrice } from "./price";
+import "./price-history";
 import "./product-image";
 import "./quantity-stepper";
 import { type I18n, renderError } from "./state";
@@ -22,7 +24,7 @@ const TEXT_FIELDS: { field: TextField; label: TranslationKey }[] = [
   { field: "safety_warning", label: "detail.safety_warning" },
 ];
 
-@customElement("jumbo-product-detail")
+@defineElement("jumbo-product-detail")
 export class JumboProductDetail extends LitElement {
   @property({ attribute: false }) api!: JumboApi;
 
@@ -174,6 +176,11 @@ export class JumboProductDetail extends LitElement {
     const hasContent =
       contains.length > 0 || mayContain.length > 0 || detail.ingredients.length > 0 || texts.length;
     return html`<div class="details">
+      <jumbo-price-history
+        .api=${this.api}
+        .sku=${detail.sku}
+        .i18n=${this.i18n}
+      ></jumbo-price-history>
       ${
         contains.length > 0 || mayContain.length > 0
           ? html`<section class="allergens">

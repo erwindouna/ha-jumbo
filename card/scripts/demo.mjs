@@ -7,12 +7,12 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 export async function serveDemo(port = 0) {
   const context = await esbuild.context({
     absWorkingDir: root,
-    entryPoints: ["demo/demo.ts"],
+    entryPoints: ["demo/demo.ts", "demo/panel-demo.ts"],
     bundle: true,
     format: "esm",
     target: "es2022",
     sourcemap: true,
-    outfile: "demo/dist/demo.js",
+    outdir: "demo/dist",
   });
   const server = await context.serve({ servedir: "demo", host: "127.0.0.1", port });
   return {
@@ -24,4 +24,5 @@ export async function serveDemo(port = 0) {
 if (import.meta.url === new URL(process.argv[1], "file://").href) {
   const { url } = await serveDemo(Number(process.env.PORT ?? 5180));
   console.log(`Jumbo card demo: ${url}`);
+  console.log(`Jumbo panel demo: ${url}panel.html`);
 }

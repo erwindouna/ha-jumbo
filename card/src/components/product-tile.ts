@@ -1,5 +1,6 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { property } from "lit/decorators.js";
+import { defineElement } from "../define";
 import { sharedStyles } from "../styles";
 import type { Product } from "../types";
 import { openProduct } from "./open-product";
@@ -8,7 +9,7 @@ import "./product-image";
 import "./quantity-stepper";
 import type { I18n } from "./state";
 
-@customElement("jumbo-product-tile")
+@defineElement("jumbo-product-tile")
 export class JumboProductTile extends LitElement {
   @property({ attribute: false }) product!: Product;
 

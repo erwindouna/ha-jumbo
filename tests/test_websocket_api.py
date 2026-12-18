@@ -1,5 +1,6 @@
 """Tests for the websocket commands of the Jumbo card."""
 
+from dataclasses import replace
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -70,6 +71,9 @@ ENTRY_ID = "01JUMBO0000000000000000000"
             id="earlier_bought",
         ),
         pytest.param({"type": "jumbo/lists"}, "get_product_lists", (), {}, id="lists"),
+        pytest.param(
+            {"type": "jumbo/promotions"}, "get_promotions", (), {}, id="promotions"
+        ),
         pytest.param(
             {"type": "jumbo/list", "list_id": "list-1", "offset": 2},
             "get_product_list",
@@ -219,6 +223,55 @@ async def test_basket_subscription(
     )
     response = await client.receive_json()
     assert response["type"] == "result"
+
+
+@pytest.mark.usefixtures("mock_jumbo")
+async def test_orders_subscription(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+    snapshot: SnapshotAssertion,
+) -> None:
+    """Test that a subscriber gets the orders at once and on every update."""
+    await setup_integration(hass, mock_config_entry)
+    client = await hass_ws_client(hass)
+
+    await client.send_json_auto_id(
+        {"type": "jumbo/orders/subscribe", "entry_id": ENTRY_ID}
+    )
+    response = await client.receive_json()
+    subscription = response["id"]
+
+    assert response["success"]
+    event = await client.receive_json()
+    assert event["id"] == subscription
+    assert event["event"] == snapshot
+
+    coordinator = mock_config_entry.runtime_data.orders
+    coordinator.async_set_updated_data(
+        replace(coordinator.data, orders=(), next_order=None, eta=None)
+    )
+    event = await client.receive_json()
+    assert event["id"] == subscription
+    assert event["event"] == {"orders": []}
+
+
+@pytest.mark.usefixtures("mock_jumbo")
+async def test_orders_subscription_unknown_entry(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """Test that subscribing to the orders of an unknown entry fails."""
+    await setup_integration(hass, mock_config_entry)
+    client = await hass_ws_client(hass)
+
+    await client.send_json_auto_id(
+        {"type": "jumbo/orders/subscribe", "entry_id": "unknown"}
+    )
+    response = await client.receive_json()
+
+    assert response["error"]["code"] == "not_found"
 
 
 @pytest.mark.parametrize(
