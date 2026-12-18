@@ -229,3 +229,31 @@ add_recipe_to_basket:
       selector:
         text:
           multiple: true
+scan_product:
+  fields:
+    config_entry_id: *config_entry_id
+    barcode:
+      required: true
+      example: "8711715880154"
+      selector:
+        text:
+    to:
+      default: basket
+      selector:
+        select:
+          translation_key: scan_target
+          options:
+            - basket
+            - list
+            - todo
+    quantity:
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 99
+          mode: box
+    todo_entity:
+      selector:
+        entity:
+          domain: todo

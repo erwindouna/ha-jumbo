@@ -374,6 +374,15 @@
     },
     "recipe_not_found": {
       "message": "Geen Jumbo-recept gevonden voor \"{recipe}\"."
+    },
+    "invalid_barcode": {
+      "message": "{barcode} is geen barcode."
+    },
+    "product_not_orderable": {
+      "message": "{product} kan nu niet online besteld worden."
+    },
+    "todo_entity_missing": {
+      "message": "Kies de takenlijst waar het product op moet."
     }
   },
   "services": {
@@ -684,6 +693,32 @@
           "description": "SKU's van producten die je niet wilt toevoegen, bijvoorbeeld wat je altijd in huis hebt."
         }
       }
+    },
+    "scan_product": {
+      "name": "Product scannen",
+      "description": "Zoekt een product op met zijn barcode en zet het in het winkelmandje, op het boodschappenlijstje in de Jumbo-app of op een takenlijst. Geeft het product terug.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo-account",
+          "description": "Het Jumbo-account om te gebruiken."
+        },
+        "barcode": {
+          "name": "Barcode",
+          "description": "De barcode (EAN-13, EAN-8, UPC-A of GTIN-14) onder de streepjes op de verpakking."
+        },
+        "to": {
+          "name": "Naar",
+          "description": "Waar het product heen gaat."
+        },
+        "quantity": {
+          "name": "Aantal",
+          "description": "Hoeveel er in het winkelmandje of op de takenlijst komen. Het boodschappenlijstje in de Jumbo-app heeft geen aantallen."
+        },
+        "todo_entity": {
+          "name": "Takenlijst",
+          "description": "De takenlijst waar het product op komt, als Naar Takenlijst is."
+        }
+      }
     }
   },
   "selector": {
@@ -691,6 +726,13 @@
       "options": {
         "twice_daily": "Twee keer per dag",
         "daily": "Eén keer per dag"
+      }
+    },
+    "scan_target": {
+      "options": {
+        "basket": "Winkelmandje",
+        "list": "Boodschappenlijstje in de Jumbo-app",
+        "todo": "Takenlijst"
       }
     }
   }

@@ -111,6 +111,23 @@ async def test_add_item_by_sku(
     mock_jumbo.add_to_basket.assert_awaited_once_with("771364CAN", 1)
 
 
+async def test_add_item_by_barcode(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_jumbo: MagicMock
+) -> None:
+    """Test adding a product by its barcode."""
+    await setup_integration(hass, mock_config_entry)
+
+    await hass.services.async_call(
+        TODO_DOMAIN,
+        TodoServices.ADD_ITEM,
+        {ATTR_ENTITY_ID: ENTITY_ID, ATTR_ITEM: "8718452066810"},
+        blocking=True,
+    )
+
+    mock_jumbo.get_product_by_barcode.assert_awaited_once_with("8718452066810")
+    mock_jumbo.search.assert_not_awaited()
+
+
 async def test_add_item_unknown_sku_is_searched(
     hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_jumbo: MagicMock
 ) -> None:

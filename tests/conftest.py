@@ -110,7 +110,7 @@ def mock_jumbo(
     client.get_order_eta.return_value = OrderEta.from_dict(load_fixture("eta.json"))
     client.get_order.return_value = Order.from_dict(load_fixture("order.json"))
     client.search.return_value = search
-    client.find_product.return_value = search.products[0]
+    client.get_product_by_barcode.return_value = search.products[0]
     client.get_products.return_value = [search.products[3]]
     client.get_product.return_value = ProductDetail.from_dict(
         load_fixture("product.json")

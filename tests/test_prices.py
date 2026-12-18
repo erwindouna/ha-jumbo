@@ -500,7 +500,7 @@ async def test_watch_and_unwatch(
 ) -> None:
     """Test watching a product, which records its price at once."""
     await setup_integration(hass, mock_config_entry)
-    mock_prices.find_product.return_value = products[MILK_2L]
+    mock_prices.get_product_by_barcode.return_value = products[MILK_2L]
     mock_prices.search.return_value = ProductSearch(
         products=[products[MILK_2L]], count=1
     )
