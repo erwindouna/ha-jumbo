@@ -61,6 +61,7 @@ from .slots import DeliverySlot, delivery_slots
 from .unavailable import UnavailableProducts
 
 if TYPE_CHECKING:
+    from .meal_plan import JumboMealPlan
     from .prices import JumboPriceCoordinator
 
 ORDERS_LIMIT = 5
@@ -167,6 +168,7 @@ class JumboData:
     earlier_bought: JumboEarlierBoughtCoordinator
     shopping_list: JumboShoppingListCoordinator
     restock: JumboRestockCoordinator
+    meal_plan: JumboMealPlan
     prices: JumboPriceCoordinator | None = None
     delivery_slots: JumboDeliverySlotsCoordinator | None = None
 

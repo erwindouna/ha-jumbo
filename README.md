@@ -111,6 +111,7 @@ All entities belong to one service device named after the config entry.
 | Order changeable | Binary sensor | Whether you can still change your first open order. Turns off at the deadline. |
 | Order changeable until | Sensor | The deadline to change your first open order. |
 | Deliveries | Calendar | The delivery or collection slots of your orders. |
+| Meal plan | Calendar | The Jumbo recipes you planned on days. See [Meal plan](#meal-plan). |
 | Order | Event | Fires when an order moves to another stage, for example out for delivery or delivered. |
 | Next order status | Sensor | The status of your next order, for example open or ready for delivery. |
 | Next order delivery start | Sensor | The start of the delivery or collection slot. |
@@ -282,6 +283,24 @@ The calendar uses the orders the integration already follows. When you look furt
 last five orders, it loads the older orders once, until the orders are updated again. The number of
 products takes a request per order and is left out when it cannot be loaded.
 
+### Meal plan
+
+Plan Jumbo recipes on days, then add the ingredients of a whole week to the basket at once. The plan is
+kept in Home Assistant (Jumbo does not know about it) and shown in the **Meal plan** calendar, one
+all-day event per meal with the recipe title, the portions and the link to the recipe.
+
+- Plan a meal with `jumbo.plan_meal`, a voice assistant ("Plan lasagne on Friday") or the calendar: add
+  an event whose title is the recipe to search for (the first recipe found is planned), a recipe ID or a
+  link to a recipe on jumbo.com. Events with a time are planned on their day; repeating events are
+  refused.
+- Move a meal by moving its event; renaming the event plans the recipe found for the new title instead.
+  Deleting the event removes the meal.
+- `jumbo.add_meal_plan_to_basket` (or "Add this week's meals to the basket") adds the products of all
+  meals in a period together: a product that several meals need is added once, with the quantities
+  summed. With `only_missing` it skips the products already in the basket.
+
+Meals of more than a year ago are forgotten.
+
 ### The order event
 
 The **Order** event entity fires when one of your orders moves to another stage. The stages follow the
@@ -413,6 +432,10 @@ Every action needs the Jumbo account (`config_entry_id`) to use.
 | `jumbo.swap_product` | Replaces the product with `sku` in the basket by the product with `new_sku`, in the same quantity unless you pass `quantity`. Optionally returns the new `product` and its `quantity`. |
 | `jumbo.search_recipes` | Searches Jumbo's recipes for `query` and returns up to `limit` (default 5) `recipes` (`id`, `title`, `url`, `image`, `cooking_time` in minutes, `persons`) and the `total` as response data. |
 | `jumbo.add_recipe_to_basket` | Adds the products of the ingredients of a Jumbo recipe to the basket, on top of what is in it. Pass exactly one of `recipe_id`, `url` (the link on jumbo.com) or `query` (the first recipe found). Optional: `portions` (default: the recipe's), `only_missing` (skip products already in the basket) and `skip_skus` (products you always have). Optionally returns the `recipe` and the `added` (`sku`, `title`, `quantity`), `skipped` and `unavailable` products, and the ingredients `without_product` (such as water or a baking dish). |
+| `jumbo.plan_meal` | Plans a Jumbo recipe on `date` in the [meal plan](#meal-plan). Pass exactly one of `recipe_id`, `url` or `query` (the first recipe found), and optionally `portions` (default: the recipe's). Optionally returns the planned meal (`id`, `date`, `recipe_id`, `title`, `url`, `image`, `portions`). |
+| `jumbo.unplan_meal` | Removes the meal with `meal_id`, or all meals on `date`, from the meal plan. Optionally returns the `removed` meals. |
+| `jumbo.get_meal_plan` | Returns the planned `meals` from `start_date` (default today) to `end_date` (default six days later) as response data. |
+| `jumbo.add_meal_plan_to_basket` | Adds the products of the ingredients of all meals from `start_date` (default today) to `end_date` (default six days later) to the basket, the same product once with the quantities summed. Optional: `only_missing` and `skip_skus`, as for `jumbo.add_recipe_to_basket`. Optionally returns the `meals`, the `added`, `skipped` and `unavailable` products, the ingredients `without_product` and the meals whose recipe Jumbo no longer has (`recipes_not_found`). |
 | `jumbo.add_list_to_basket` | Adds all products of a product list to the basket, in the quantities of the list (1 for products the list gives no count for, such as weighed ones). Pass exactly one of `list_name` (the name as in the app; upper and lower case do not matter) or `list_id`. Products already in the basket get the list quantity on top. Products that cannot be ordered now are skipped. Optionally returns the `list` title, its `list_id` and the `added` (`sku`, `title`, `quantity`) and `skipped` (`sku`, `title`) products as response data. |
 
 Example: add milk when you scan the empty carton.
@@ -513,6 +536,10 @@ in my Jumbo basket" or "When does my groceries delivery arrive?".
 | `get_previously_bought` | Reads the products you bought before, most bought first, optionally only those that match a name. |
 | `get_running_out` | Reads the products you are expected to run out of soon ("What am I running out of?"). It does not add them; ask the agent to add the ones you want. |
 | `add_recipe_to_basket` | Finds a Jumbo recipe by name and adds the products of its ingredients, optionally for a number of persons and only those not in the basket yet ("Add the ingredients for lasagne for 4"). |
+| `plan_meal` | Plans a Jumbo recipe found by name on a day of the meal plan ("Plan lasagne on Friday"). |
+| `get_meal_plan` | Reads the meals planned in a period ("What are we eating this week?"). |
+| `unplan_meal` | Removes the meals of a day, or only the one with a recipe name, from the meal plan. |
+| `add_meal_plan_to_basket` | Adds the ingredients of all meals planned in a period to the basket ("Add this week's meals to the basket"). |
 
 The tools only change the basket. They cannot place, change or cancel orders; do that in the Jumbo app.
 
@@ -638,8 +665,8 @@ your customer number, addresses and order numbers are left out. Add them to an
 ## Removing the integration
 
 Remove the Jumbo entry in **Settings** > **Devices & services**, then remove the integration in the
-Marketplace (or HACS) and restart Home Assistant. The price history the integration keeps itself is
-removed with the entry; the spending and price statistics stay in the recorder.
+Marketplace (or HACS) and restart Home Assistant. The price history and the meal plan the integration
+keeps itself are removed with the entry; the spending and price statistics stay in the recorder.
 
 ## Development
 
