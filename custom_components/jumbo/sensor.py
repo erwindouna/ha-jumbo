@@ -21,19 +21,20 @@ from homeassistant.util import dt as dt_util
 
 from .const import DELIVERY_SLOTS_DAYS, RESTOCK_DAYS_AHEAD
 from .coordinator import (
+    JUMBO_TIME_ZONE,
     JumboBasketCoordinator,
     JumboConfigEntry,
     JumboDeliverySlotsCoordinator,
     JumboOrders,
     JumboOrdersCoordinator,
     JumboRestockCoordinator,
-    JumboSpending,
     JumboSpendingCoordinator,
 )
 from .entity import JumboEntity
-from .helpers import in_basket, restock_due, restock_suggestions
+from .helpers import in_basket, monthly_budget, restock_due, restock_suggestions
 from .prices import JumboPriceCoordinator, JumboPrices, point_to_json
 from .slots import DeliverySlot, cheapest, choosable
+from .spending import JumboSpending
 
 PARALLEL_UPDATES = 0
 
@@ -59,7 +60,9 @@ class JumboOrdersSensorEntityDescription(SensorEntityDescription):
 class JumboSpendingSensorEntityDescription(SensorEntityDescription):
     """Describes a sensor of the money spent."""
 
-    value_fn: Callable[[JumboSpending], SensorValue]
+    value_fn: Callable[[JumboSpending, Decimal | None], SensorValue]
+    last_reset_fn: Callable[[JumboSpending], datetime] | None = None
+    needs_budget: bool = False
 
 
 def _amount(money: Money | None) -> Decimal | None:
@@ -74,6 +77,12 @@ def _basket_total(basket: Basket) -> Decimal | None:
     if basket.calculation is None or basket.calculation.totals is None:
         return None
     return _amount(basket.calculation.totals.total_to_pay)
+
+
+def _start_of_month(spending: JumboSpending) -> datetime:
+    """Return the start of the month the spending was read in, in Dutch time."""
+    month = spending.months[0].month
+    return datetime(month.year, month.month, 1, tzinfo=JUMBO_TIME_ZONE)
 
 
 def _last_order_date(orders: JumboOrders) -> date | None:
@@ -240,7 +249,28 @@ SPENDING_SENSORS: tuple[JumboSpendingSensorEntityDescription, ...] = (
         device_class=SensorDeviceClass.MONETARY,
         native_unit_of_measurement=CURRENCY_EURO,
         suggested_display_precision=2,
-        value_fn=lambda spending: spending.this_month,
+        state_class=SensorStateClass.TOTAL,
+        value_fn=lambda spending, _: spending.this_month,
+        last_reset_fn=_start_of_month,
+    ),
+    JumboSpendingSensorEntityDescription(
+        key="spent_last_month",
+        translation_key="spent_last_month",
+        device_class=SensorDeviceClass.MONETARY,
+        native_unit_of_measurement=CURRENCY_EURO,
+        suggested_display_precision=2,
+        value_fn=lambda spending, _: spending.last_month,
+    ),
+    JumboSpendingSensorEntityDescription(
+        key="budget_left",
+        translation_key="budget_left",
+        device_class=SensorDeviceClass.MONETARY,
+        native_unit_of_measurement=CURRENCY_EURO,
+        suggested_display_precision=2,
+        value_fn=lambda spending, budget: (
+            budget - spending.this_month if budget is not None else None
+        ),
+        needs_budget=True,
     ),
 )
 
@@ -272,6 +302,7 @@ async def async_setup_entry(
             *(
                 JumboSpendingSensor(data.spending, description)
                 for description in SPENDING_SENSORS
+                if not description.needs_budget or monthly_budget(entry) is not None
             ),
             JumboRestockSensor(data.restock, RESTOCK_SENSOR),
         ]
@@ -321,7 +352,16 @@ class JumboSpendingSensor(JumboEntity[JumboSpendingCoordinator], SensorEntity):
     @property
     def native_value(self) -> SensorValue:
         """Return the value of the sensor."""
-        return self.entity_description.value_fn(self.coordinator.data)
+        return self.entity_description.value_fn(
+            self.coordinator.data, monthly_budget(self.coordinator.config_entry)
+        )
+
+    @property
+    def last_reset(self) -> datetime | None:
+        """Return when the total of the sensor started from 0."""
+        if (last_reset_fn := self.entity_description.last_reset_fn) is None:
+            return None
+        return last_reset_fn(self.coordinator.data)
 
 
 class JumboDealsSensor(JumboEntity[JumboPriceCoordinator], SensorEntity):

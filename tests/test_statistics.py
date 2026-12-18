@@ -2,11 +2,21 @@
 
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from unittest.mock import MagicMock
+from typing import Any
+from unittest.mock import MagicMock, patch
 
 from aiojumbo import Money, OrderPage, OrderStatus, OrderStatusCategory, OrderSummary
 from freezegun.api import FrozenDateTimeFactory
-from homeassistant.components.recorder.statistics import statistics_during_period
+from homeassistant.components.recorder.models import (
+    StatisticData,
+    StatisticMeanType,
+    StatisticMetaData,
+)
+from homeassistant.components.recorder.statistics import (
+    async_add_external_statistics,
+    statistics_during_period,
+)
+from homeassistant.const import CURRENCY_EURO
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 import pytest
@@ -19,10 +29,15 @@ from pytest_homeassistant_custom_component.components.recorder.common import (
 )
 from pytest_homeassistant_custom_component.typing import RecorderInstanceGenerator
 
+from custom_components.jumbo.const import DOMAIN
+
 from . import setup_integration
 
 STATISTIC_ID = "jumbo:spent_12345"
 SENSOR = "sensor.jumbo_spent_this_month"
+DAIRY_STATISTIC_ID = "jumbo:spending_12345_zuivel_boter_en_eieren"
+OTHER_STATISTIC_ID = "jumbo:spending_12345_other"
+RESTOCK_STORAGE_KEY = "jumbo.01JUMBO0000000000000000000.purchases"
 
 pytestmark = pytest.mark.freeze_time("2026-12-17 12:00:00+00:00")
 
@@ -199,3 +214,110 @@ async def test_paging_stops_at_lookback(
     ]
     assert len(closed_calls) == 1
     assert hass.states.get(SENSOR).state == "0"
+
+
+def _department_rows(
+    hass: HomeAssistant, statistic_ids: set[str]
+) -> dict[str, dict[date, tuple[float, float]]]:
+    stats = statistics_during_period(
+        hass,
+        datetime(2026, 1, 1, tzinfo=dt_util.UTC),
+        None,
+        statistic_ids,
+        "hour",
+        None,
+        {"state", "sum"},
+    )
+    return {
+        statistic_id: {
+            dt_util.as_local(dt_util.utc_from_timestamp(row["start"])).date(): (
+                row["state"],
+                row["sum"],
+            )
+            for row in rows
+        }
+        for statistic_id, rows in stats.items()
+    }
+
+
+@pytest.mark.usefixtures("recorder_mock", "mock_jumbo")
+async def test_department_import(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    hass_storage: dict[str, Any],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Test the monthly statistics per department, after the rows written before."""
+    hass_storage[RESTOCK_STORAGE_KEY] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": RESTOCK_STORAGE_KEY,
+        "data": {
+            "orders": {
+                "1234490": {
+                    "date": "2026-12-05",
+                    "products": {},
+                    "lines": {"305425PAK": "10.00", "100001STK": "3.12"},
+                },
+                "50": {
+                    "date": "2026-08-10",
+                    "products": {},
+                    "lines": {"305425PAK": "5.00"},
+                },
+                # Before the months of which every order is read
+                "40": {
+                    "date": "2026-05-10",
+                    "products": {},
+                    "lines": {"305425PAK": "7.00"},
+                },
+            },
+            "products": {},
+            "departments": {"305425PAK": "Zuivel, boter en eieren", "100001STK": None},
+        },
+    }
+    async_add_external_statistics(
+        hass,
+        StatisticMetaData(
+            mean_type=StatisticMeanType.NONE,
+            has_sum=True,
+            name="Jumbo Zuivel, boter en eieren",
+            source=DOMAIN,
+            statistic_id=DAIRY_STATISTIC_ID,
+            unit_class=None,
+            unit_of_measurement=CURRENCY_EURO,
+        ),
+        [
+            StatisticData(
+                start=dt_util.start_of_local_day(date(2026, 6, 1)),
+                state=100.0,
+                sum=100.0,
+            )
+        ],
+    )
+    await async_wait_recording_done(hass)
+
+    await setup_integration(hass, mock_config_entry)
+    await async_wait_recording_done(hass)
+
+    rows = await hass.async_add_executor_job(
+        _department_rows, hass, {DAIRY_STATISTIC_ID, OTHER_STATISTIC_ID}
+    )
+    assert rows[DAIRY_STATISTIC_ID] == {
+        date(2026, 6, 1): (100.0, 100.0),
+        date(2026, 7, 1): (0.0, 100.0),
+        date(2026, 8, 1): (5.0, 105.0),
+        date(2026, 9, 1): (0.0, 105.0),
+        date(2026, 10, 1): (0.0, 105.0),
+        date(2026, 11, 1): (0.0, 105.0),
+        date(2026, 12, 1): (10.0, 115.0),
+    }
+    assert rows[OTHER_STATISTIC_ID][date(2026, 12, 1)] == (3.12, 3.12)
+
+    # Unchanged months are not written again
+    with patch(
+        "custom_components.jumbo.coordinator.async_add_external_statistics"
+    ) as mock_add:
+        freezer.tick(timedelta(hours=1))
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert mock_add.call_count == 1
