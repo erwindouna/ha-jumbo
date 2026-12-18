@@ -214,6 +214,81 @@
     'state': '63.12',
   })
 # ---
+# name: test_sensors[sensor.jumbo_missing_products_last_order-entry]
+  EntityRegistryEntrySnapshot({
+    'aliases': list([
+      None,
+    ]),
+    'area_id': None,
+    'capabilities': None,
+    'config_entry_id': <ANY>,
+    'config_subentry_id': <ANY>,
+    'device_class': None,
+    'device_id': <ANY>,
+    'disabled_by': None,
+    'domain': 'sensor',
+    'entity_category': None,
+    'entity_id': 'sensor.jumbo_missing_products_last_order',
+    'has_entity_name': True,
+    'hidden_by': None,
+    'icon': None,
+    'id': <ANY>,
+    'labels': set({
+    }),
+    'name': None,
+    'object_id_base': 'Missing products last order',
+    'options': dict({
+    }),
+    'original_device_class': None,
+    'original_icon': None,
+    'original_name': 'Missing products last order',
+    'platform': 'jumbo',
+    'previous_unique_id': None,
+    'suggested_object_id': None,
+    'supported_features': 0,
+    'translation_key': 'last_order_missing_products',
+    'unique_id': '12345_last_order_missing_products',
+    'unit_of_measurement': 'products',
+  })
+# ---
+# name: test_sensors[sensor.jumbo_missing_products_last_order-state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Jumbo Missing products last order',
+      'missing_products': list([
+        dict({
+          'quantity': 2,
+          'sku': '771364CAN',
+          'title': 'Jumbo Halfvolle Melk 2 L',
+          'unit': 'pieces',
+        }),
+      ]),
+      'substituted_products': list([
+        dict({
+          'quantity': 1,
+          'sku': '47868DSL',
+          'substituted_by': list([
+            dict({
+              'quantity': 1,
+              'sku': '498518PAK',
+              'title': 'Jumbo Verse Halfvolle Melk 1 L',
+              'unit': 'pieces',
+            }),
+          ]),
+          'title': 'Arla Bio Halfvolle Melk 1 L',
+          'unit': 'pieces',
+        }),
+      ]),
+      <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: 'products',
+    }),
+    'context': <ANY>,
+    'entity_id': 'sensor.jumbo_missing_products_last_order',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': '1',
+  })
+# ---
 # name: test_sensors[sensor.jumbo_next_order_delivery_end-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([

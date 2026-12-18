@@ -47,6 +47,7 @@ ORDER_SENSORS = [
     "sensor.jumbo_next_order_stops_ahead",
     "sensor.jumbo_last_order_date",
     "sensor.jumbo_last_order_total",
+    "sensor.jumbo_missing_products_last_order",
 ]
 
 
@@ -284,3 +285,31 @@ async def test_update_authentication_error_starts_reauth(
     assert hass.states.get("sensor.jumbo_basket_total").state == STATE_UNAVAILABLE
     flows = hass.config_entries.flow.async_progress_by_handler(DOMAIN)
     assert [flow["context"]["source"] for flow in flows] == [SOURCE_REAUTH]
+
+
+@pytest.mark.parametrize(
+    ("status", "get_order_calls"),
+    [
+        pytest.param(OrderStatus.UNCOLLECTED, 0, id="not_completed"),
+        # The running-out prediction reads the completed order too
+        pytest.param(OrderStatus.COMPLETED, 2, id="order_not_found"),
+    ],
+)
+async def test_missing_products_unknown(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_jumbo: MagicMock,
+    orders: dict[OrderStatusCategory, OrderPage],
+    status: OrderStatus,
+    get_order_calls: int,
+) -> None:
+    """Test the missing products sensor without the products of a completed order."""
+    orders[OrderStatusCategory.CLOSED].orders[-1].status = status
+    mock_jumbo.get_order.return_value = None
+
+    await setup_integration(hass, mock_config_entry)
+
+    state = hass.states.get("sensor.jumbo_missing_products_last_order")
+    assert state.state == STATE_UNKNOWN
+    assert "missing_products" not in state.attributes
+    assert mock_jumbo.get_order.await_count == get_order_calls

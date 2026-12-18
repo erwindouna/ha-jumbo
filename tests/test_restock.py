@@ -290,21 +290,21 @@ async def test_backfill_is_spread(
 ) -> None:
     """Test that orders are read five per update, once, and kept in the store."""
     await setup_integration(hass, mock_config_entry)
-    assert mock_orders.get_order.await_count == 5
-    assert mock_config_entry.runtime_data.restock.update_interval == timedelta(
-        minutes=5
-    )
+    restock = mock_config_entry.runtime_data.restock
+    assert len(restock.orders) == 5
+    assert restock.update_interval == timedelta(minutes=5)
 
     freezer.tick(timedelta(minutes=5))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
-    assert mock_orders.get_order.await_count == 6
-    assert mock_config_entry.runtime_data.restock.update_interval == timedelta(hours=6)
+    assert len(restock.orders) == 6
+    assert restock.update_interval == timedelta(hours=6)
+    read = mock_orders.get_order.await_count
 
     freezer.tick(timedelta(hours=6))
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
-    assert mock_orders.get_order.await_count == 6
+    assert mock_orders.get_order.await_count == read
 
     await _async_write_store(hass, freezer)
     stored = hass_storage[STORAGE_KEY]["data"]
@@ -375,7 +375,8 @@ async def test_stored_orders(
 
     await setup_integration(hass, mock_config_entry)
 
-    mock_orders.get_order.assert_not_awaited()
+    # Only the check for missing products of the last order reads it
+    mock_orders.get_order.assert_awaited_once_with("100")
     state = hass.states.get(SENSOR)
     assert state is not None
     assert state.state == "2"
@@ -394,7 +395,13 @@ async def test_error_keeps_orders_read(
 ) -> None:
     """Test that the orders read before an error are kept."""
     order = _order("100", PURCHASES["2026-12-10"])
-    mock_orders.get_order.side_effect = [order, JumboConnectionError]
+
+    async def get_order(order_id: str) -> Order:
+        if order_id != "100":
+            raise JumboConnectionError
+        return order
+
+    mock_orders.get_order.side_effect = get_order
 
     await setup_integration(hass, mock_config_entry)
 
@@ -574,6 +581,7 @@ async def test_sensor_follows_basket(
 ) -> None:
     """Test that a product put in the basket no longer counts."""
     await _setup_all_orders(hass, mock_config_entry, freezer)
+    read = mock_orders.get_order.await_count
     basket = load_fixture("basket.json")
     basket["lines"][2]["sku"] = "771364CAN"
     mock_orders.get_basket.return_value = Basket.from_dict(basket)
@@ -585,4 +593,4 @@ async def test_sensor_follows_basket(
     state = hass.states.get(SENSOR)
     assert state is not None
     assert state.state == "1"
-    assert mock_orders.get_order.await_count == 6
+    assert mock_orders.get_order.await_count == read

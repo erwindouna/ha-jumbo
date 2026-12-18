@@ -49,6 +49,7 @@ class JumboOrdersSensorEntityDescription(SensorEntityDescription):
     """Describes a sensor of the orders."""
 
     value_fn: Callable[[JumboOrders], SensorValue]
+    attributes_fn: Callable[[JumboOrders], dict[str, Any] | None] = lambda _: None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -178,6 +179,18 @@ ORDERS_SENSORS: tuple[JumboOrdersSensorEntityDescription, ...] = (
         value_fn=_last_order_date,
     ),
     JumboOrdersSensorEntityDescription(
+        key="last_order_missing_products",
+        translation_key="last_order_missing_products",
+        value_fn=lambda orders: (
+            len(orders.last_order_missing.missing)
+            if orders.last_order_missing
+            else None
+        ),
+        attributes_fn=lambda orders: (
+            orders.last_order_missing.as_dict() if orders.last_order_missing else None
+        ),
+    ),
+    JumboOrdersSensorEntityDescription(
         key="last_order_total",
         translation_key="last_order_total",
         device_class=SensorDeviceClass.MONETARY,
@@ -247,11 +260,17 @@ class JumboOrdersSensor(JumboEntity[JumboOrdersCoordinator], SensorEntity):
     """A sensor of the orders."""
 
     entity_description: JumboOrdersSensorEntityDescription
+    _unrecorded_attributes = frozenset({"missing_products", "substituted_products"})
 
     @property
     def native_value(self) -> SensorValue:
         """Return the value of the sensor."""
         return self.entity_description.value_fn(self.coordinator.data)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Return the products of the sensor."""
+        return self.entity_description.attributes_fn(self.coordinator.data)
 
 
 class JumboSpendingSensor(JumboEntity[JumboSpendingCoordinator], SensorEntity):

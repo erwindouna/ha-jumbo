@@ -56,6 +56,27 @@
         "name": "Order changeable"
       }
     },
+    "calendar": {
+      "deliveries": {
+        "name": "Deliveries",
+        "state_attributes": {
+          "message": {
+            "state": {
+              "home_delivery": "Jumbo delivery",
+              "collection": "Jumbo pickup"
+            }
+          },
+          "description": {
+            "state": {
+              "order_id": "Order number",
+              "total": "Total",
+              "lines": "Products",
+              "status": "Status"
+            }
+          }
+        }
+      }
+    },
     "event": {
       "order": {
         "name": "Order",
@@ -78,6 +99,12 @@
           },
           "status": {
             "name": "Status"
+          },
+          "missing_products": {
+            "name": "Not delivered"
+          },
+          "substituted_products": {
+            "name": "Substituted"
           }
         }
       }
@@ -145,6 +172,18 @@
       "spent_this_month": {
         "name": "Spent this month"
       },
+      "last_order_missing_products": {
+        "name": "Missing products last order",
+        "unit_of_measurement": "products",
+        "state_attributes": {
+          "missing_products": {
+            "name": "Not delivered"
+          },
+          "substituted_products": {
+            "name": "Substituted"
+          }
+        }
+      },
       "running_out": {
         "name": "Products running out",
         "unit_of_measurement": "products"
@@ -195,6 +234,12 @@
     },
     "shopping_list_item_too_long": {
       "message": "An item of the shopping list can be at most 90 characters long."
+    },
+    "no_delivered_order": {
+      "message": "No delivered or collected order found."
+    },
+    "nothing_missing": {
+      "message": "Nothing was missing from the last order."
     }
   },
   "services": {
@@ -307,6 +352,20 @@
         "list_id": {
           "name": "List ID",
           "description": "The ID of the Jumbo product list. Use this or the list name."
+        }
+      }
+    },
+    "add_missing_to_basket": {
+      "name": "Add missing to basket",
+      "description": "Adds the products that were not delivered with the last order to the basket, in the quantities that were missing. Returns what was added.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo account",
+          "description": "The Jumbo account to use."
+        },
+        "include_substituted": {
+          "name": "Include substituted products",
+          "description": "Also add the products that were replaced by something else."
         }
       }
     },

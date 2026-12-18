@@ -56,6 +56,27 @@
         "name": "Bestelling aan te passen"
       }
     },
+    "calendar": {
+      "deliveries": {
+        "name": "Bezorgingen",
+        "state_attributes": {
+          "message": {
+            "state": {
+              "home_delivery": "Jumbo bezorging",
+              "collection": "Jumbo ophalen"
+            }
+          },
+          "description": {
+            "state": {
+              "order_id": "Bestelnummer",
+              "total": "Totaal",
+              "lines": "Producten",
+              "status": "Status"
+            }
+          }
+        }
+      }
+    },
     "event": {
       "order": {
         "name": "Bestelling",
@@ -78,6 +99,12 @@
           },
           "status": {
             "name": "Status"
+          },
+          "missing_products": {
+            "name": "Niet geleverd"
+          },
+          "substituted_products": {
+            "name": "Vervangen"
           }
         }
       }
@@ -145,6 +172,18 @@
       "spent_this_month": {
         "name": "Uitgegeven deze maand"
       },
+      "last_order_missing_products": {
+        "name": "Ontbrekende producten laatste bestelling",
+        "unit_of_measurement": "producten",
+        "state_attributes": {
+          "missing_products": {
+            "name": "Niet geleverd"
+          },
+          "substituted_products": {
+            "name": "Vervangen"
+          }
+        }
+      },
       "running_out": {
         "name": "Producten die opraken",
         "unit_of_measurement": "producten"
@@ -195,6 +234,12 @@
     },
     "shopping_list_item_too_long": {
       "message": "Een item op de boodschappenlijst mag maximaal 90 tekens lang zijn."
+    },
+    "no_delivered_order": {
+      "message": "Geen bezorgde of opgehaalde bestelling gevonden."
+    },
+    "nothing_missing": {
+      "message": "Er ontbrak niets aan je laatste bestelling."
     }
   },
   "services": {
@@ -310,9 +355,23 @@
         }
       }
     },
+    "add_missing_to_basket": {
+      "name": "Ontbrekende producten in mandje",
+      "description": "Zet de producten die bij je laatste bestelling niet geleverd zijn in je mandje, in de aantallen die ontbraken. Geeft terug wat er is toegevoegd.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo-account",
+          "description": "Het Jumbo-account om te gebruiken."
+        },
+        "include_substituted": {
+          "name": "Ook vervangen producten",
+          "description": "Zet ook de producten die door iets anders vervangen zijn in je mandje."
+        }
+      }
+    },
     "get_restock_suggestions": {
       "name": "Aanvulsuggesties ophalen",
-      "description": "Geeft de producten die naar verwachting opraken, voorspeld uit je afgeronde online bestellingen. Zet desgewenst de producten die nog niet in je mandje zitten erin.",
+      "description": "Geeft de producten die naar verwachting opraken, voorspeld uit je afgeronde online bestellingen. Zet desgewenst de producten die nog niet in je winkelmandje zitten erin.",
       "fields": {
         "config_entry_id": {
           "name": "Jumbo-account",
@@ -323,8 +382,8 @@
           "description": "Geef de producten die je naar verwachting binnen dit aantal dagen nodig hebt."
         },
         "add_to_basket": {
-          "name": "In mandje zetten",
-          "description": "Zet de producten die nog niet in je mandje zitten erin, in het aantal dat je meestal koopt. Producten die nu niet te bestellen zijn worden overgeslagen."
+          "name": "In winkelmandje zetten",
+          "description": "Zet de producten die nog niet in je winkelmandje zitten erin, in het aantal dat je meestal koopt. Producten die nu niet te bestellen zijn worden overgeslagen."
         }
       }
     }

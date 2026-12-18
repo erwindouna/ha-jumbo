@@ -40,6 +40,9 @@ async def async_get_config_entry_diagnostics(
                 "last_order": orders.last_order.to_dict()
                 if orders.last_order
                 else None,
+                "last_order_missing": orders.last_order_missing.as_dict()
+                if orders.last_order_missing
+                else None,
                 "update_interval": str(data.orders.update_interval),
             },
             "restock": {
