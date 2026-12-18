@@ -24,6 +24,7 @@
       }),
     ]),
     'list': 'Weekboodschappen',
+    'list_id': 'list-1',
     'skipped': list([
       dict({
         'sku': '123456PAK',
