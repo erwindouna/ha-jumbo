@@ -18,6 +18,8 @@ from aiojumbo import (
     ProductDetail,
     ProductList,
     ProductSearch,
+    Recipe,
+    RecipeSearch,
     SearchSuggestions,
     ShoppingList,
     Tokens,
@@ -148,6 +150,10 @@ def mock_jumbo(
         for product in load_fixture("alternatives.json")["alternatives"]
     ]
     client.swap_basket_line.return_value = changed
+    client.search_recipes.return_value = RecipeSearch.from_dict(
+        load_fixture("recipes.json")
+    )
+    client.get_recipe.return_value = Recipe.from_dict(load_fixture("recipe.json"))
     client.update_basket_line.return_value = changed
     client.remove_basket_lines.return_value = changed
     return client

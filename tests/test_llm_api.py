@@ -57,6 +57,7 @@ async def test_api(
         ("get_next_delivery", True),
         ("get_previously_bought", True),
         ("get_running_out", True),
+        ("add_recipe_to_basket", False),
     ]
 
     await hass.config_entries.async_unload(mock_config_entry.entry_id)

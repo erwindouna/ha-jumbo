@@ -371,6 +371,9 @@
     },
     "product_not_tracked": {
       "message": "No price history for product {product}."
+    },
+    "recipe_not_found": {
+      "message": "No Jumbo recipe found for \"{recipe}\"."
     }
   },
   "services": {
@@ -627,6 +630,58 @@
         "quantity": {
           "name": "Quantity",
           "description": "How many of the new product. Default: the quantity of the replaced product."
+        }
+      }
+    },
+    "search_recipes": {
+      "name": "Search recipes",
+      "description": "Searches the recipes of Jumbo and returns them as response data.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo account",
+          "description": "The Jumbo account to use."
+        },
+        "query": {
+          "name": "Search terms",
+          "description": "What to search for, for example lasagne."
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "How many recipes to return."
+        }
+      }
+    },
+    "add_recipe_to_basket": {
+      "name": "Add recipe to basket",
+      "description": "Adds the products of the ingredients of a Jumbo recipe to the basket. Pass exactly one of recipe ID, recipe link or search terms (the first recipe found is used).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo account",
+          "description": "The Jumbo account to use."
+        },
+        "recipe_id": {
+          "name": "Recipe ID",
+          "description": "The ID of the recipe, from Search recipes."
+        },
+        "url": {
+          "name": "Recipe link",
+          "description": "The link to the recipe on jumbo.com."
+        },
+        "query": {
+          "name": "Search terms",
+          "description": "Search terms; the first recipe found is used."
+        },
+        "portions": {
+          "name": "Portions",
+          "description": "For how many persons. Default: the portions of the recipe."
+        },
+        "only_missing": {
+          "name": "Only missing products",
+          "description": "Skip the products that are already in the basket."
+        },
+        "skip_skus": {
+          "name": "Skip products",
+          "description": "SKUs of products not to add, for example what you always have at home."
         }
       }
     }

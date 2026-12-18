@@ -371,6 +371,9 @@
     },
     "product_not_tracked": {
       "message": "Geen prijsgeschiedenis voor product {product}."
+    },
+    "recipe_not_found": {
+      "message": "Geen Jumbo-recept gevonden voor \"{recipe}\"."
     }
   },
   "services": {
@@ -627,6 +630,58 @@
         "quantity": {
           "name": "Aantal",
           "description": "Hoeveel van het nieuwe product. Standaard: het aantal van het vervangen product."
+        }
+      }
+    },
+    "search_recipes": {
+      "name": "Recepten zoeken",
+      "description": "Zoekt in de recepten van Jumbo en geeft ze terug als antwoord.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo-account",
+          "description": "Het Jumbo-account om te gebruiken."
+        },
+        "query": {
+          "name": "Zoektermen",
+          "description": "Waar je naar zoekt, bijvoorbeeld lasagne."
+        },
+        "limit": {
+          "name": "Aantal",
+          "description": "Hoeveel recepten je terugkrijgt."
+        }
+      }
+    },
+    "add_recipe_to_basket": {
+      "name": "Recept aan winkelmandje toevoegen",
+      "description": "Voegt de producten van de ingrediënten van een Jumbo-recept toe aan je winkelmandje. Geef precies één van recept-ID, receptlink of zoektermen (het eerste gevonden recept wordt gebruikt).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo-account",
+          "description": "Het Jumbo-account om te gebruiken."
+        },
+        "recipe_id": {
+          "name": "Recept-ID",
+          "description": "Het ID van het recept, uit Recepten zoeken."
+        },
+        "url": {
+          "name": "Receptlink",
+          "description": "De link naar het recept op jumbo.com."
+        },
+        "query": {
+          "name": "Zoektermen",
+          "description": "Zoektermen; het eerste gevonden recept wordt gebruikt."
+        },
+        "portions": {
+          "name": "Porties",
+          "description": "Voor hoeveel personen. Standaard: het aantal porties van het recept."
+        },
+        "only_missing": {
+          "name": "Alleen ontbrekende producten",
+          "description": "Sla de producten over die al in je winkelmandje zitten."
+        },
+        "skip_skus": {
+          "name": "Producten overslaan",
+          "description": "SKU's van producten die je niet wilt toevoegen, bijvoorbeeld wat je altijd in huis hebt."
         }
       }
     }

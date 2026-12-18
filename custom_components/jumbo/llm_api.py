@@ -21,12 +21,14 @@ from .helpers import (
     restock_due,
 )
 from .matching import is_available, match_previously_bought, match_products
+from .recipes import async_add_recipe_to_basket, async_find_recipe
 
 API_PROMPT = (
     "Tools for the Jumbo supermarket account {title}. Use them to search products, "
     "to read and change the basket of the online shop, and to read the next "
     "delivery, the products bought before and the products that are expected "
-    "to run out. You cannot place, change or cancel "
+    "to run out, and to add the ingredients of a Jumbo recipe to the basket. "
+    "You cannot place, change or cancel "
     "orders; tell the user to do that in the Jumbo app. After adding or removing a "
     "product, tell the user its title and price. Prices are in euros. If a name "
     "matches more than one product in the basket, ask the user which one."
@@ -362,6 +364,56 @@ class GetRunningOutTool(JumboTool):
         }
 
 
+class AddRecipeToBasketTool(JumboTool):
+    """Add the ingredients of a recipe to the basket."""
+
+    name = "add_recipe_to_basket"
+    title = "Add the ingredients of a Jumbo recipe to the basket"
+    description = (
+        "Find a recipe of Jumbo by name, for example 'lasagne', and add the products "
+        "of its ingredients to the basket of the Jumbo online shop. Returns the "
+        "recipe, the products that were added with their price, and the "
+        "ingredients that were skipped or have no product."
+    )
+    parameters = probatio.Schema(
+        {
+            probatio.Required(
+                "recipe", description="Name of the recipe to search for."
+            ): cv.string,
+            probatio.Optional(
+                "portions", description="For how many persons."
+            ): probatio.All(probatio.Coerce(int), probatio.Range(min=1, max=20)),
+            probatio.Optional(
+                "only_missing",
+                description="Skip products that are already in the basket.",
+                default=False,
+            ): cv.boolean,
+        }
+    )
+    annotations = ADDS
+
+    @override
+    async def _async_run(self, data: JumboData, args: dict[str, Any]) -> JsonObjectType:
+        recipe = await async_find_recipe(
+            data.client, query=args["recipe"], portions=args.get("portions")
+        )
+        result = await async_add_recipe_to_basket(
+            self._entry, recipe, only_missing=args["only_missing"]
+        )
+        return {
+            "recipe": recipe.title,
+            "portions": recipe.number_of_persons,
+            "added": [
+                {**_product(product), "quantity": quantity}
+                for product, quantity in result.added.values()
+            ],
+            "already_in_basket": [product.title for product in result.skipped],
+            "not_available": [product.title for product in result.unavailable],
+            "without_product": result.without_product,
+            "basket_total": basket_to_json(data.basket.data)["total"],
+        }
+
+
 TOOLS: tuple[type[JumboTool], ...] = (
     SearchProductsTool,
     GetBasketTool,
@@ -370,6 +422,7 @@ TOOLS: tuple[type[JumboTool], ...] = (
     GetNextDeliveryTool,
     GetPreviouslyBoughtTool,
     GetRunningOutTool,
+    AddRecipeToBasketTool,
 )
 
 

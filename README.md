@@ -400,6 +400,8 @@ Every action needs the Jumbo account (`config_entry_id`) to use.
 | `jumbo.get_restock_suggestions` | Returns the products expected to run out within `days` (default 7) as `products`, the way the **Products running out** sensor lists them. With `add_to_basket: true` it also adds the ones that are not in the basket yet, in the quantity you usually buy, and returns them as `added`; products that cannot be ordered now are returned as `skipped`. |
 | `jumbo.get_alternatives` | Returns the products Jumbo suggests instead of the product with `sku` as response data (`alternatives`), for example when it is not available. |
 | `jumbo.swap_product` | Replaces the product with `sku` in the basket by the product with `new_sku`, in the same quantity unless you pass `quantity`. Optionally returns the new `product` and its `quantity`. |
+| `jumbo.search_recipes` | Searches Jumbo's recipes for `query` and returns up to `limit` (default 5) `recipes` (`id`, `title`, `url`, `image`, `cooking_time` in minutes, `persons`) and the `total` as response data. |
+| `jumbo.add_recipe_to_basket` | Adds the products of the ingredients of a Jumbo recipe to the basket, on top of what is in it. Pass exactly one of `recipe_id`, `url` (the link on jumbo.com) or `query` (the first recipe found). Optional: `portions` (default: the recipe's), `only_missing` (skip products already in the basket) and `skip_skus` (products you always have). Optionally returns the `recipe` and the `added` (`sku`, `title`, `quantity`), `skipped` and `unavailable` products, and the ingredients `without_product` (such as water or a baking dish). |
 | `jumbo.add_list_to_basket` | Adds all products of a product list to the basket, in the quantities of the list (1 for products the list gives no count for, such as weighed ones). Pass exactly one of `list_name` (the name as in the app; upper and lower case do not matter) or `list_id`. Products already in the basket get the list quantity on top. Products that cannot be ordered now are skipped. Optionally returns the `list` title, its `list_id` and the `added` (`sku`, `title`, `quantity`) and `skipped` (`sku`, `title`) products as response data. |
 
 Example: add milk when you scan the empty carton.
@@ -499,6 +501,7 @@ in my Jumbo basket" or "When does my groceries delivery arrive?".
 | `get_next_delivery` | Reads the status, slot, "change until" time, total and expected arrival of the next order. |
 | `get_previously_bought` | Reads the products you bought before, most bought first, optionally only those that match a name. |
 | `get_running_out` | Reads the products you are expected to run out of soon ("What am I running out of?"). It does not add them; ask the agent to add the ones you want. |
+| `add_recipe_to_basket` | Finds a Jumbo recipe by name and adds the products of its ingredients, optionally for a number of persons and only those not in the basket yet ("Add the ingredients for lasagne for 4"). |
 
 The tools only change the basket. They cannot place, change or cancel orders; do that in the Jumbo app.
 
