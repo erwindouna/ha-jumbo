@@ -271,7 +271,7 @@ Every action needs the Jumbo account (`config_entry_id`) to use.
 | `jumbo.search_products` | Searches for `query` and returns up to `limit` (default 10) products as response data. |
 | `jumbo.get_product` | Returns the details of a product as response data: price, image, ingredients, allergens (`contains`, `may_contain`), Nutri-Score, description, storage, origin and barcode. Pass exactly one of `sku` or `barcode`. |
 | `jumbo.add_missing_to_basket` | Adds the products that were not delivered with your last order to the basket, in the quantities that were missing (1 for weighed products), on top of what is in the basket. With `include_substituted: true` the replaced products are added too. Optionally returns the `order_id` and the `added` products (`sku`, `title`, `quantity`) as response data. |
-| `jumbo.add_list_to_basket` | Adds all products of the product list `list_id` to the basket, in the quantities of the list (1 for products the list gives no count for, such as weighed ones). Products already in the basket get the list quantity on top. Products that cannot be ordered now are skipped. Optionally returns the `list` title and the `added` (`sku`, `title`, `quantity`) and `skipped` (`sku`, `title`) products as response data. |
+| `jumbo.add_list_to_basket` | Adds all products of a product list to the basket, in the quantities of the list (1 for products the list gives no count for, such as weighed ones). Pass exactly one of `list_name` (the name as in the app; upper and lower case do not matter) or `list_id`. Products already in the basket get the list quantity on top. Products that cannot be ordered now are skipped. Optionally returns the `list` title, its `list_id` and the `added` (`sku`, `title`, `quantity`) and `skipped` (`sku`, `title`) products as response data. |
 
 Example: add milk when you scan the empty carton.
 
@@ -295,6 +295,23 @@ Example: add bread and tell which one was picked.
     message: >-
       Added {{ added.product.title }}{{ " (bought before)" if added.previously_bought }},
       {{ added.quantity }} in the basket now.
+```
+
+Example: fill the basket with your weekly list every Sunday morning. If two of your lists have the
+same name, the action fails and its error shows the IDs of both, to use as `list_id` instead.
+
+```yaml
+triggers:
+  - trigger: time
+    at: "09:00:00"
+conditions:
+  - condition: time
+    weekday: sun
+actions:
+  - action: jumbo.add_list_to_basket
+    data:
+      config_entry_id: 01JXXXXXXXXXXXXXXXXXXXXXXX
+      list_name: Weekboodschappen
 ```
 
 ## Voice assistants
