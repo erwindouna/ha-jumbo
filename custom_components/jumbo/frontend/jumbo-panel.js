@@ -6,8 +6,8 @@ var Xt=Object.defineProperty;var Jt=Object.getOwnPropertyDescriptor;var l=(s,t,e
   :host {
     --_accent: var(--jumbo-card-accent-color, var(--primary-color, #03a9f4));
     --_on-accent: var(--jumbo-card-on-accent-color, var(--text-primary-color, #fff));
-    --_promo: var(--jumbo-card-promo-color, #fdc513);
-    --_on-promo: var(--jumbo-card-on-promo-color, #1c1c1c);
+    --_promo: var(--jumbo-card-promo-color, var(--_accent));
+    --_on-promo: var(--jumbo-card-on-promo-color, var(--_on-accent));
     --_surface: var(--ha-card-background, var(--card-background-color, #fff));
     --_muted: var(--secondary-text-color, #727272);
     --_divider: var(--divider-color, rgba(0, 0, 0, 0.12));
