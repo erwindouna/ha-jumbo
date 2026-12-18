@@ -1,0 +1,41 @@
+# serializer version: 1
+# name: test_spending
+  dict({
+    'budget': None,
+    'budget_left': None,
+    'currency': 'EUR',
+    'last_month': 50.0,
+    'months': list([
+      dict({
+        'departments': list([
+          dict({
+            'amount': 20.0,
+            'department': 'Frisdrank en sappen',
+          }),
+          dict({
+            'amount': 10.0,
+            'department': 'Zuivel, boter en eieren',
+          }),
+        ]),
+        'month': '2026-12',
+        'other': 33.12,
+        'total': 63.12,
+      }),
+      dict({
+        'departments': list([
+        ]),
+        'month': '2026-11',
+        'other': 50.0,
+        'total': 50.0,
+      }),
+      dict({
+        'departments': list([
+        ]),
+        'month': '2026-10',
+        'other': 30.0,
+        'total': 30.0,
+      }),
+    ]),
+    'this_month': 63.12,
+  })
+# ---

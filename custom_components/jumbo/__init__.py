@@ -82,12 +82,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> boo
     orders = JumboOrdersCoordinator(hass, entry, client)
     earlier_bought = JumboEarlierBoughtCoordinator(hass, entry, client)
     shopping_list = JumboShoppingListCoordinator(hass, entry, client)
-    spending = JumboSpendingCoordinator(hass, entry, client)
     restock = JumboRestockCoordinator(hass, entry, client)
+    spending = JumboSpendingCoordinator(hass, entry, client, restock)
     await basket.async_config_entry_first_refresh()
     await orders.async_config_entry_first_refresh()
     await earlier_bought.async_config_entry_first_refresh()
     await shopping_list.async_config_entry_first_refresh()
+    # The spending per department comes from the orders read before
+    await restock.async_load()
     await spending.async_config_entry_first_refresh()
     entry.async_on_unload(
         async_track_time_interval(

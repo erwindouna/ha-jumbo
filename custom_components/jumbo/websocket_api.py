@@ -15,9 +15,10 @@ from homeassistant.util import dt as dt_util
 import probatio
 
 from .const import DELIVERY_SLOTS_DAYS, DOMAIN, RESTOCK_DAYS_AHEAD
-from .coordinator import JumboConfigEntry
+from .coordinator import SPENDING_MONTHS, JumboConfigEntry
 from .helpers import (
     basket_to_json,
+    monthly_budget,
     orders_to_json,
     product_detail_to_json,
     product_to_json,
@@ -620,6 +621,30 @@ def ws_store(
 
 
 @callback
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "jumbo/spending",
+        probatio.Required("entry_id"): cv.string,
+        probatio.Optional("months", default=6): probatio.All(
+            int, probatio.Range(min=1, max=SPENDING_MONTHS)
+        ),
+    }
+)
+@callback
+def ws_spending(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return what was spent per month and department, and the budget."""
+    if (entry := _async_get_entry(hass, connection, msg)) is None:
+        return
+    connection.send_result(
+        msg["id"],
+        entry.runtime_data.spending.data.to_json(msg["months"], monthly_budget(entry)),
+    )
+
+
 def async_setup_websocket_api(hass: HomeAssistant) -> None:
     """Register the websocket commands."""
     websocket_api.async_register_command(hass, ws_search)
@@ -637,6 +662,7 @@ def async_setup_websocket_api(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_delivery_slots)
     websocket_api.async_register_command(hass, ws_recipe_search)
     websocket_api.async_register_command(hass, ws_recipe)
+    websocket_api.async_register_command(hass, ws_spending)
     websocket_api.async_register_command(hass, ws_meal_plan)
     websocket_api.async_register_command(hass, ws_meal_plan_subscribe)
     websocket_api.async_register_command(hass, ws_store)

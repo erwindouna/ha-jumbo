@@ -77,6 +77,10 @@ def _order(order_id: str, products: dict[str, int]) -> Order:
                     "quantity": quantity,
                     "pickedQuantity": quantity,
                     "unit": "pieces",
+                    "linePriceIncDiscount": {
+                        "amount": f"{quantity}.50",
+                        "currency": "EUR",
+                    },
                     "details": {
                         "sku": sku,
                         "title": f"Product {sku}",
@@ -312,6 +316,7 @@ async def test_backfill_is_spread(
     assert stored["orders"]["100"] == {
         "date": "2026-12-10",
         "products": {"771364CAN": 2, "305425PAK": 1},
+        "lines": {"771364CAN": "2.50", "305425PAK": "1.50"},
     }
     assert "999" not in stored["orders"]
     assert stored["products"]["771364CAN"] == {
@@ -349,6 +354,7 @@ async def test_paging(
     assert mock_config_entry.runtime_data.restock.orders["0"] == {
         "date": "2026-12-14",
         "products": {},
+        "lines": {},
     }
 
 
@@ -366,11 +372,18 @@ async def test_stored_orders(
         "key": STORAGE_KEY,
         "data": {
             "orders": {
-                f"10{index}": {"date": day, "products": products}
+                f"10{index}": {"date": day, "products": products, "lines": {}}
                 for index, (day, products) in enumerate(PURCHASES.items())
             }
-            | {"1": {"date": "2025-12-01", "products": {"1PAK": 1}}},
+            | {
+                "1": {
+                    "date": "2025-12-01",
+                    "products": {"1PAK": 1},
+                    "lines": {"1PAK": "1.00"},
+                }
+            },
             "products": {"1PAK": {"title": "Old", "image": None}},
+            "departments": {"1PAK": "Diepvries"},
         },
     }
 
@@ -385,6 +398,38 @@ async def test_stored_orders(
     stored = hass_storage[STORAGE_KEY]["data"]
     assert "1" not in stored["orders"]
     assert stored["products"] == {}
+    assert stored["departments"] == {}
+
+
+async def test_orders_without_lines_read_again(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_orders: MagicMock,
+    hass_storage: dict[str, Any],
+) -> None:
+    """Test that orders stored before the spending per department are read again."""
+    hass_storage[STORAGE_KEY] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": STORAGE_KEY,
+        "data": {
+            "orders": {
+                f"10{index}": {"date": day, "products": products}
+                for index, (day, products) in enumerate(PURCHASES.items())
+            },
+            "products": {},
+        },
+    }
+
+    await setup_integration(hass, mock_config_entry)
+
+    restock = mock_config_entry.runtime_data.restock
+    assert restock.orders["100"]["lines"] == {
+        "771364CAN": "2.50",
+        "305425PAK": "1.50",
+    }
+    assert "lines" not in restock.orders["105"]
+    assert "771364CAN" in restock.departments
 
 
 async def test_error_keeps_setup(

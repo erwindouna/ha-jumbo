@@ -1,6 +1,7 @@
 """Binary sensors for the Jumbo integration."""
 
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
 from aiojumbo import OrderStatus
@@ -18,8 +19,10 @@ from .coordinator import (
     JumboBasketCoordinator,
     JumboConfigEntry,
     JumboOrdersCoordinator,
+    JumboSpendingCoordinator,
 )
 from .entity import JumboEntity, JumboStoreEntity
+from .helpers import monthly_budget
 from .store import special_days, store_day_to_json, store_today
 
 PARALLEL_UPDATES = 0
@@ -40,6 +43,12 @@ ORDER_EDITABLE = BinarySensorEntityDescription(
     key="order_editable",
     translation_key="order_editable",
 )
+OVER_BUDGET = BinarySensorEntityDescription(
+    key="over_budget",
+    translation_key="over_budget",
+    device_class=BinarySensorDeviceClass.PROBLEM,
+)
+
 STORE_OPEN = BinarySensorEntityDescription(
     key="store_open",
     translation_key="store_open",
@@ -60,6 +69,10 @@ async def async_setup_entry(
             JumboOrderEditableBinarySensor(data.orders, ORDER_EDITABLE),
         ]
     )
+    if (budget := monthly_budget(entry)) is not None:
+        async_add_entities(
+            [JumboOverBudgetBinarySensor(data.spending, OVER_BUDGET, budget)]
+        )
     if data.store is not None:
         async_add_entities([JumboStoreOpenBinarySensor(data.store, STORE_OPEN)])
 
@@ -156,6 +169,27 @@ class JumboOrderEditableBinarySensor(
     def _async_cutoff_passed(self, _now: datetime) -> None:
         self._unsub_cutoff = None
         self.async_write_ha_state()
+
+
+class JumboOverBudgetBinarySensor(
+    JumboEntity[JumboSpendingCoordinator], BinarySensorEntity
+):
+    """Whether more was spent this month than the monthly budget."""
+
+    def __init__(
+        self,
+        coordinator: JumboSpendingCoordinator,
+        description: BinarySensorEntityDescription,
+        budget: Decimal,
+    ) -> None:
+        """Initialize the binary sensor."""
+        super().__init__(coordinator, description)
+        self._budget = budget
+
+    @property
+    def is_on(self) -> bool:
+        """Return whether the monthly budget is exceeded."""
+        return self.coordinator.data.this_month > self._budget
 
 
 class JumboStoreOpenBinarySensor(JumboStoreEntity, BinarySensorEntity):
