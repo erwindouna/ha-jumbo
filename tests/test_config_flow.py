@@ -25,6 +25,7 @@ from custom_components.jumbo.const import (
     CONF_PRICE_TRACKING,
     CONF_SHOW_IN_SIDEBAR,
     CONF_SORT_BY_DEPARTMENT,
+    CONF_TRACK_FAVOURITES,
     DOMAIN,
     PricePoll,
 )
@@ -276,6 +277,7 @@ async def test_options_flow(
         CONF_SORT_BY_DEPARTMENT: True,
         CONF_DELIVERY_SLOTS: False,
         CONF_MONTHLY_BUDGET: 0,
+        CONF_TRACK_FAVOURITES: True,
     }
 
 
@@ -304,5 +306,6 @@ async def test_options_flow_price_tracking(
         CONF_SORT_BY_DEPARTMENT: True,
         CONF_DELIVERY_SLOTS: False,
         CONF_MONTHLY_BUDGET: 0,
+        CONF_TRACK_FAVOURITES: True,
     }
     mock_setup_entry.assert_awaited_once()

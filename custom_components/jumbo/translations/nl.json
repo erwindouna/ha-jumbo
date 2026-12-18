@@ -45,6 +45,7 @@
           "price_poll": "Prijzen ophalen",
           "show_in_sidebar": "Jumbo in de zijbalk tonen",
           "delivery_slots": "Bezorgmomenten volgen",
+          "track_favourites": "Je favorieten volgen",
           "monthly_budget": "Maandbudget"
         },
         "data_description": {
@@ -54,6 +55,7 @@
           "show_in_sidebar": "Voegt een Jumbo-pagina toe aan de zijbalk voor beheerders, om te winkelen, bestellingen te volgen en lijstjes te beheren.",
           "sort_by_department": "Toon de items van je boodschappenlijst voor in de winkel gegroepeerd op de afdelingen van de Jumbo-catalogus, met de afdeling onder elk product. Items zonder product, zoals vrije tekst, komen onderaan.",
           "delivery_slots": "Kijk elke 30 minuten welke bezorgmomenten vrij zijn, voor de sensoren van het eerstvolgende en het goedkoopste bezorgmoment. Staat standaard uit.",
+          "track_favourites": "Volg ook de prijzen van de producten die je in minstens 3 bestellingen kocht en van de producten op je Jumbo-favorietenlijst, en krijg één melding per aanbieding als een ervan in de aanbieding is. Werkt alleen als prijzen volgen aan staat.",
           "monthly_budget": "Wat je per maand aan online bestellingen wilt uitgeven, in euro. Voegt de sensoren Budget overschreden en Budget over toe. 0 zet het budget uit."
         }
       }
@@ -98,6 +100,16 @@
             }
           }
         }
+      },
+      "meal_plan": {
+        "name": "Maaltijdplanning",
+        "state_attributes": {
+          "description": {
+            "state": {
+              "portions": "Porties"
+            }
+          }
+        }
       }
     },
     "event": {
@@ -138,7 +150,8 @@
             "state": {
               "price_drop": "Prijsdaling",
               "promotion_started": "Aanbieding gestart",
-              "lowest_in_30_days": "Laagste in 30 dagen"
+              "lowest_in_30_days": "Laagste in 30 dagen",
+              "favourite_on_offer": "Favoriet in de aanbieding"
             }
           },
           "sku": {
@@ -168,6 +181,27 @@
           },
           "watched": {
             "name": "Gevolgd",
+            "state": {
+              "true": "Ja",
+              "false": "Nee"
+            }
+          },
+          "favourite": {
+            "name": "Favoriet",
+            "state": {
+              "true": "Ja",
+              "false": "Nee"
+            }
+          },
+          "frequently_bought": {
+            "name": "Vaak gekocht",
+            "state": {
+              "true": "Ja",
+              "false": "Nee"
+            }
+          },
+          "on_favourites_list": {
+            "name": "Op favorietenlijst",
             "state": {
               "true": "Ja",
               "false": "Nee"
@@ -385,6 +419,15 @@
     },
     "recipe_not_found": {
       "message": "Geen Jumbo-recept gevonden voor \"{recipe}\"."
+    },
+    "meal_not_found": {
+      "message": "Geen geplande maaltijd met ID \"{meal}\"."
+    },
+    "meal_plan_recurring": {
+      "message": "Maaltijden kunnen niet herhalen; plan elke maaltijd op een eigen dag."
+    },
+    "invalid_date_range": {
+      "message": "De einddatum ligt voor de begindatum."
     }
   },
   "services": {
@@ -685,6 +728,98 @@
         "portions": {
           "name": "Porties",
           "description": "Voor hoeveel personen. Standaard: het aantal porties van het recept."
+        },
+        "only_missing": {
+          "name": "Alleen ontbrekende producten",
+          "description": "Sla de producten over die al in je winkelmandje zitten."
+        },
+        "skip_skus": {
+          "name": "Producten overslaan",
+          "description": "SKU's van producten die je niet wilt toevoegen, bijvoorbeeld wat je altijd in huis hebt."
+        }
+      }
+    },
+    "plan_meal": {
+      "name": "Maaltijd plannen",
+      "description": "Plant een Jumbo-recept op een dag van je maaltijdplanning. Geef precies één van recept-ID, receptlink of zoektermen (het eerste gevonden recept wordt gebruikt).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo-account",
+          "description": "Het Jumbo-account om te gebruiken."
+        },
+        "date": {
+          "name": "Datum",
+          "description": "De dag waarop je de maaltijd plant."
+        },
+        "recipe_id": {
+          "name": "Recept-ID",
+          "description": "Het ID van het recept, uit Recepten zoeken."
+        },
+        "url": {
+          "name": "Receptlink",
+          "description": "De link naar het recept op jumbo.com."
+        },
+        "query": {
+          "name": "Zoektermen",
+          "description": "Zoektermen; het eerste gevonden recept wordt gebruikt."
+        },
+        "portions": {
+          "name": "Porties",
+          "description": "Voor hoeveel personen. Standaard: het aantal porties van het recept."
+        }
+      }
+    },
+    "unplan_meal": {
+      "name": "Maaltijd uit planning halen",
+      "description": "Haalt een maaltijd uit je maaltijdplanning, of alle maaltijden van een dag. Geef precies één van maaltijd-ID of datum.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo-account",
+          "description": "Het Jumbo-account om te gebruiken."
+        },
+        "meal_id": {
+          "name": "Maaltijd-ID",
+          "description": "Het ID van de geplande maaltijd, uit Maaltijdplanning ophalen."
+        },
+        "date": {
+          "name": "Datum",
+          "description": "Haal alle maaltijden van deze dag weg."
+        }
+      }
+    },
+    "get_meal_plan": {
+      "name": "Maaltijdplanning ophalen",
+      "description": "Geeft de maaltijden die in een periode gepland zijn.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo-account",
+          "description": "Het Jumbo-account om te gebruiken."
+        },
+        "start_date": {
+          "name": "Begindatum",
+          "description": "De eerste dag. Standaard: vandaag."
+        },
+        "end_date": {
+          "name": "Einddatum",
+          "description": "De laatste dag. Standaard: zes dagen na de begindatum."
+        }
+      }
+    },
+    "add_meal_plan_to_basket": {
+      "name": "Maaltijdplanning aan winkelmandje toevoegen",
+      "description": "Voegt de producten van de ingrediënten van alle maaltijden in een periode toe aan je winkelmandje. Een product dat meer maaltijden nodig hebben, wordt één keer toegevoegd, met de aantallen opgeteld.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo-account",
+          "description": "Het Jumbo-account om te gebruiken."
+        },
+        "start_date": {
+          "name": "Begindatum",
+          "description": "De eerste dag. Standaard: vandaag."
+        },
+        "end_date": {
+          "name": "Einddatum",
+          "description": "De laatste dag. Standaard: zes dagen na de begindatum."
         },
         "only_missing": {
           "name": "Alleen ontbrekende producten",

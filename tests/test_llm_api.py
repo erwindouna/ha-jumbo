@@ -37,6 +37,7 @@ async def _async_call_tool(
 
 
 @pytest.mark.usefixtures("mock_jumbo")
+@pytest.mark.freeze_time("2026-12-18 12:00:00+00:00")
 async def test_api(
     hass: HomeAssistant,
     mock_config_entry: MockConfigEntry,
@@ -58,6 +59,10 @@ async def test_api(
         ("get_previously_bought", True),
         ("get_running_out", True),
         ("add_recipe_to_basket", False),
+        ("plan_meal", False),
+        ("get_meal_plan", True),
+        ("unplan_meal", False),
+        ("add_meal_plan_to_basket", False),
     ]
 
     await hass.config_entries.async_unload(mock_config_entry.entry_id)

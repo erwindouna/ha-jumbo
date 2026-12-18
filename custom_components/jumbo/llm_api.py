@@ -21,13 +21,20 @@ from .helpers import (
     restock_due,
 )
 from .matching import is_available, match_previously_bought, match_products
-from .recipes import async_add_recipe_to_basket, async_find_recipe
+from .meal_plan import (
+    async_add_meal_plan_to_basket,
+    async_plan_meal,
+    meal_plan_period,
+)
+from .recipes import async_add_recipe_to_basket, async_find_recipe, recipe_reference
 
 API_PROMPT = (
     "Tools for the Jumbo supermarket account {title}. Use them to search products, "
     "to read and change the basket of the online shop, and to read the next "
     "delivery, the products bought before and the products that are expected "
     "to run out, and to add the ingredients of a Jumbo recipe to the basket. "
+    "They also keep a meal plan: Jumbo recipes planned on days, whose "
+    "ingredients can be added to the basket for a period. Today is {today}. "
     "You cannot place, change or cancel "
     "orders; tell the user to do that in the Jumbo app. After adding or removing a "
     "product, tell the user its title and price. Prices are in euros. If a name "
@@ -414,6 +421,153 @@ class AddRecipeToBasketTool(JumboTool):
         }
 
 
+# A string first, so conversation agents are told to pass text
+DATE = probatio.All(cv.string, cv.date)
+
+
+class PlanMealTool(JumboTool):
+    """Plan a recipe on a day."""
+
+    name = "plan_meal"
+    title = "Plan a Jumbo recipe on a day"
+    description = (
+        "Plan a recipe of Jumbo on a day of the meal plan, for example 'plan "
+        "lasagne on Friday'. The recipe is found by name; the first recipe found "
+        "is planned. Returns the planned meal with the title of the recipe."
+    )
+    parameters = probatio.Schema(
+        {
+            probatio.Required(
+                "recipe", description="Name of the recipe to search for."
+            ): cv.string,
+            probatio.Required("date", description="The day, as YYYY-MM-DD."): DATE,
+            probatio.Optional(
+                "portions", description="For how many persons."
+            ): probatio.All(probatio.Coerce(int), probatio.Range(min=1, max=20)),
+        }
+    )
+    annotations = ADDS
+
+    @override
+    async def _async_run(self, data: JumboData, args: dict[str, Any]) -> JsonObjectType:
+        meal = await async_plan_meal(
+            self._entry,
+            args["date"],
+            **recipe_reference(args["recipe"]),
+            portions=args.get("portions"),
+        )
+        return {"planned": meal.as_dict()}
+
+
+PERIOD_PARAMETERS = {
+    probatio.Optional(
+        "start_date", description="First day, as YYYY-MM-DD. Default: today."
+    ): DATE,
+    probatio.Optional(
+        "end_date",
+        description="Last day, as YYYY-MM-DD. Default: six days after the first.",
+    ): DATE,
+}
+
+
+class GetMealPlanTool(JumboTool):
+    """Return the planned meals."""
+
+    name = "get_meal_plan"
+    title = "Get the Jumbo meal plan"
+    description = (
+        "Return the recipes planned on the days of a period, with their portions. "
+        "Use it for questions like 'what are we eating this week'."
+    )
+    parameters = probatio.Schema(PERIOD_PARAMETERS)
+    annotations = READ_ONLY
+
+    @override
+    async def _async_run(self, data: JumboData, args: dict[str, Any]) -> JsonObjectType:
+        start, end = meal_plan_period(args.get("start_date"), args.get("end_date"))
+        return {
+            "meals": [meal.as_dict() for meal in data.meal_plan.between(start, end)],
+            "start_date": start.isoformat(),
+            "end_date": end.isoformat(),
+        }
+
+
+class UnplanMealTool(JumboTool):
+    """Remove meals from the plan."""
+
+    name = "unplan_meal"
+    title = "Remove a meal from the Jumbo meal plan"
+    description = (
+        "Remove the meals planned on a day from the meal plan, or only the meal "
+        "whose recipe title matches a name."
+    )
+    parameters = probatio.Schema(
+        {
+            probatio.Required("date", description="The day, as YYYY-MM-DD."): DATE,
+            probatio.Optional(
+                "recipe", description="Only remove the meal with this recipe."
+            ): cv.string,
+        }
+    )
+    annotations = REMOVES
+
+    @override
+    async def _async_run(self, data: JumboData, args: dict[str, Any]) -> JsonObjectType:
+        meals = data.meal_plan.between(args["date"], args["date"])
+        if "recipe" in args:
+            name = args["recipe"].strip().casefold()
+            meals = [meal for meal in meals if name in meal.title.casefold()]
+        removed = await data.meal_plan.async_remove(meals)
+        return {"removed": [meal.as_dict() for meal in removed]}
+
+
+class AddMealPlanToBasketTool(JumboTool):
+    """Add the ingredients of the planned meals to the basket."""
+
+    name = "add_meal_plan_to_basket"
+    title = "Add the Jumbo meal plan to the basket"
+    description = (
+        "Add the products of the ingredients of all meals planned in a period to "
+        "the basket of the Jumbo online shop, for example 'add this week's meals "
+        "to the basket'. A product that several meals need is added once, with "
+        "the quantities summed. Returns the meals and the products that were "
+        "added with their price."
+    )
+    parameters = probatio.Schema(
+        {
+            **PERIOD_PARAMETERS,
+            probatio.Optional(
+                "only_missing",
+                description="Skip products that are already in the basket.",
+                default=False,
+            ): cv.boolean,
+        }
+    )
+    annotations = ADDS
+
+    @override
+    async def _async_run(self, data: JumboData, args: dict[str, Any]) -> JsonObjectType:
+        start, end = meal_plan_period(args.get("start_date"), args.get("end_date"))
+        result = await async_add_meal_plan_to_basket(
+            self._entry, start, end, only_missing=args["only_missing"]
+        )
+        return {
+            "meals": [
+                {"date": meal.day.isoformat(), "recipe": meal.title}
+                for meal in result.meals
+            ],
+            "added": [
+                {**_product(product), "quantity": quantity}
+                for product, quantity in result.added.values()
+            ],
+            "already_in_basket": [product.title for product in result.skipped],
+            "not_available": [product.title for product in result.unavailable],
+            "without_product": result.without_product,
+            "recipes_not_found": [meal.title for meal in result.not_found],
+            "basket_total": basket_to_json(data.basket.data)["total"],
+        }
+
+
 TOOLS: tuple[type[JumboTool], ...] = (
     SearchProductsTool,
     GetBasketTool,
@@ -423,6 +577,10 @@ TOOLS: tuple[type[JumboTool], ...] = (
     GetPreviouslyBoughtTool,
     GetRunningOutTool,
     AddRecipeToBasketTool,
+    PlanMealTool,
+    GetMealPlanTool,
+    UnplanMealTool,
+    AddMealPlanToBasketTool,
 )
 
 
@@ -439,7 +597,9 @@ class JumboLLMAPI(llm.API):
         """Return the instance of the API."""
         return llm.APIInstance(
             api=self,
-            api_prompt=API_PROMPT.format(title=self.entry.title),
+            api_prompt=API_PROMPT.format(
+                title=self.entry.title, today=f"{dt_util.now().date():%A %Y-%m-%d}"
+            ),
             llm_context=llm_context,
             tools=[tool(self.entry) for tool in TOOLS],
         )

@@ -385,6 +385,7 @@ class JumboDealsSensor(JumboEntity[JumboPriceCoordinator], SensorEntity):
                     "title": product.title,
                     "image": product.image,
                     "watched": product.sku in data.watched,
+                    "favourite": data.is_favourite(product.sku),
                     **point_to_json(point),
                 }
                 for product, point in data.deals

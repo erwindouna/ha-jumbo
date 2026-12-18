@@ -45,6 +45,7 @@
           "price_poll": "Read prices",
           "show_in_sidebar": "Show Jumbo in the sidebar",
           "delivery_slots": "Watch delivery slots",
+          "track_favourites": "Track your favourites",
           "monthly_budget": "Monthly budget"
         },
         "data_description": {
@@ -54,6 +55,7 @@
           "show_in_sidebar": "Adds a Jumbo page to the sidebar for administrators, to shop, follow orders and manage lists.",
           "sort_by_department": "Show the items of the in-store shopping list grouped by the departments of the Jumbo catalog, with the department below each product. Items without a product, such as free text, come last.",
           "delivery_slots": "Check every 30 minutes which home delivery slots are free, for the next available and the cheapest slot sensors. Off by default.",
+          "track_favourites": "Also track the prices of the products you bought in at least 3 orders and the products on your Jumbo favourites list, and tell you once per promotion when one of them is on offer. Needs price tracking.",
           "monthly_budget": "What you want to spend per month on online orders, in euro. Adds the Over budget and Budget left sensors. 0 turns the budget off."
         }
       }
@@ -98,6 +100,16 @@
             }
           }
         }
+      },
+      "meal_plan": {
+        "name": "Meal plan",
+        "state_attributes": {
+          "description": {
+            "state": {
+              "portions": "Portions"
+            }
+          }
+        }
       }
     },
     "event": {
@@ -138,7 +150,8 @@
             "state": {
               "price_drop": "Price drop",
               "promotion_started": "Promotion started",
-              "lowest_in_30_days": "Lowest in 30 days"
+              "lowest_in_30_days": "Lowest in 30 days",
+              "favourite_on_offer": "Favourite on offer"
             }
           },
           "sku": {
@@ -168,6 +181,27 @@
           },
           "watched": {
             "name": "Watched",
+            "state": {
+              "true": "Yes",
+              "false": "No"
+            }
+          },
+          "favourite": {
+            "name": "Favourite",
+            "state": {
+              "true": "Yes",
+              "false": "No"
+            }
+          },
+          "frequently_bought": {
+            "name": "Frequently bought",
+            "state": {
+              "true": "Yes",
+              "false": "No"
+            }
+          },
+          "on_favourites_list": {
+            "name": "On favourites list",
             "state": {
               "true": "Yes",
               "false": "No"
@@ -385,6 +419,15 @@
     },
     "recipe_not_found": {
       "message": "No Jumbo recipe found for \"{recipe}\"."
+    },
+    "meal_not_found": {
+      "message": "No planned meal with ID \"{meal}\"."
+    },
+    "meal_plan_recurring": {
+      "message": "Meals cannot repeat; plan each meal on its own day."
+    },
+    "invalid_date_range": {
+      "message": "The end date is before the start date."
     }
   },
   "services": {
@@ -685,6 +728,98 @@
         "portions": {
           "name": "Portions",
           "description": "For how many persons. Default: the portions of the recipe."
+        },
+        "only_missing": {
+          "name": "Only missing products",
+          "description": "Skip the products that are already in the basket."
+        },
+        "skip_skus": {
+          "name": "Skip products",
+          "description": "SKUs of products not to add, for example what you always have at home."
+        }
+      }
+    },
+    "plan_meal": {
+      "name": "Plan meal",
+      "description": "Plans a Jumbo recipe on a day of the meal plan. Pass exactly one of recipe ID, recipe link or search terms (the first recipe found is used).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo account",
+          "description": "The Jumbo account to use."
+        },
+        "date": {
+          "name": "Date",
+          "description": "The day to plan the meal on."
+        },
+        "recipe_id": {
+          "name": "Recipe ID",
+          "description": "The ID of the recipe, from Search recipes."
+        },
+        "url": {
+          "name": "Recipe link",
+          "description": "The link to the recipe on jumbo.com."
+        },
+        "query": {
+          "name": "Search terms",
+          "description": "Search terms; the first recipe found is used."
+        },
+        "portions": {
+          "name": "Portions",
+          "description": "For how many persons. Default: the portions of the recipe."
+        }
+      }
+    },
+    "unplan_meal": {
+      "name": "Unplan meal",
+      "description": "Removes a meal from the meal plan, or all meals of a day. Pass exactly one of meal ID or date.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo account",
+          "description": "The Jumbo account to use."
+        },
+        "meal_id": {
+          "name": "Meal ID",
+          "description": "The ID of the planned meal, from Get meal plan."
+        },
+        "date": {
+          "name": "Date",
+          "description": "Remove all meals planned on this day."
+        }
+      }
+    },
+    "get_meal_plan": {
+      "name": "Get meal plan",
+      "description": "Returns the meals planned in a period.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo account",
+          "description": "The Jumbo account to use."
+        },
+        "start_date": {
+          "name": "Start date",
+          "description": "The first day. Default: today."
+        },
+        "end_date": {
+          "name": "End date",
+          "description": "The last day. Default: six days after the start date."
+        }
+      }
+    },
+    "add_meal_plan_to_basket": {
+      "name": "Add meal plan to basket",
+      "description": "Adds the products of the ingredients of all meals planned in a period to the basket. A product that more than one meal needs is added once, with the quantities summed.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo account",
+          "description": "The Jumbo account to use."
+        },
+        "start_date": {
+          "name": "Start date",
+          "description": "The first day. Default: today."
+        },
+        "end_date": {
+          "name": "End date",
+          "description": "The last day. Default: six days after the start date."
         },
         "only_missing": {
           "name": "Only missing products",

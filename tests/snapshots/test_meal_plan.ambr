@@ -1,0 +1,314 @@
+# serializer version: 1
+# name: test_add_meal_plan_to_basket
+  dict({
+    'added': list([
+      dict({
+        'quantity': 2,
+        'sku': '82080NET',
+        'title': 'Jumbo Knoflook 100 g',
+      }),
+      dict({
+        'quantity': 2,
+        'sku': '418264FLS',
+        'title': 'Jumbo Olijfolie Mild 1 L',
+      }),
+      dict({
+        'quantity': 2,
+        'sku': '723887PAK',
+        'title': 'Jumbo Tomaten Gezeefd Passata 500 g',
+      }),
+      dict({
+        'quantity': 2,
+        'sku': '302245STK',
+        'title': 'Jumbo Courgette',
+      }),
+      dict({
+        'quantity': 2,
+        'sku': '711295STK',
+        'title': 'Jumbo Cheddar Red Kaas 50+ ca. 125 g',
+      }),
+      dict({
+        'quantity': 2,
+        'sku': '630264BKR',
+        'title': 'Jumbo Ricotta Fris & Mild 250 g ',
+      }),
+      dict({
+        'quantity': 2,
+        'sku': '223009ZK',
+        'title': "Jumbo's Verse Eierpasta Lasagnebladen 250 g",
+      }),
+    ]),
+    'meals': list([
+      dict({
+        'date': '2026-12-18',
+        'id': 'today',
+        'image': None,
+        'portions': None,
+        'recipe_id': '506082',
+        'title': 'Lasagne met courgette en ricotta',
+        'url': 'https://www.jumbo.com/recepten/lasagne-met-courgette-en-ricotta-506082',
+      }),
+      dict({
+        'date': '2026-12-20',
+        'id': 'sunday',
+        'image': None,
+        'portions': 4,
+        'recipe_id': '506082',
+        'title': 'Lasagne met courgette en ricotta',
+        'url': 'https://www.jumbo.com/recepten/lasagne-met-courgette-en-ricotta-506082',
+      }),
+    ]),
+    'recipes_not_found': list([
+    ]),
+    'skipped': list([
+    ]),
+    'unavailable': list([
+    ]),
+    'without_product': list([
+      'ovenschaal (20 x 30 cm)',
+    ]),
+  })
+# ---
+# name: test_add_meal_plan_to_basket_tool
+  dict({
+    'added': list([
+      dict({
+        'available': True,
+        'on_promotion': False,
+        'price': '1.19',
+        'quantity': 3,
+        'size': None,
+        'sku': '82080NET',
+        'title': 'Jumbo Knoflook 100 g',
+      }),
+      dict({
+        'available': True,
+        'on_promotion': False,
+        'price': '7.99',
+        'quantity': 3,
+        'size': '1 L',
+        'sku': '418264FLS',
+        'title': 'Jumbo Olijfolie Mild 1 L',
+      }),
+      dict({
+        'available': True,
+        'on_promotion': False,
+        'price': '0.58',
+        'quantity': 3,
+        'size': '500 g',
+        'sku': '723887PAK',
+        'title': 'Jumbo Tomaten Gezeefd Passata 500 g',
+      }),
+      dict({
+        'available': True,
+        'on_promotion': False,
+        'price': '0.79',
+        'quantity': 3,
+        'size': None,
+        'sku': '302245STK',
+        'title': 'Jumbo Courgette',
+      }),
+      dict({
+        'available': True,
+        'on_promotion': False,
+        'price': '2.00',
+        'quantity': 3,
+        'size': '0.129 kg',
+        'sku': '711295STK',
+        'title': 'Jumbo Cheddar Red Kaas 50+ ca. 125 g',
+      }),
+      dict({
+        'available': True,
+        'on_promotion': False,
+        'price': '1.99',
+        'quantity': 3,
+        'size': '250 g',
+        'sku': '630264BKR',
+        'title': 'Jumbo Ricotta Fris & Mild 250 g ',
+      }),
+      dict({
+        'available': True,
+        'on_promotion': False,
+        'price': '2.49',
+        'quantity': 3,
+        'size': '250 g',
+        'sku': '223009ZK',
+        'title': "Jumbo's Verse Eierpasta Lasagnebladen 250 g",
+      }),
+    ]),
+    'already_in_basket': list([
+    ]),
+    'basket_total': '58.20',
+    'meals': list([
+      dict({
+        'date': '2026-12-17',
+        'recipe': 'Lasagne met courgette en ricotta',
+      }),
+      dict({
+        'date': '2026-12-18',
+        'recipe': 'Lasagne met courgette en ricotta',
+      }),
+      dict({
+        'date': '2026-12-20',
+        'recipe': 'Lasagne met courgette en ricotta',
+      }),
+    ]),
+    'not_available': list([
+    ]),
+    'recipes_not_found': list([
+    ]),
+    'without_product': list([
+      'ovenschaal (20 x 30 cm)',
+    ]),
+  })
+# ---
+# name: test_calendar[events]
+  dict({
+    'calendar.jumbo_meal_plan': dict({
+      'events': list([
+        dict({
+          'description': '''
+            Portions: 4
+            https://www.jumbo.com/recepten/lasagne-met-courgette-en-ricotta-506082
+          ''',
+          'end': '2026-12-18',
+          'start': '2026-12-17',
+          'summary': 'Lasagne met courgette en ricotta',
+        }),
+        dict({
+          'description': 'https://www.jumbo.com/recepten/lasagne-met-courgette-en-ricotta-506082',
+          'end': '2026-12-19',
+          'start': '2026-12-18',
+          'summary': 'Lasagne met courgette en ricotta',
+        }),
+        dict({
+          'description': '''
+            Portions: 4
+            https://www.jumbo.com/recepten/lasagne-met-courgette-en-ricotta-506082
+          ''',
+          'end': '2026-12-21',
+          'start': '2026-12-20',
+          'summary': 'Lasagne met courgette en ricotta',
+        }),
+      ]),
+    }),
+  })
+# ---
+# name: test_calendar[state]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <CalendarEntityStateAttribute.ALL_DAY: 'all_day'>: True,
+      <CalendarEntityStateAttribute.DESCRIPTION: 'description'>: 'https://www.jumbo.com/recepten/lasagne-met-courgette-en-ricotta-506082',
+      <CalendarEntityStateAttribute.END_TIME: 'end_time'>: '2026-12-19 00:00:00',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Jumbo Meal plan',
+      <CalendarEntityStateAttribute.LOCATION: 'location'>: '',
+      <CalendarEntityStateAttribute.MESSAGE: 'message'>: 'Lasagne met courgette en ricotta',
+      <CalendarEntityStateAttribute.START_TIME: 'start_time'>: '2026-12-18 00:00:00',
+      <EntityStateAttribute.SUPPORTED_FEATURES: 'supported_features'>: <CalendarEntityFeature: 7>,
+    }),
+    'context': <ANY>,
+    'entity_id': 'calendar.jumbo_meal_plan',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'on',
+  })
+# ---
+# name: test_get_meal_plan_tool
+  dict({
+    'end_date': '2026-12-24',
+    'meals': list([
+      dict({
+        'date': '2026-12-18',
+        'id': 'today',
+        'image': None,
+        'portions': None,
+        'recipe_id': '506082',
+        'title': 'Lasagne met courgette en ricotta',
+        'url': 'https://www.jumbo.com/recepten/lasagne-met-courgette-en-ricotta-506082',
+      }),
+      dict({
+        'date': '2026-12-20',
+        'id': 'sunday',
+        'image': None,
+        'portions': 4,
+        'recipe_id': '506082',
+        'title': 'Lasagne met courgette en ricotta',
+        'url': 'https://www.jumbo.com/recepten/lasagne-met-courgette-en-ricotta-506082',
+      }),
+    ]),
+    'start_date': '2026-12-18',
+  })
+# ---
+# name: test_plan_meal[query]
+  dict({
+    'date': '2026-12-24',
+    'id': 'meal1',
+    'image': 'https://static-images.jumbo.com/product_images/Recipe_506082-01_560x560_2.jpg',
+    'portions': 2,
+    'recipe_id': '506082',
+    'title': 'Lasagne met courgette en ricotta',
+    'url': 'https://www.jumbo.com/recepten/lasagne-met-courgette-en-ricotta-506082',
+  })
+# ---
+# name: test_plan_meal[recipe_id]
+  dict({
+    'date': '2026-12-24',
+    'id': 'meal1',
+    'image': 'https://static-images.jumbo.com/product_images/Recipe_506082-01_560x560_2.jpg',
+    'portions': 2,
+    'recipe_id': '506082',
+    'title': 'Lasagne met courgette en ricotta',
+    'url': 'https://www.jumbo.com/recepten/lasagne-met-courgette-en-ricotta-506082',
+  })
+# ---
+# name: test_plan_meal[url]
+  dict({
+    'date': '2026-12-24',
+    'id': 'meal1',
+    'image': 'https://static-images.jumbo.com/product_images/Recipe_506082-01_560x560_2.jpg',
+    'portions': 2,
+    'recipe_id': '506082',
+    'title': 'Lasagne met courgette en ricotta',
+    'url': 'https://www.jumbo.com/recepten/lasagne-met-courgette-en-ricotta-506082',
+  })
+# ---
+# name: test_plan_meal_tool
+  dict({
+    'planned': dict({
+      'date': '2026-12-25',
+      'id': 'meal1',
+      'image': 'https://static-images.jumbo.com/product_images/Recipe_506082-01_560x560_2.jpg',
+      'portions': 3,
+      'recipe_id': '506082',
+      'title': 'Lasagne met courgette en ricotta',
+      'url': 'https://www.jumbo.com/recepten/lasagne-met-courgette-en-ricotta-506082',
+    }),
+  })
+# ---
+# name: test_ws_meal_plan
+  dict({
+    'end_date': '2026-12-24',
+    'meals': list([
+      dict({
+        'date': '2026-12-18',
+        'id': 'today',
+        'image': None,
+        'portions': None,
+        'recipe_id': '506082',
+        'title': 'Lasagne met courgette en ricotta',
+        'url': 'https://www.jumbo.com/recepten/lasagne-met-courgette-en-ricotta-506082',
+      }),
+      dict({
+        'date': '2026-12-20',
+        'id': 'sunday',
+        'image': None,
+        'portions': 4,
+        'recipe_id': '506082',
+        'title': 'Lasagne met courgette en ricotta',
+        'url': 'https://www.jumbo.com/recepten/lasagne-met-courgette-en-ricotta-506082',
+      }),
+    ]),
+    'start_date': '2026-12-18',
+  })
+# ---

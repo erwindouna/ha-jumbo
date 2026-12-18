@@ -42,6 +42,11 @@ from .helpers import (
     restock_suggestions,
 )
 from .matching import is_available, match_products
+from .meal_plan import (
+    async_add_meal_plan_to_basket,
+    async_plan_meal,
+    meal_plan_period,
+)
 from .prices import (
     HISTORY_DAYS,
     JumboPriceCoordinator,
@@ -77,6 +82,10 @@ class JumboService(StrEnum):
     SEARCH_RECIPES = "search_recipes"
     ADD_RECIPE_TO_BASKET = "add_recipe_to_basket"
     GET_SPENDING = "get_spending"
+    PLAN_MEAL = "plan_meal"
+    UNPLAN_MEAL = "unplan_meal"
+    GET_MEAL_PLAN = "get_meal_plan"
+    ADD_MEAL_PLAN_TO_BASKET = "add_meal_plan_to_basket"
 
 
 class JumboServiceArgument(StrEnum):
@@ -101,6 +110,10 @@ class JumboServiceArgument(StrEnum):
     ONLY_MISSING = "only_missing"
     SKIP_SKUS = "skip_skus"
     MONTHS = "months"
+    DATE = "date"
+    MEAL_ID = "meal_id"
+    START_DATE = "start_date"
+    END_DATE = "end_date"
 
 
 ENTRY_SCHEMA = {probatio.Required(ATTR_CONFIG_ENTRY_ID): cv.string}
@@ -271,6 +284,46 @@ GET_SPENDING_SCHEMA = probatio.Schema(
         **ENTRY_SCHEMA,
         probatio.Optional(JumboServiceArgument.MONTHS, default=6): probatio.All(
             probatio.Coerce(int), probatio.Range(min=1, max=SPENDING_MONTHS)
+        ),
+    }
+)
+PLAN_MEAL_SCHEMA = probatio.All(
+    probatio.Schema(
+        {
+            **ENTRY_SCHEMA,
+            probatio.Required(JumboServiceArgument.DATE): cv.date,
+            **{probatio.Optional(field): cv.string for field in RECIPE_FIELDS},
+            probatio.Optional(JumboServiceArgument.PORTIONS): probatio.All(
+                probatio.Coerce(int), probatio.Range(min=1, max=20)
+            ),
+        }
+    ),
+    probatio.ExactlyOne(*RECIPE_FIELDS),
+)
+UNPLAN_MEAL_SCHEMA = probatio.All(
+    probatio.Schema(
+        {
+            **ENTRY_SCHEMA,
+            probatio.Optional(JumboServiceArgument.MEAL_ID): cv.string,
+            probatio.Optional(JumboServiceArgument.DATE): cv.date,
+        }
+    ),
+    probatio.ExactlyOne(JumboServiceArgument.MEAL_ID, JumboServiceArgument.DATE),
+)
+DATE_RANGE_SCHEMA = {
+    probatio.Optional(JumboServiceArgument.START_DATE): cv.date,
+    probatio.Optional(JumboServiceArgument.END_DATE): cv.date,
+}
+GET_MEAL_PLAN_SCHEMA = probatio.Schema({**ENTRY_SCHEMA, **DATE_RANGE_SCHEMA})
+ADD_MEAL_PLAN_TO_BASKET_SCHEMA = probatio.Schema(
+    {
+        **ENTRY_SCHEMA,
+        **DATE_RANGE_SCHEMA,
+        probatio.Optional(JumboServiceArgument.ONLY_MISSING, default=False): (
+            cv.boolean
+        ),
+        probatio.Optional(JumboServiceArgument.SKIP_SKUS, default=[]): probatio.All(
+            cv.ensure_list, [cv.string]
         ),
     }
 )
@@ -743,6 +796,57 @@ async def _async_add_recipe_to_basket(call: ServiceCall) -> ServiceResponse:
     return result.as_dict()
 
 
+async def _async_plan_meal(call: ServiceCall) -> ServiceResponse:
+    entry = _entry(call)
+    with jumbo_errors(call.hass, entry):
+        meal = await async_plan_meal(
+            entry,
+            call.data[JumboServiceArgument.DATE],
+            recipe_id=call.data.get(JumboServiceArgument.RECIPE_ID),
+            url=call.data.get(JumboServiceArgument.URL),
+            query=call.data.get(JumboServiceArgument.QUERY),
+            portions=call.data.get(JumboServiceArgument.PORTIONS),
+        )
+    return meal.as_dict()
+
+
+async def _async_unplan_meal(call: ServiceCall) -> ServiceResponse:
+    meal_plan = _entry(call).runtime_data.meal_plan
+    if (meal_id := call.data.get(JumboServiceArgument.MEAL_ID)) is not None:
+        meals = [meal_plan.get(meal_id)]
+    else:
+        day = call.data[JumboServiceArgument.DATE]
+        meals = meal_plan.between(day, day)
+    removed = await meal_plan.async_remove(meals)
+    return {"removed": [meal.as_dict() for meal in removed]}
+
+
+async def _async_get_meal_plan(call: ServiceCall) -> ServiceResponse:
+    meal_plan = _entry(call).runtime_data.meal_plan
+    start, end = meal_plan_period(
+        call.data.get(JumboServiceArgument.START_DATE),
+        call.data.get(JumboServiceArgument.END_DATE),
+    )
+    return {"meals": [meal.as_dict() for meal in meal_plan.between(start, end)]}
+
+
+async def _async_add_meal_plan_to_basket(call: ServiceCall) -> ServiceResponse:
+    entry = _entry(call)
+    start, end = meal_plan_period(
+        call.data.get(JumboServiceArgument.START_DATE),
+        call.data.get(JumboServiceArgument.END_DATE),
+    )
+    with jumbo_errors(call.hass, entry):
+        result = await async_add_meal_plan_to_basket(
+            entry,
+            start,
+            end,
+            only_missing=call.data[JumboServiceArgument.ONLY_MISSING],
+            skip_skus=call.data[JumboServiceArgument.SKIP_SKUS],
+        )
+    return result.as_dict()
+
+
 @callback
 async def _async_get_spending(call: ServiceCall) -> ServiceResponse:
     entry = _entry(call)
@@ -869,4 +973,32 @@ def async_setup_services(hass: HomeAssistant) -> None:
         _async_get_spending,
         schema=GET_SPENDING_SCHEMA,
         supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        JumboService.PLAN_MEAL,
+        _async_plan_meal,
+        schema=PLAN_MEAL_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        JumboService.UNPLAN_MEAL,
+        _async_unplan_meal,
+        schema=UNPLAN_MEAL_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        JumboService.GET_MEAL_PLAN,
+        _async_get_meal_plan,
+        schema=GET_MEAL_PLAN_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        JumboService.ADD_MEAL_PLAN_TO_BASKET,
+        _async_add_meal_plan_to_basket,
+        schema=ADD_MEAL_PLAN_TO_BASKET_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
     )
