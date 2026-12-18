@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from enum import StrEnum
 from functools import partial
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from aiojumbo import (
     Basket,
@@ -17,6 +17,7 @@ from aiojumbo import (
     JumboConnectionError,
     JumboError,
     NewBasketLine,
+    Order,
     OrderEta,
     OrderStatus,
     OrderStatusCategory,
@@ -37,8 +38,9 @@ from homeassistant.components.recorder.statistics import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CURRENCY_EURO
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util, slugify
 
@@ -53,6 +55,7 @@ from .const import (
     SHOPPING_LIST_UPDATE_INTERVAL,
 )
 from .missing import MissingProducts, missing_products
+from .restock import Purchase, RestockPrediction, order_purchases, predict
 from .unavailable import UnavailableProducts
 
 if TYPE_CHECKING:
@@ -67,6 +70,17 @@ EARLIER_BOUGHT_MAX_PAGES = 10
 SPENDING_UPDATE_INTERVAL = timedelta(hours=1)
 SPENDING_PAGE_SIZE = 50
 SPENT_STATUSES = {OrderStatus.COMPLETED}
+
+RESTOCK_UPDATE_INTERVAL = timedelta(hours=6)
+RESTOCK_BACKFILL_INTERVAL = timedelta(minutes=5)
+RESTOCK_RETRY_INTERVAL = timedelta(hours=1)
+RESTOCK_STORAGE_VERSION = 1
+RESTOCK_PAGE_SIZE = 25
+# Only the recent past says how fast products run out now
+RESTOCK_BACKFILL = timedelta(weeks=26)
+RESTOCK_KEEP = timedelta(days=365)
+RESTOCK_ORDERS_PER_UPDATE = 5
+
 # Jumbo delivers in the Netherlands; the dates of its orders are Dutch dates
 JUMBO_TIME_ZONE = dt_util.get_time_zone("Europe/Amsterdam")
 
@@ -149,6 +163,7 @@ class JumboData:
     orders: JumboOrdersCoordinator
     earlier_bought: JumboEarlierBoughtCoordinator
     shopping_list: JumboShoppingListCoordinator
+    restock: JumboRestockCoordinator
     prices: JumboPriceCoordinator | None = None
 
 
@@ -589,3 +604,139 @@ class JumboShoppingListCoordinator(JumboCoordinator[ShoppingList]):
                 {product.sku: product.title for product in products}
             )
         return shopping_list
+
+
+class JumboRestockCoordinator(JumboCoordinator[list[RestockPrediction]]):
+    """Coordinator for the products that are expected to run out.
+
+    The products of every completed online order are read once and kept in a
+    store. The first time, the orders of the last 26 weeks are read, a few per
+    update, so Jumbo is not asked for all of them at once.
+    """
+
+    def __init__(
+        self, hass: HomeAssistant, config_entry: JumboConfigEntry, client: Jumbo
+    ) -> None:
+        """Initialize the coordinator."""
+        super().__init__(
+            hass,
+            config_entry,
+            client,
+            name="restock",
+            update_interval=RESTOCK_UPDATE_INTERVAL,
+        )
+        self.store = restock_store(hass, config_entry.entry_id)
+        self.orders: dict[str, dict[str, Any]] = {}
+        self.products: dict[str, dict[str, str | None]] = {}
+
+    async def async_load(self) -> None:
+        """Load the orders read before, and predict from them until an update."""
+        if stored := await self.store.async_load():
+            self.orders = stored["orders"]
+            self.products = stored["products"]
+        self.data = self._predict()
+
+    @callback
+    def _data_to_store(self) -> dict[str, Any]:
+        return {"orders": self.orders, "products": self.products}
+
+    async def _async_unread_orders(
+        self, since: date
+    ) -> list[tuple[OrderSummary, date]]:
+        """Return the completed orders since a date that were not read yet."""
+        unread: list[tuple[OrderSummary, date]] = []
+        offset = 0
+        while True:
+            page = await self.client.get_orders(
+                OrderStatusCategory.CLOSED, offset=offset, limit=RESTOCK_PAGE_SIZE
+            )
+            unread.extend(
+                (order, day)
+                for order in page.orders
+                if (day := order_date(order)) is not None
+                and day >= since
+                and order.status in SPENT_STATUSES
+                and order.order_id not in self.orders
+            )
+            # Closed orders come newest first
+            oldest = order_date(page.orders[-1]) if page.orders else None
+            if (
+                len(page.orders) < RESTOCK_PAGE_SIZE
+                or page.has_next is False
+                or (oldest is not None and oldest < since)
+            ):
+                return unread
+            offset += RESTOCK_PAGE_SIZE
+
+    def _add_order(self, order_id: str, day: date, order: Order | None) -> None:
+        """Keep what an order brought; an order Jumbo does not know brought nothing."""
+        self.orders[order_id] = {
+            "date": day.isoformat(),
+            "products": {
+                purchase.sku: purchase.quantity
+                for purchase in (order_purchases(order) if order else [])
+            },
+        }
+        for item in order.items if order else []:
+            if item.details is not None:
+                self.products[item.sku] = {
+                    "title": item.details.title,
+                    "image": item.details.image,
+                }
+
+    def _forget_before(self, day: date) -> bool:
+        """Forget the orders before a date; return whether any were forgotten."""
+        kept = {
+            order_id: order
+            for order_id, order in self.orders.items()
+            if date.fromisoformat(order["date"]) >= day
+        }
+        if len(kept) == len(self.orders):
+            return False
+        self.orders = kept
+        bought = {sku for order in kept.values() for sku in order["products"]}
+        self.products = {
+            sku: product for sku, product in self.products.items() if sku in bought
+        }
+        return True
+
+    def _predict(self) -> list[RestockPrediction]:
+        return predict(
+            [
+                (
+                    date.fromisoformat(order["date"]),
+                    [
+                        Purchase(sku=sku, quantity=quantity)
+                        for sku, quantity in order["products"].items()
+                    ],
+                )
+                for order in self.orders.values()
+            ],
+            self.products,
+        )
+
+    async def _async_fetch(self) -> list[RestockPrediction]:
+        # Kept when the update fails
+        self.update_interval = RESTOCK_RETRY_INTERVAL
+        today = dt_util.now(JUMBO_TIME_ZONE).date()
+        unread = await self._async_unread_orders(today - RESTOCK_BACKFILL)
+        changed = self._forget_before(today - RESTOCK_KEEP)
+        try:
+            for summary, day in unread[:RESTOCK_ORDERS_PER_UPDATE]:
+                order = await self.client.get_order(summary.order_id)
+                self._add_order(summary.order_id, day, order)
+                changed = True
+        finally:
+            if changed:
+                self.store.async_delay_save(self._data_to_store)
+        self.update_interval = (
+            RESTOCK_BACKFILL_INTERVAL
+            if len(unread) > RESTOCK_ORDERS_PER_UPDATE
+            else RESTOCK_UPDATE_INTERVAL
+        )
+        return self._predict()
+
+
+def restock_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
+    """Return the store with the products of the orders of an entry."""
+    return Store(hass, RESTOCK_STORAGE_VERSION, f"{DOMAIN}.{entry_id}.purchases")
