@@ -34,6 +34,7 @@ from .coordinator import (
     restock_store,
 )
 from .llm_api import async_register_llm_api
+from .meal_plan import JumboMealPlan, meal_plan_store
 from .panel import async_setup_panel, async_update_panel
 from .prices import JumboPriceCoordinator, price_store
 from .services import async_setup_services
@@ -115,6 +116,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> boo
     # The prediction is optional: a failed update leaves the rest working
     await restock.async_refresh()
 
+    meal_plan = JumboMealPlan(hass, entry.entry_id)
+    await meal_plan.async_load()
+
     delivery_slots: JumboDeliverySlotsCoordinator | None = None
     if entry.options.get(CONF_DELIVERY_SLOTS, DEFAULT_DELIVERY_SLOTS):
         delivery_slots = JumboDeliverySlotsCoordinator(hass, entry, client)
@@ -130,6 +134,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> boo
         shopping_list=shopping_list,
         prices=prices,
         restock=restock,
+        meal_plan=meal_plan,
         delivery_slots=delivery_slots,
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -149,3 +154,4 @@ async def async_remove_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> No
     """Remove what was kept for an entry; its statistics stay."""
     await price_store(hass, entry.entry_id).async_remove()
     await restock_store(hass, entry.entry_id).async_remove()
+    await meal_plan_store(hass, entry.entry_id).async_remove()

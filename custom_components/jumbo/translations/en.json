@@ -93,6 +93,16 @@
             }
           }
         }
+      },
+      "meal_plan": {
+        "name": "Meal plan",
+        "state_attributes": {
+          "description": {
+            "state": {
+              "portions": "Portions"
+            }
+          }
+        }
       }
     },
     "event": {
@@ -374,6 +384,15 @@
     },
     "recipe_not_found": {
       "message": "No Jumbo recipe found for \"{recipe}\"."
+    },
+    "meal_not_found": {
+      "message": "No planned meal with ID \"{meal}\"."
+    },
+    "meal_plan_recurring": {
+      "message": "Meals cannot repeat; plan each meal on its own day."
+    },
+    "invalid_date_range": {
+      "message": "The end date is before the start date."
     }
   },
   "services": {
@@ -674,6 +693,98 @@
         "portions": {
           "name": "Portions",
           "description": "For how many persons. Default: the portions of the recipe."
+        },
+        "only_missing": {
+          "name": "Only missing products",
+          "description": "Skip the products that are already in the basket."
+        },
+        "skip_skus": {
+          "name": "Skip products",
+          "description": "SKUs of products not to add, for example what you always have at home."
+        }
+      }
+    },
+    "plan_meal": {
+      "name": "Plan meal",
+      "description": "Plans a Jumbo recipe on a day of the meal plan. Pass exactly one of recipe ID, recipe link or search terms (the first recipe found is used).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo account",
+          "description": "The Jumbo account to use."
+        },
+        "date": {
+          "name": "Date",
+          "description": "The day to plan the meal on."
+        },
+        "recipe_id": {
+          "name": "Recipe ID",
+          "description": "The ID of the recipe, from Search recipes."
+        },
+        "url": {
+          "name": "Recipe link",
+          "description": "The link to the recipe on jumbo.com."
+        },
+        "query": {
+          "name": "Search terms",
+          "description": "Search terms; the first recipe found is used."
+        },
+        "portions": {
+          "name": "Portions",
+          "description": "For how many persons. Default: the portions of the recipe."
+        }
+      }
+    },
+    "unplan_meal": {
+      "name": "Unplan meal",
+      "description": "Removes a meal from the meal plan, or all meals of a day. Pass exactly one of meal ID or date.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo account",
+          "description": "The Jumbo account to use."
+        },
+        "meal_id": {
+          "name": "Meal ID",
+          "description": "The ID of the planned meal, from Get meal plan."
+        },
+        "date": {
+          "name": "Date",
+          "description": "Remove all meals planned on this day."
+        }
+      }
+    },
+    "get_meal_plan": {
+      "name": "Get meal plan",
+      "description": "Returns the meals planned in a period.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo account",
+          "description": "The Jumbo account to use."
+        },
+        "start_date": {
+          "name": "Start date",
+          "description": "The first day. Default: today."
+        },
+        "end_date": {
+          "name": "End date",
+          "description": "The last day. Default: six days after the start date."
+        }
+      }
+    },
+    "add_meal_plan_to_basket": {
+      "name": "Add meal plan to basket",
+      "description": "Adds the products of the ingredients of all meals planned in a period to the basket. A product that more than one meal needs is added once, with the quantities summed.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo account",
+          "description": "The Jumbo account to use."
+        },
+        "start_date": {
+          "name": "Start date",
+          "description": "The first day. Default: today."
+        },
+        "end_date": {
+          "name": "End date",
+          "description": "The last day. Default: six days after the start date."
         },
         "only_missing": {
           "name": "Only missing products",
