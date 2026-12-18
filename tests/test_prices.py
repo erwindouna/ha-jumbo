@@ -10,24 +10,35 @@ from aiojumbo import (
     JumboConnectionError,
     Price,
     Product,
+    ProductListPage,
     ProductPromotion,
     ProductSearch,
     PromotionTag,
 )
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import ATTR_CONFIG_ENTRY_ID, STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import HomeAssistant
+from homeassistant.const import (
+    ATTR_CONFIG_ENTRY_ID,
+    EVENT_STATE_CHANGED,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+)
+from homeassistant.core import Event, HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 import pytest
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
+    async_capture_events,
     async_fire_time_changed,
 )
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
-from custom_components.jumbo.const import CONF_PRICE_TRACKING, DOMAIN
+from custom_components.jumbo.const import (
+    CONF_PRICE_TRACKING,
+    CONF_TRACK_FAVOURITES,
+    DOMAIN,
+)
 from custom_components.jumbo.services import JumboService, JumboServiceArgument
 
 from . import setup_integration
@@ -91,6 +102,12 @@ def _stored(
     }
 
 
+@pytest.fixture(autouse=True)
+def no_favourites(mock_jumbo: MagicMock) -> None:
+    """Start without favourites; the favourite tests add them."""
+    mock_jumbo.get_product_list_skus.return_value = []
+
+
 # The basket looks up the departments of its products
 BASKET_DEPARTMENTS = ["000000XXX", "305425PAK", "498518PAK"]
 
@@ -142,6 +159,7 @@ async def test_first_poll(
             "title": "Jumbo Verse Halfvolle Melk 1 L",
             "image": deals.attributes["deals"][0]["image"],
             "watched": False,
+            "favourite": False,
             "date": "2026-12-18",
             "price": 1.29,
             "promo_price": 0.99,
@@ -624,6 +642,7 @@ async def test_get_price_history(
         "image": None,
         "watched": False,
         "tracked": True,
+        "favourite": False,
         "available": True,
         "missing_since": None,
         "statistic_id": "jumbo:price_305425pak",
@@ -742,3 +761,208 @@ async def test_remove_entry(
     await hass.async_block_till_done()
 
     assert STORE_KEY not in hass_storage
+
+
+RESTOCK_KEY = f"{DOMAIN}.{ENTRY_ID}.purchases"
+PROMOTION_END = datetime(2026, 12, 22, 23, 0, tzinfo=dt_util.UTC)
+
+
+def _bought_three_times(hass_storage: dict[str, Any], sku: str) -> None:
+    """Store three orders with a product, which makes it frequently bought."""
+    hass_storage[RESTOCK_KEY] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": RESTOCK_KEY,
+        "data": {
+            "orders": {
+                f"20{index}": {"date": day, "products": {sku: 1}}
+                for index, day in enumerate(("2026-11-20", "2026-11-27", "2026-12-04"))
+            },
+            "products": {sku: {"title": "Melk 2 L", "image": None}},
+        },
+    }
+
+
+def _promote(
+    products: dict[str, Product], sku: str, text: str, end: datetime = PROMOTION_END
+) -> None:
+    products[sku] = replace(
+        products[sku],
+        promotions=[
+            ProductPromotion(
+                id=f"promotion-{text}", tags=[PromotionTag(text=text)], end=end
+            )
+        ],
+    )
+
+
+def _offers(events: list[Event]) -> list[dict[str, Any]]:
+    """Return the data of the favourite_on_offer events that were fired.
+
+    A state restored after a reload is the same event again, at the same time.
+    """
+    fired = {
+        state.state: {
+            key: value
+            for key, value in state.attributes.items()
+            if key not in ("event_types", "friendly_name")
+        }
+        for event in events
+        if event.data["entity_id"] == PRICE_ALERT
+        and (state := event.data["new_state"]) is not None
+        and state.attributes.get("event_type") == "favourite_on_offer"
+    }
+    return list(fired.values())
+
+
+@pytest.mark.usefixtures("mock_prices")
+async def test_favourite_on_offer(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    hass_storage: dict[str, Any],
+    products: dict[str, Product],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Test the alert for a frequently bought product, once per promotion."""
+    _bought_three_times(hass_storage, MILK_2L)
+    _promote(products, MILK_2L, "2e halve prijs")
+    events = async_capture_events(hass, EVENT_STATE_CHANGED)
+
+    await setup_integration(hass, mock_config_entry)
+
+    assert _offers(events) == [
+        {
+            "event_type": "favourite_on_offer",
+            "sku": MILK_2L,
+            "title": products[MILK_2L].title,
+            "image": products[MILK_2L].image,
+            "old_price": 1.99,
+            "new_price": 1.99,
+            "regular_price": 1.99,
+            "on_promotion": True,
+            "promotion": "2e halve prijs",
+            "promotion_start": None,
+            "promotion_end": PROMOTION_END.isoformat(),
+            "watched": False,
+            "favourite": True,
+            "frequently_bought": True,
+            "on_favourites_list": False,
+        }
+    ]
+    deals = hass.states.get(DEALS).attributes["deals"]
+    assert [(deal["sku"], deal["favourite"]) for deal in deals] == [
+        (FRESH_MILK, False),
+        (MILK_2L, True),
+    ]
+    assert (await _history(hass, MILK_2L))["favourite"] is True
+
+    # The same promotion does not alert again, also not after a restart
+    await _poll(hass, freezer)
+    await hass.config_entries.async_reload(ENTRY_ID)
+    await hass.async_block_till_done()
+    await _poll(hass, freezer)
+    assert len(_offers(events)) == 1
+
+    # The promotion ends; the next one alerts again
+    products[MILK_2L] = replace(products[MILK_2L], promotions=[])
+    await _poll(hass, freezer)
+    _promote(products, MILK_2L, "2e halve prijs", PROMOTION_END + timedelta(days=7))
+    await _poll(hass, freezer)
+    assert len(_offers(events)) == 2
+
+
+@pytest.mark.usefixtures("mock_prices")
+async def test_favourites_list_on_offer(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_jumbo: MagicMock,
+    products: dict[str, Product],
+) -> None:
+    """Test the alert for a product on the favourites list, with a promo price."""
+    mock_jumbo.get_product_list_skus.return_value = [MILK_2L]
+    _set_price(products, MILK_2L, 199, 149)
+    events = async_capture_events(hass, EVENT_STATE_CHANGED)
+
+    await setup_integration(hass, mock_config_entry)
+
+    mock_jumbo.get_product_lists.assert_awaited_once_with(limit=1)
+    mock_jumbo.get_product_list_skus.assert_awaited_once_with("list-fav")
+    (offer,) = _offers(events)
+    assert offer["sku"] == MILK_2L
+    assert offer["old_price"] == 1.99
+    assert offer["new_price"] == 1.49
+    assert offer["frequently_bought"] is False
+    assert offer["on_favourites_list"] is True
+
+
+@pytest.mark.usefixtures("mock_prices")
+async def test_favourite_unavailable(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_jumbo: MagicMock,
+    products: dict[str, Product],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Test that a favourite on offer that cannot be ordered alerts once it can."""
+    mock_jumbo.get_product_list_skus.return_value = [MILK_2L]
+    _promote(products, MILK_2L, "1+1 gratis")
+    products[MILK_2L] = replace(
+        products[MILK_2L], availability=Availability(is_available=False)
+    )
+    events = async_capture_events(hass, EVENT_STATE_CHANGED)
+
+    await setup_integration(hass, mock_config_entry)
+    assert _offers(events) == []
+
+    products[MILK_2L] = replace(
+        products[MILK_2L], availability=Availability(is_available=True)
+    )
+    await _poll(hass, freezer)
+    assert len(_offers(events)) == 1
+
+
+@pytest.mark.usefixtures("mock_prices")
+async def test_no_favourites_list(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_jumbo: MagicMock,
+) -> None:
+    """Test a customer without a favourites list."""
+    mock_jumbo.get_product_lists.return_value = replace(
+        mock_jumbo.get_product_lists.return_value,
+        favourite_lists=ProductListPage(total=0),
+    )
+
+    await setup_integration(hass, mock_config_entry)
+
+    mock_jumbo.get_product_lists.assert_awaited_once_with(limit=1)
+    mock_jumbo.get_product_list_skus.assert_not_awaited()
+    assert hass.states.get(DEALS).state == "1"
+
+
+async def test_favourites_off(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_prices: MagicMock,
+    hass_storage: dict[str, Any],
+    products: dict[str, Product],
+) -> None:
+    """Test that without tracking favourites they are not tracked nor alerted."""
+    _bought_three_times(hass_storage, MILK_2L)
+    _promote(products, MILK_2L, "2e halve prijs")
+    mock_prices.get_product_list_skus.return_value = [MILK_2L]
+    events = async_capture_events(hass, EVENT_STATE_CHANGED)
+    mock_config_entry.add_to_hass(hass)
+    hass.config_entries.async_update_entry(
+        mock_config_entry, options={CONF_TRACK_FAVOURITES: False}
+    )
+
+    await hass.config_entries.async_setup(ENTRY_ID)
+    await hass.async_block_till_done()
+
+    mock_prices.get_product_lists.assert_not_awaited()
+    assert _offers(events) == []
+    assert [deal["sku"] for deal in hass.states.get(DEALS).attributes["deals"]] == [
+        FRESH_MILK
+    ]
+    assert (await _history(hass))["products"][-1]["sku"] == FRESH_MILK

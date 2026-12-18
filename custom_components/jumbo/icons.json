@@ -23,6 +23,9 @@
     "calendar": {
       "deliveries": {
         "default": "mdi:truck-delivery"
+      },
+      "meal_plan": {
+        "default": "mdi:silverware-fork-knife"
       }
     },
     "event": {
@@ -152,6 +155,18 @@
     },
     "watch_product": {
       "service": "mdi:eye-plus"
+    },
+    "plan_meal": {
+      "service": "mdi:calendar-plus"
+    },
+    "unplan_meal": {
+      "service": "mdi:calendar-remove"
+    },
+    "get_meal_plan": {
+      "service": "mdi:calendar-text"
+    },
+    "add_meal_plan_to_basket": {
+      "service": "mdi:cart-plus"
     }
   }
 }

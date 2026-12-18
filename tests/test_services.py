@@ -862,6 +862,8 @@ async def test_add_list_to_basket_by_name(
 ) -> None:
     """Test adding a list by its name, across all pages of lists."""
     await setup_integration(hass, mock_config_entry)
+    # The price poll at setup reads the favourites list
+    mock_jumbo.reset_mock()
     mock_jumbo.get_product_lists.side_effect = _lists_pages()
 
     response = await hass.services.async_call(
@@ -913,6 +915,8 @@ async def test_add_list_to_basket_by_invalid_name(
 ) -> None:
     """Test a list name that matches no list or more than one."""
     await setup_integration(hass, mock_config_entry)
+    # The price poll at setup reads the favourites list
+    mock_jumbo.reset_mock()
     mock_jumbo.get_product_lists.side_effect = _lists_pages()
 
     with pytest.raises(ServiceValidationError) as err:
@@ -952,6 +956,8 @@ async def test_add_list_to_basket_invalid_input(
 ) -> None:
     """Test that exactly one of list ID or list name is needed."""
     await setup_integration(hass, mock_config_entry)
+    # The price poll at setup reads the favourites list
+    mock_jumbo.reset_mock()
 
     with pytest.raises(probatio.Invalid):
         await hass.services.async_call(

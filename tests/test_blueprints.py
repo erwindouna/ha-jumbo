@@ -511,6 +511,17 @@ async def _setup_price_alert(hass: HomeAssistant) -> list[ServiceCall]:
             "Halfvolle melk costs € 3.99, the lowest in 30 days (was € 4.85).",
             id="lowest_in_30_days",
         ),
+        pytest.param(
+            {
+                "event_type": "favourite_on_offer",
+                "promotion": "2e halve prijs",
+                "watched": False,
+                "favourite": True,
+            },
+            "Halfvolle melk, one of your favourites, is on offer: 2e halve prijs, "
+            "now € 3.99.",
+            id="favourite_on_offer",
+        ),
     ],
 )
 async def test_price_alert_notification(
@@ -537,6 +548,26 @@ async def test_price_alert_notification_not_watched(hass: HomeAssistant) -> None
         PRICE_ALERT,
         "2026-12-18T13:00:00.000+00:00",
         {**PRICE_ALERT_ATTRIBUTES, "event_type": "price_drop", "watched": False},
+    )
+    await hass.async_block_till_done()
+
+    assert calls == []
+
+
+async def test_price_alert_notification_favourite_promotion(
+    hass: HomeAssistant,
+) -> None:
+    """Test that a favourite in a new promotion is only told as on offer."""
+    calls = await _setup_price_alert(hass)
+
+    hass.states.async_set(
+        PRICE_ALERT,
+        "2026-12-18T13:00:00.000+00:00",
+        {
+            **PRICE_ALERT_ATTRIBUTES,
+            "event_type": "promotion_started",
+            "favourite": True,
+        },
     )
     await hass.async_block_till_done()
 
