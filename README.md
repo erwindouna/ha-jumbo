@@ -23,6 +23,8 @@ orders as sensors, actions for automations and a shop card for your dashboard.
 - Keeps track of what you spend on online orders, per day, for statistics graphs.
 - Tracks the prices of your products (the ones you watch, have in your basket or bought before), with
   price history graphs, a deals sensor and alerts when a product gets cheaper or goes on promotion.
+  Your favourites (bought in at least 3 orders, or on your Jumbo favourites list) are tracked
+  automatically, with one alert per promotion when they are on offer.
 - Adds a dashboard card to search products (with images), browse what you bought before and your lists,
   and fill your basket. Tap a product for its details: price, ingredients, allergens and Nutri-Score.
   Put a whole list in your basket with one tap.
@@ -124,7 +126,7 @@ All entities belong to one service device named after the config entry.
 | Spent this month | Sensor | What your completed online orders of this month cost, in euros. |
 | Next available delivery slot | Sensor | The start of the first free home delivery slot. Only with [Delivery slots](#delivery-slots) on. |
 | Cheapest delivery slot | Sensor | The start of the cheapest free home delivery slot of the coming 7 days. Only with [Delivery slots](#delivery-slots) on. |
-| Price alert | Event | Fires when a tracked product gets cheaper or goes on promotion. See [Price tracking](#price-tracking). |
+| Price alert | Event | Fires when a tracked product gets cheaper or goes on promotion, and once per promotion when one of your favourites is on offer. See [Price tracking](#price-tracking). |
 | Deals on your products | Sensor | The number of tracked products on promotion now, with the list in the `deals` attribute. |
 | Products running out | Sensor | The number of products you are expected to need within a week that are not in your basket yet. See [Running out](#running-out). |
 | Unavailable products in basket | Binary sensor | On when products in your basket cannot be ordered now. See [Unavailable products](#unavailable-products). |
@@ -160,7 +162,10 @@ request for every 50 products:
 
 - the products you watch, with `jumbo.watch_product`;
 - the products in your basket;
-- the products you bought before (the 240 you bought most).
+- the products you bought before (the 240 you bought most);
+- your favourites: the products you bought in at least 3 completed online orders (the same orders as
+  [Running out](#running-out)) and the products on your Jumbo favourites list. Turn this off with
+  **Track your favourites** in the options.
 
 Each price is imported into the long-term statistics as **`jumbo:price_<sku>`** (for example
 `jumbo:price_305425pak`), named after the product, in euros: the price you pay, with a fixed-price
@@ -170,22 +175,28 @@ The statistics stay when you stop watching a product or remove the integration; 
 prices itself, for the alerts and `jumbo.get_price_history`; products that are no longer tracked are
 forgotten 90 days after their last price.
 
-The **Price alert** event entity fires once per product and poll:
+The **Price alert** event entity fires at most once per product and poll for a price change, and once per
+promotion for a favourite on offer:
 
 | Event type | Meaning |
 | --- | --- |
 | `promotion_started` | The product is in a new promotion: a lower price, or a deal such as "1+1 gratis" or "2 voor 2,99". |
 | `lowest_in_30_days` | The price is lower than every price of the last 30 days. Needs 30 days of history. |
 | `price_drop` | The price is lower than at the previous poll. |
+| `favourite_on_offer` | One of your favourites is on offer. Fires once per promotion, also for a promotion that was already running when the product became a favourite, and again for the next promotion. |
 
 The event has the attributes `sku`, `title`, `image`, `old_price` and `new_price` (in euros, what you
 pay per piece), `regular_price`, `on_promotion`, `promotion` (the promotion text, such as "1+1 gratis"),
-`promotion_start`, `promotion_end` and `watched` (whether you watch the product). It does not fire for
-the first price of a product, nor for products that cannot be ordered. Multi-buy deals do not change the
-price per piece, so they only show as `promotion_started` and in the deals sensor.
+`promotion_start`, `promotion_end` (until when the promotion runs, if Jumbo says), `watched` (whether you
+watch the product), `favourite`, `frequently_bought` and `on_favourites_list` (why it is a favourite).
+For `favourite_on_offer`, `old_price` is the regular price and `new_price` the promo price. The price
+alerts do not fire for the first price of a product; no alert fires for products that cannot be ordered.
+Multi-buy deals do not change the price per piece, so they only show as `promotion_started` or
+`favourite_on_offer` and in the deals sensor. A favourite that goes on promotion fires both
+`promotion_started` and `favourite_on_offer`.
 
 The **Deals on your products** sensor counts the tracked products that are on promotion now. Its `deals`
-attribute lists them with `sku`, `title`, `image`, `watched`, `price`, `promo_price`, `effective`,
+attribute lists them with `sku`, `title`, `image`, `watched`, `favourite`, `price`, `promo_price`, `effective`,
 `promotion`, `promotion_start` and `promotion_end`; it is not recorded in the history.
 
 After a restart, the next poll waits until the interval since the previous one has passed. A failed poll
@@ -413,7 +424,7 @@ Every action needs the Jumbo account (`config_entry_id`) to use.
 | `jumbo.get_product` | Returns the details of a product as response data: price, image, ingredients, allergens (`contains`, `may_contain`), Nutri-Score, description, storage, origin and barcode. Pass exactly one of `sku` or `barcode`. |
 | `jumbo.watch_product` | Watches a product: its price is tracked and price alerts fire for it. Pass exactly one of `sku`, `barcode` or `name` (the best match, preferring products you bought before). Records the price at once and optionally returns the `product` and all `watched` SKUs. |
 | `jumbo.unwatch_product` | Stops watching a product, by `sku`, `barcode` or `name` (of a watched product). Its history and statistics are kept. |
-| `jumbo.get_price_history` | Returns the prices of the product with `sku` over the last `days` (default 30, at most 90) as response data: `current`, `lowest`, `highest` and the `history` per day (`date`, `price`, `promo_price`, `effective`, `promotion`), plus `watched`, `available` and its `statistic_id`. Without `sku`, returns all products with a price history, without the `history`. |
+| `jumbo.get_price_history` | Returns the prices of the product with `sku` over the last `days` (default 30, at most 90) as response data: `current`, `lowest`, `highest` and the `history` per day (`date`, `price`, `promo_price`, `effective`, `promotion`), plus `watched`, `favourite`, `available` and its `statistic_id`. Without `sku`, returns all products with a price history, without the `history`. |
 | `jumbo.get_delivery_slots` | Returns the home delivery slots that start within `days` (default 7, at most 14) as response data: all `slots` (`start`, `end`, `cutoff`, `price`, `available`, `tags`), the `next_available` one and the `cheapest` free one. Nothing is reserved. |
 | `jumbo.add_missing_to_basket` | Adds the products that were not delivered with your last order to the basket, in the quantities that were missing (1 for weighed products), on top of what is in the basket. With `include_substituted: true` the replaced products are added too. Optionally returns the `order_id` and the `added` products (`sku`, `title`, `quantity`) as response data. |
 | `jumbo.get_restock_suggestions` | Returns the products expected to run out within `days` (default 7) as `products`, the way the **Products running out** sensor lists them. With `add_to_basket: true` it also adds the ones that are not in the basket yet, in the quantity you usually buy, and returns them as `added`; products that cannot be ordered now are returned as `skipped`. |
@@ -559,8 +570,9 @@ and paste `https://github.com/erwindouna/ha-jumbo/blob/main/blueprints/automatio
 [![Import the blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Ferwindouna%2Fha-jumbo%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fjumbo%2Fprice_alert_notification.yaml)
 
 [`price_alert_notification.yaml`](blueprints/automation/jumbo/price_alert_notification.yaml) runs your
-actions when the **Price alert** event fires, by default only for the products you watch and for every
-kind of alert. Choose the event entity of your account and what to do. By default it creates a
+actions when the **Price alert** event fires, by default for every kind of alert, and only for the
+products you watch, except **Favourite on offer**, which is about your favourites. A favourite that goes
+on promotion is told once, as a favourite on offer. Choose the event entity of your account and what to do. By default it creates a
 notification in Home Assistant. Available are `{{ title }}`, `{{ sku }}`, `{{ image }}`,
 `{{ old_price }}`, `{{ new_price }}`, `{{ promotion }}` and `{{ message }}`, a ready-made sentence:
 
