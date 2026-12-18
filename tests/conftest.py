@@ -8,6 +8,7 @@ from aiojumbo import (
     Basket,
     CustomerProductLists,
     CustomerPromotion,
+    DeliveryDay,
     EarlierBoughtProducts,
     Order,
     OrderEta,
@@ -133,6 +134,9 @@ def mock_jumbo(
         CustomerPromotion.from_dict(promotion)
         for promotion in load_fixture("promotions.json")
     ]
+    client.get_delivery_periods.return_value = [
+        DeliveryDay.from_dict(day) for day in load_fixture("delivery_periods.json")
+    ]
     client.get_shopping_list.return_value = ShoppingList.from_dict(
         load_fixture("shopping_list.json")
     )
@@ -141,6 +145,11 @@ def mock_jumbo(
     client.add_to_basket.return_value = changed
     client.add_basket_lines.return_value = changed
     client.get_product_list_skus.return_value = ["305425PAK", "498518PAK"]
+    client.get_product_alternatives.return_value = [
+        Product.from_dict(product)
+        for product in load_fixture("alternatives.json")["alternatives"]
+    ]
+    client.swap_basket_line.return_value = changed
     client.search_recipes.return_value = RecipeSearch.from_dict(
         load_fixture("recipes.json")
     )
