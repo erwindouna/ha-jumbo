@@ -84,9 +84,9 @@ async def test_alternatives_read_once_a_day(
     await setup_integration(hass, mock_config_entry)
 
     assert hass.states.get(BINARY_SENSOR).state == STATE_ON
-    assert hass.states.get(BINARY_SENSOR).attributes["products"][0][
-        "alternatives"
-    ] == []
+    assert (
+        hass.states.get(BINARY_SENSOR).attributes["products"][0]["alternatives"] == []
+    )
 
     mock_jumbo.get_product_alternatives.side_effect = None
     await _refresh(hass, freezer)

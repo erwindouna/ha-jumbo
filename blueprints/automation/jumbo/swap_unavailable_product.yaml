@@ -1,3 +1,4 @@
+---
 blueprint:
   name: Jumbo - swap an unavailable product
   description: >
@@ -88,7 +89,8 @@ actions:
         {%- set ns = namespace(buttons=[]) -%}
         {%- for alternative in alternatives -%}
           {%- set price = ' (€ %.2f)' | format(alternative.price) if alternative.price is not none else '' -%}
-          {%- set ns.buttons = ns.buttons + [{'action': action_prefix ~ loop.index0, 'title': alternative.title ~ price}] -%}
+          {%- set button = {'action': action_prefix ~ loop.index0, 'title': alternative.title ~ price} -%}
+          {%- set ns.buttons = ns.buttons + [button] -%}
         {%- endfor -%}
         {{ ns.buttons }}
   - wait_for_trigger:
