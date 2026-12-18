@@ -10,9 +10,10 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import VolDictType
+from homeassistant.util import dt as dt_util
 import probatio
 
-from .const import DOMAIN, RESTOCK_DAYS_AHEAD
+from .const import DELIVERY_SLOTS_DAYS, DOMAIN, RESTOCK_DAYS_AHEAD
 from .coordinator import JumboConfigEntry
 from .helpers import (
     basket_to_json,
@@ -23,6 +24,7 @@ from .helpers import (
     restock_suggestions,
 )
 from .prices import HISTORY_DAYS, price_overview_to_json, product_prices_to_json
+from .slots import delivery_slots, slots_response
 
 ERR_AUTH_FAILED = "auth_failed"
 ERR_INVALID = "invalid"
@@ -435,6 +437,30 @@ def ws_restock(
     )
 
 
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "jumbo/delivery_slots",
+        probatio.Required("entry_id"): cv.string,
+        probatio.Optional("days", default=DELIVERY_SLOTS_DAYS): probatio.All(
+            int, probatio.Range(min=1, max=14)
+        ),
+    }
+)
+@websocket_api.async_response
+@_with_entry
+async def ws_delivery_slots(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+    entry: JumboConfigEntry,
+) -> None:
+    """Return the delivery slots that can be chosen at checkout."""
+    days = await entry.runtime_data.client.get_delivery_periods()
+    connection.send_result(
+        msg["id"], slots_response(delivery_slots(days), dt_util.utcnow(), msg["days"])
+    )
+
+
 @callback
 def async_setup_websocket_api(hass: HomeAssistant) -> None:
     """Register the websocket commands."""
@@ -450,3 +476,4 @@ def async_setup_websocket_api(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_promotions)
     websocket_api.async_register_command(hass, ws_price_history)
     websocket_api.async_register_command(hass, ws_restock)
+    websocket_api.async_register_command(hass, ws_delivery_slots)

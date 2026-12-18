@@ -23,6 +23,10 @@ CONF_SORT_BY_DEPARTMENT = "sort_by_department"
 DEFAULT_SORT_BY_DEPARTMENT = True
 CONF_SHOW_IN_SIDEBAR = "show_in_sidebar"
 DEFAULT_SHOW_IN_SIDEBAR = True
+CONF_DELIVERY_SLOTS = "delivery_slots"
+DEFAULT_DELIVERY_SLOTS = False
+
+DELIVERY_SLOTS_DAYS = 7
 
 
 class PricePoll(StrEnum):

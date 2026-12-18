@@ -10,8 +10,10 @@ from homeassistant.helpers.typing import ConfigType
 
 from .card import async_setup_card
 from .const import (
+    CONF_DELIVERY_SLOTS,
     CONF_PRICE_POLL,
     CONF_PRICE_TRACKING,
+    DEFAULT_DELIVERY_SLOTS,
     DEFAULT_PRICE_POLL,
     DEFAULT_PRICE_TRACKING,
     DOMAIN,
@@ -23,6 +25,7 @@ from .coordinator import (
     JumboBasketCoordinator,
     JumboConfigEntry,
     JumboData,
+    JumboDeliverySlotsCoordinator,
     JumboEarlierBoughtCoordinator,
     JumboOrdersCoordinator,
     JumboRestockCoordinator,
@@ -112,6 +115,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> boo
     # The prediction is optional: a failed update leaves the rest working
     await restock.async_refresh()
 
+    delivery_slots: JumboDeliverySlotsCoordinator | None = None
+    if entry.options.get(CONF_DELIVERY_SLOTS, DEFAULT_DELIVERY_SLOTS):
+        delivery_slots = JumboDeliverySlotsCoordinator(hass, entry, client)
+        # Not needed for the rest of the integration, so a failure does not stop it
+        await delivery_slots.async_refresh()
+
     entry.runtime_data = JumboData(
         client=client,
         basket=basket,
@@ -121,6 +130,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> boo
         shopping_list=shopping_list,
         prices=prices,
         restock=restock,
+        delivery_slots=delivery_slots,
     )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(async_register_llm_api(hass, entry))

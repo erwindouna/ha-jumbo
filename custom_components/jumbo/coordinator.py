@@ -57,6 +57,7 @@ from .const import (
 from .departments import async_lookup_departments
 from .missing import MissingProducts, missing_products
 from .restock import Purchase, RestockPrediction, order_purchases, predict
+from .slots import DeliverySlot, delivery_slots
 
 if TYPE_CHECKING:
     from .prices import JumboPriceCoordinator
@@ -68,6 +69,7 @@ EARLIER_BOUGHT_PAGE_SIZE = 24
 EARLIER_BOUGHT_MAX_PAGES = 10
 
 SPENDING_UPDATE_INTERVAL = timedelta(hours=1)
+DELIVERY_SLOTS_UPDATE_INTERVAL = timedelta(minutes=30)
 SPENDING_PAGE_SIZE = 50
 SPENT_STATUSES = {OrderStatus.COMPLETED}
 
@@ -165,6 +167,7 @@ class JumboData:
     shopping_list: JumboShoppingListCoordinator
     restock: JumboRestockCoordinator
     prices: JumboPriceCoordinator | None = None
+    delivery_slots: JumboDeliverySlotsCoordinator | None = None
 
 
 type JumboConfigEntry = ConfigEntry[JumboData]
@@ -748,3 +751,22 @@ class JumboRestockCoordinator(JumboCoordinator[list[RestockPrediction]]):
 def restock_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     """Return the store with the products of the orders of an entry."""
     return Store(hass, RESTOCK_STORAGE_VERSION, f"{DOMAIN}.{entry_id}.purchases")
+
+
+class JumboDeliverySlotsCoordinator(JumboCoordinator[list[DeliverySlot]]):
+    """Coordinator for the delivery slots that can be chosen at checkout."""
+
+    def __init__(
+        self, hass: HomeAssistant, config_entry: JumboConfigEntry, client: Jumbo
+    ) -> None:
+        """Initialize the coordinator."""
+        super().__init__(
+            hass,
+            config_entry,
+            client,
+            name="delivery_slots",
+            update_interval=DELIVERY_SLOTS_UPDATE_INTERVAL,
+        )
+
+    async def _async_fetch(self) -> list[DeliverySlot]:
+        return delivery_slots(await self.client.get_delivery_periods())
