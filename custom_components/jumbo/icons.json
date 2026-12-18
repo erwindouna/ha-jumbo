@@ -12,6 +12,12 @@
         "state": {
           "off": "mdi:pencil-off"
         }
+      },
+      "unavailable_products": {
+        "default": "mdi:cart-off",
+        "state": {
+          "on": "mdi:cart-remove"
+        }
       }
     },
     "calendar": {
@@ -20,6 +26,9 @@
       }
     },
     "event": {
+      "basket_availability": {
+        "default": "mdi:swap-horizontal"
+      },
       "order": {
         "default": "mdi:package-variant-closed"
       },
@@ -96,6 +105,9 @@
     "empty_basket": {
       "service": "mdi:cart-off"
     },
+    "get_alternatives": {
+      "service": "mdi:swap-horizontal-variant"
+    },
     "get_price_history": {
       "service": "mdi:chart-line"
     },
@@ -107,6 +119,9 @@
     },
     "search_products": {
       "service": "mdi:magnify"
+    },
+    "swap_product": {
+      "service": "mdi:swap-horizontal"
     },
     "unwatch_product": {
       "service": "mdi:eye-minus"

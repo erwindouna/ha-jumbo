@@ -58,6 +58,14 @@
       },
       "order_editable": {
         "name": "Bestelling aan te passen"
+      },
+      "unavailable_products": {
+        "name": "Niet-leverbare producten in winkelmandje",
+        "state_attributes": {
+          "products": {
+            "name": "Producten"
+          }
+        }
       }
     },
     "calendar": {
@@ -153,6 +161,29 @@
               "true": "Ja",
               "false": "Nee"
             }
+          }
+        }
+      },
+      "basket_availability": {
+        "name": "Beschikbaarheid winkelmandje",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "unavailable": "Niet leverbaar",
+              "available_again": "Weer leverbaar"
+            }
+          },
+          "sku": {
+            "name": "SKU"
+          },
+          "title": {
+            "name": "Product"
+          },
+          "quantity": {
+            "name": "Aantal"
+          },
+          "alternatives": {
+            "name": "Alternatieven"
           }
         }
       }
@@ -490,6 +521,42 @@
         "days": {
           "name": "Dagen",
           "description": "Hoeveel dagen terug, tot 90."
+        }
+      }
+    },
+    "get_alternatives": {
+      "name": "Alternatieven ophalen",
+      "description": "Geeft de producten die Jumbo voorstelt in plaats van een product, bijvoorbeeld als het niet leverbaar is.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo-account",
+          "description": "Het Jumbo-account om te gebruiken."
+        },
+        "sku": {
+          "name": "SKU",
+          "description": "De SKU van het product."
+        }
+      }
+    },
+    "swap_product": {
+      "name": "Product vervangen",
+      "description": "Vervangt een product in je winkelmandje door een ander product, zoals een alternatief voor een niet-leverbaar product.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo-account",
+          "description": "Het Jumbo-account om te gebruiken."
+        },
+        "sku": {
+          "name": "SKU",
+          "description": "De SKU van het product in je winkelmandje dat je wilt vervangen."
+        },
+        "new_sku": {
+          "name": "Nieuwe SKU",
+          "description": "De SKU van het product dat ervoor in de plaats komt."
+        },
+        "quantity": {
+          "name": "Aantal",
+          "description": "Hoeveel van het nieuwe product. Standaard: het aantal van het vervangen product."
         }
       }
     }

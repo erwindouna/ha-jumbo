@@ -123,6 +123,8 @@ All entities belong to one service device named after the config entry.
 | Spent this month | Sensor | What your completed online orders of this month cost, in euros. |
 | Price alert | Event | Fires when a tracked product gets cheaper or goes on promotion. See [Price tracking](#price-tracking). |
 | Deals on your products | Sensor | The number of tracked products on promotion now, with the list in the `deals` attribute. |
+| Unavailable products in basket | Binary sensor | On when products in your basket cannot be ordered now. See [Unavailable products](#unavailable-products). |
+| Basket availability | Event | Fires when a product in your basket becomes unavailable or available again. |
 
 The next order is the order that is being processed or on its way; without one, it is the first order
 you can still change. The expected arrival and the stops ahead are only known shortly before and during a
@@ -309,6 +311,18 @@ actions:
         {{ result.added | map(attribute='title') | join(', ') }}
 ```
 
+### Unavailable products
+
+When a product in your basket cannot be ordered anymore, the **Unavailable products in basket** binary
+sensor turns on. Its `products` attribute lists them (`sku`, `title`, `image`, `quantity`) with up to 5
+`alternatives` that Jumbo suggests and that can be ordered (`sku`, `title`, `image`, `price` in euros).
+The alternatives of a product are read once a day. The **Basket availability** event fires
+`unavailable` with the same data (up to 5 alternatives) and `available_again` when the product can be
+ordered again. Taking the product out of the basket fires nothing.
+
+Swap a product with `jumbo.swap_product`, or use the
+[swap blueprint](#swap-an-unavailable-product) to get a notification with buttons.
+
 ### Updates
 
 The basket and the shopping list are read every 5 minutes. Orders are read every 30 minutes, every 15
@@ -333,6 +347,8 @@ Every action needs the Jumbo account (`config_entry_id`) to use.
 | `jumbo.unwatch_product` | Stops watching a product, by `sku`, `barcode` or `name` (of a watched product). Its history and statistics are kept. |
 | `jumbo.get_price_history` | Returns the prices of the product with `sku` over the last `days` (default 30, at most 90) as response data: `current`, `lowest`, `highest` and the `history` per day (`date`, `price`, `promo_price`, `effective`, `promotion`), plus `watched`, `available` and its `statistic_id`. Without `sku`, returns all products with a price history, without the `history`. |
 | `jumbo.add_missing_to_basket` | Adds the products that were not delivered with your last order to the basket, in the quantities that were missing (1 for weighed products), on top of what is in the basket. With `include_substituted: true` the replaced products are added too. Optionally returns the `order_id` and the `added` products (`sku`, `title`, `quantity`) as response data. |
+| `jumbo.get_alternatives` | Returns the products Jumbo suggests instead of the product with `sku` as response data (`alternatives`), for example when it is not available. |
+| `jumbo.swap_product` | Replaces the product with `sku` in the basket by the product with `new_sku`, in the same quantity unless you pass `quantity`. Optionally returns the new `product` and its `quantity`. |
 | `jumbo.add_list_to_basket` | Adds all products of a product list to the basket, in the quantities of the list (1 for products the list gives no count for, such as weighed ones). Pass exactly one of `list_name` (the name as in the app; upper and lower case do not matter) or `list_id`. Products already in the basket get the list quantity on top. Products that cannot be ordered now are skipped. Optionally returns the `list` title, its `list_id` and the `added` (`sku`, `title`, `quantity`) and `skipped` (`sku`, `title`) products as response data. |
 
 Example: add milk when you scan the empty carton.
@@ -450,6 +466,15 @@ data:
   data:
     image: "{{ image }}"
 ```
+
+### Swap an unavailable product
+
+[![Import the blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2Ferwindouna%2Fha-jumbo%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fjumbo%2Fswap_unavailable_product.yaml)
+
+[`swap_unavailable_product.yaml`](blueprints/automation/jumbo/swap_unavailable_product.yaml) sends a
+notification to your phone when a product in your basket becomes unavailable, with a button for each of
+up to 3 alternatives. Tapping one swaps it into the basket in the same quantity; the buttons work for 12
+hours (adjustable). Without alternatives the notification only tells you the product is unavailable.
 
 ### Scan a tag to add a product
 

@@ -1,9 +1,11 @@
 """Binary sensors for the Jumbo integration."""
 
 from datetime import datetime
+from typing import Any
 
 from aiojumbo import OrderStatus
 from homeassistant.components.binary_sensor import (
+    BinarySensorDeviceClass,
     BinarySensorEntity,
     BinarySensorEntityDescription,
 )
@@ -28,6 +30,11 @@ MINIMUM_ORDER_AMOUNT_REACHED = BinarySensorEntityDescription(
     key="minimum_order_amount_reached",
     translation_key="minimum_order_amount_reached",
 )
+UNAVAILABLE_PRODUCTS = BinarySensorEntityDescription(
+    key="unavailable_products",
+    translation_key="unavailable_products",
+    device_class=BinarySensorDeviceClass.PROBLEM,
+)
 ORDER_EDITABLE = BinarySensorEntityDescription(
     key="order_editable",
     translation_key="order_editable",
@@ -44,6 +51,7 @@ async def async_setup_entry(
     async_add_entities(
         [
             JumboMinimumOrderBinarySensor(data.basket, MINIMUM_ORDER_AMOUNT_REACHED),
+            JumboUnavailableProductsBinarySensor(data.basket, UNAVAILABLE_PRODUCTS),
             JumboOrderEditableBinarySensor(data.orders, ORDER_EDITABLE),
         ]
     )
@@ -65,6 +73,29 @@ class JumboMinimumOrderBinarySensor(
         ):
             return None
         return calculation.minimum_order_value.home_delivery.is_reached
+
+
+class JumboUnavailableProductsBinarySensor(
+    JumboEntity[JumboBasketCoordinator], BinarySensorEntity
+):
+    """Whether products in the basket cannot be ordered now."""
+
+    _unrecorded_attributes = frozenset({"products"})
+
+    @property
+    def is_on(self) -> bool:
+        """Return whether a product in the basket is unavailable."""
+        return bool(self.coordinator.unavailable.lines(self.coordinator.data))
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the unavailable products with their alternatives."""
+        return {
+            "products": [
+                line.as_dict()
+                for line in self.coordinator.unavailable.lines(self.coordinator.data)
+            ]
+        }
 
 
 class JumboOrderEditableBinarySensor(

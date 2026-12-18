@@ -58,6 +58,14 @@
       },
       "order_editable": {
         "name": "Order changeable"
+      },
+      "unavailable_products": {
+        "name": "Unavailable products in basket",
+        "state_attributes": {
+          "products": {
+            "name": "Products"
+          }
+        }
       }
     },
     "calendar": {
@@ -153,6 +161,29 @@
               "true": "Yes",
               "false": "No"
             }
+          }
+        }
+      },
+      "basket_availability": {
+        "name": "Basket availability",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "unavailable": "Unavailable",
+              "available_again": "Available again"
+            }
+          },
+          "sku": {
+            "name": "SKU"
+          },
+          "title": {
+            "name": "Product"
+          },
+          "quantity": {
+            "name": "Quantity"
+          },
+          "alternatives": {
+            "name": "Alternatives"
           }
         }
       }
@@ -490,6 +521,42 @@
         "days": {
           "name": "Days",
           "description": "How many days back, up to 90."
+        }
+      }
+    },
+    "get_alternatives": {
+      "name": "Get alternatives",
+      "description": "Returns the products Jumbo suggests instead of a product, for example when it is not available.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo account",
+          "description": "The Jumbo account to use."
+        },
+        "sku": {
+          "name": "SKU",
+          "description": "The SKU of the product."
+        }
+      }
+    },
+    "swap_product": {
+      "name": "Swap product",
+      "description": "Replaces a product in the basket by another product, such as an alternative of an unavailable product.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo account",
+          "description": "The Jumbo account to use."
+        },
+        "sku": {
+          "name": "SKU",
+          "description": "The SKU of the product in the basket to replace."
+        },
+        "new_sku": {
+          "name": "New SKU",
+          "description": "The SKU of the product to put in its place."
+        },
+        "quantity": {
+          "name": "Quantity",
+          "description": "How many of the new product. Default: the quantity of the replaced product."
         }
       }
     }

@@ -1,0 +1,129 @@
+blueprint:
+  name: Jumbo - swap an unavailable product
+  description: >
+    When a product in your Jumbo basket cannot be ordered anymore, your phone gets a notification
+    with up to 3 products Jumbo suggests instead. Tap one to swap it into your basket, in the same
+    quantity.
+  domain: automation
+  author: erwindouna
+  source_url: https://github.com/erwindouna/ha-jumbo/blob/main/blueprints/automation/jumbo/swap_unavailable_product.yaml
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    jumbo_account:
+      name: Jumbo account
+      selector:
+        config_entry:
+          integration: jumbo
+    basket_availability:
+      name: Basket availability
+      description: The "Basket availability" event entity of your Jumbo account.
+      selector:
+        entity:
+          filter:
+            - integration: jumbo
+              domain: event
+    notify_device:
+      name: Phone to notify
+      description: The phone with the Home Assistant companion app that gets the notification.
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+    swap_hours:
+      name: Swap window
+      description: How long the buttons of the notification keep working.
+      default: 12
+      selector:
+        number:
+          min: 1
+          max: 48
+          unit_of_measurement: h
+
+mode: parallel
+max: 10
+
+triggers:
+  - trigger: state
+    entity_id: !input basket_availability
+    not_from: unavailable
+    not_to: unavailable
+
+variables:
+  jumbo_account: !input jumbo_account
+  swap_hours: !input swap_hours
+  event: "{{ trigger.to_state.attributes }}"
+
+conditions:
+  - condition: template
+    value_template: "{{ event.event_type == 'unavailable' }}"
+
+actions:
+  - variables:
+      alternatives: "{{ (event.alternatives or [])[:3] }}"
+      action_prefix: "JUMBO_SWAP_{{ context.id }}_"
+      notification_tag: "jumbo_swap_{{ event.sku }}"
+  - if:
+      - condition: template
+        value_template: "{{ alternatives | count == 0 }}"
+    then:
+      - domain: mobile_app
+        type: notify
+        device_id: !input notify_device
+        title: Jumbo
+        message: "{{ event.title }} in your basket is not available, and Jumbo has no alternative."
+        data:
+          tag: "{{ notification_tag }}"
+          image: "{{ event.image }}"
+      - stop: No alternatives
+  - domain: mobile_app
+    type: notify
+    device_id: !input notify_device
+    title: Not available
+    message: "{{ event.title }} in your basket is not available. Swap it for:"
+    data:
+      tag: "{{ notification_tag }}"
+      image: "{{ event.image }}"
+      actions: >
+        {%- set ns = namespace(buttons=[]) -%}
+        {%- for alternative in alternatives -%}
+          {%- set price = ' (€ %.2f)' | format(alternative.price) if alternative.price is not none else '' -%}
+          {%- set ns.buttons = ns.buttons + [{'action': action_prefix ~ loop.index0, 'title': alternative.title ~ price}] -%}
+        {%- endfor -%}
+        {{ ns.buttons }}
+  - wait_for_trigger:
+      - trigger: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: "{{ action_prefix }}0"
+      - trigger: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: "{{ action_prefix }}1"
+      - trigger: event
+        event_type: mobile_app_notification_action
+        event_data:
+          action: "{{ action_prefix }}2"
+    timeout: "{{ (swap_hours | int) * 3600 }}"
+    continue_on_timeout: false
+  - variables:
+      chosen: "{{ alternatives[wait.trigger.event.data.action[action_prefix | length:] | int] }}"
+  - action: jumbo.swap_product
+    continue_on_error: true
+    data:
+      config_entry_id: "{{ jumbo_account }}"
+      sku: "{{ event.sku }}"
+      new_sku: "{{ chosen.sku }}"
+    response_variable: swapped
+  - domain: mobile_app
+    type: notify
+    device_id: !input notify_device
+    title: Jumbo
+    message: >
+      {%- if swapped is defined -%}
+        Swapped {{ event.title }} for {{ chosen.title }}.
+      {%- else -%}
+        Could not swap {{ event.title }} for {{ chosen.title }}.
+      {%- endif -%}
+    data:
+      tag: "{{ notification_tag }}"

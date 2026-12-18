@@ -1,0 +1,129 @@
+# serializer version: 1
+# name: test_get_alternatives
+  dict({
+    'alternatives': list([
+      dict({
+        'available': True,
+        'brand': 'Merkloos',
+        'image': 'https://www.jumbo.com/dam-images/fit-in/360x360/Products/10092026_1789058724578_1789058732239_8717228611773_596.png',
+        'link': 'https://www.jumbo.com/producten/halfvolle-melk-1-l-751918PAK',
+        'price': 75,
+        'promo_price': None,
+        'quantity': dict({
+          'default': 1.0,
+          'max': 99.0,
+          'min': 1.0,
+          'step': 1.0,
+        }),
+        'sku': '751918PAK',
+        'subtitle': '1 L',
+        'title': 'Halfvolle Melk 1 L',
+        'unit_price': dict({
+          'price': 75,
+          'unit': 'l',
+        }),
+      }),
+      dict({
+        'available': True,
+        'brand': 'Jumbo',
+        'image': 'https://www.jumbo.com/dam-images/fit-in/360x360/Products/31032026_1774978373001_1774978383147_8717228611483_596.png',
+        'link': 'https://www.jumbo.com/producten/jumbo-halfvolle-melk-1,5-l-753536PAK',
+        'price': 179,
+        'promo_price': None,
+        'quantity': dict({
+          'default': 1.0,
+          'max': 99.0,
+          'min': 1.0,
+          'step': 1.0,
+        }),
+        'sku': '753536PAK',
+        'subtitle': '1.5 L',
+        'title': 'Jumbo Halfvolle Melk 1,5 L',
+        'unit_price': dict({
+          'price': 119,
+          'unit': 'l',
+        }),
+      }),
+    ]),
+  })
+# ---
+# name: test_unavailable_product[available_again]
+  ReadOnlyDict({
+    'alternatives': list([
+    ]),
+    <EventEntityStateAttribute.EVENT_TYPE: 'event_type'>: <AvailabilityChange.AVAILABLE_AGAIN: 'available_again'>,
+    <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
+      'unavailable',
+      'available_again',
+    ]),
+    <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Jumbo Basket availability',
+    'image': 'https://example.com/305425PAK.png',
+    'quantity': 2,
+    'sku': '305425PAK',
+    'title': 'Jumbo Houdbare Halfvolle Melk Voordeelverpakking 6 x 1 L',
+  })
+# ---
+# name: test_unavailable_product[binary_sensor]
+  StateSnapshot({
+    'attributes': ReadOnlyDict({
+      <EntityStateAttribute.DEVICE_CLASS: 'device_class'>: 'problem',
+      <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Jumbo Unavailable products in basket',
+      'products': list([
+        dict({
+          'alternatives': list([
+            dict({
+              'image': 'https://www.jumbo.com/dam-images/fit-in/360x360/Products/10092026_1789058724578_1789058732239_8717228611773_596.png',
+              'price': 0.75,
+              'sku': '751918PAK',
+              'title': 'Halfvolle Melk 1 L',
+            }),
+            dict({
+              'image': 'https://www.jumbo.com/dam-images/fit-in/360x360/Products/31032026_1774978373001_1774978383147_8717228611483_596.png',
+              'price': 1.79,
+              'sku': '753536PAK',
+              'title': 'Jumbo Halfvolle Melk 1,5 L',
+            }),
+          ]),
+          'image': 'https://example.com/305425PAK.png',
+          'quantity': 2,
+          'sku': '305425PAK',
+          'title': 'Jumbo Houdbare Halfvolle Melk Voordeelverpakking 6 x 1 L',
+        }),
+      ]),
+    }),
+    'context': <ANY>,
+    'entity_id': 'binary_sensor.jumbo_unavailable_products_in_basket',
+    'last_changed': <ANY>,
+    'last_reported': <ANY>,
+    'last_updated': <ANY>,
+    'state': 'on',
+  })
+# ---
+# name: test_unavailable_product[unavailable]
+  ReadOnlyDict({
+    'alternatives': list([
+      dict({
+        'image': 'https://www.jumbo.com/dam-images/fit-in/360x360/Products/10092026_1789058724578_1789058732239_8717228611773_596.png',
+        'price': 0.75,
+        'sku': '751918PAK',
+        'title': 'Halfvolle Melk 1 L',
+      }),
+      dict({
+        'image': 'https://www.jumbo.com/dam-images/fit-in/360x360/Products/31032026_1774978373001_1774978383147_8717228611483_596.png',
+        'price': 1.79,
+        'sku': '753536PAK',
+        'title': 'Jumbo Halfvolle Melk 1,5 L',
+      }),
+    ]),
+    <EventEntityStateAttribute.EVENT_TYPE: 'event_type'>: <AvailabilityChange.UNAVAILABLE: 'unavailable'>,
+    <EventEntityCapabilityAttribute.EVENT_TYPES: 'event_types'>: list([
+      'unavailable',
+      'available_again',
+    ]),
+    <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Jumbo Basket availability',
+    'image': 'https://example.com/305425PAK.png',
+    'quantity': 2,
+    'sku': '305425PAK',
+    'title': 'Jumbo Houdbare Halfvolle Melk Voordeelverpakking 6 x 1 L',
+  })
+# ---

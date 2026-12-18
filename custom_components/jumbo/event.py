@@ -5,6 +5,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .coordinator import (
+    JumboBasketCoordinator,
     JumboConfigEntry,
     JumboOrdersCoordinator,
     OrderStage,
@@ -17,6 +18,7 @@ from .prices import (
     PriceAlertType,
     alert_to_event_data,
 )
+from .unavailable import AvailabilityChange
 
 PARALLEL_UPDATES = 0
 
@@ -26,6 +28,11 @@ ORDER = EventEntityDescription(
     key="order",
     translation_key="order",
     event_types=[stage.value for stage in OrderStage],
+)
+BASKET_AVAILABILITY = EventEntityDescription(
+    key="basket_availability",
+    translation_key="basket_availability",
+    event_types=[change.value for change in AvailabilityChange],
 )
 PRICE_ALERT = EventEntityDescription(
     key="price_alert",
@@ -41,7 +48,10 @@ async def async_setup_entry(
 ) -> None:
     """Set up the Jumbo events."""
     data = entry.runtime_data
-    entities: list[EventEntity] = [JumboOrderEvent(data.orders, ORDER)]
+    entities: list[EventEntity] = [
+        JumboOrderEvent(data.orders, ORDER),
+        JumboBasketAvailabilityEvent(data.basket, BASKET_AVAILABILITY),
+    ]
     if data.prices is not None:
         entities.append(JumboPriceAlertEvent(data.prices, PRICE_ALERT))
     async_add_entities(entities)
@@ -79,6 +89,44 @@ class JumboOrderEvent(JumboEntity[JumboOrdersCoordinator], EventEntity):
                 data.update(missing.as_dict())
             self._trigger_event(stage, data)
             self.async_write_ha_state()
+
+
+class JumboBasketAvailabilityEvent(JumboEntity[JumboBasketCoordinator], EventEntity):
+    """Fires when a product in the basket becomes unavailable or available again."""
+
+    def __init__(
+        self, coordinator: JumboBasketCoordinator, description: EventEntityDescription
+    ) -> None:
+        """Initialize the event, without firing for the basket as it is now."""
+        super().__init__(coordinator, description)
+        self._unavailable = {
+            line.sku for line in coordinator.unavailable.lines(coordinator.data)
+        }
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        basket = self.coordinator.data
+        lines = {line.sku: line for line in self.coordinator.unavailable.lines(basket)}
+        for sku, line in lines.items():
+            if sku not in self._unavailable:
+                self._trigger_event(AvailabilityChange.UNAVAILABLE, line.as_dict())
+                self.async_write_ha_state()
+        for sku in self._unavailable - lines.keys():
+            # A product taken out of the basket did not become available
+            if (basket_line := basket.line_for_sku(sku)) is not None:
+                details = basket_line.details
+                self._trigger_event(
+                    AvailabilityChange.AVAILABLE_AGAIN,
+                    {
+                        "sku": sku,
+                        "title": details.title if details else sku,
+                        "image": details.image if details else None,
+                        "quantity": int(basket_line.quantity),
+                        "alternatives": [],
+                    },
+                )
+                self.async_write_ha_state()
+        self._unavailable = set(lines)
 
 
 class JumboPriceAlertEvent(JumboEntity[JumboPriceCoordinator], EventEntity):

@@ -399,3 +399,114 @@ async def test_price_alert_notification_not_watched(hass: HomeAssistant) -> None
     await hass.async_block_till_done()
 
     assert calls == []
+
+
+SWAP_EVENT = "event.jumbo_basket_availability"
+UNAVAILABLE_ATTRIBUTES = {
+    "event_type": "unavailable",
+    "sku": "305425PAK",
+    "title": "Houdbare melk",
+    "image": "https://example.com/305425PAK.png",
+    "quantity": 2,
+    "alternatives": [
+        {
+            "sku": "751918PAK",
+            "title": "Halfvolle Melk 1 L",
+            "image": None,
+            "price": 0.75,
+        },
+        {
+            "sku": "753536PAK",
+            "title": "Halfvolle Melk 1,5 L",
+            "image": None,
+            "price": None,
+        },
+    ],
+}
+
+
+async def _setup_swap_automation(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> Notifications:
+    """Set up the integration and an automation from the swap blueprint."""
+    await setup_integration(hass, entry)
+    notifications = Notifications(hass)
+    blueprint = Blueprint(
+        load_yaml_dict(BLUEPRINTS / "jumbo" / "swap_unavailable_product.yaml"),
+        expected_domain="automation",
+        schema=BLUEPRINT_SCHEMA,
+    )
+    inputs = BlueprintInputs(
+        blueprint,
+        {
+            "use_blueprint": {
+                "path": "jumbo/swap_unavailable_product.yaml",
+                "input": {
+                    "jumbo_account": entry.entry_id,
+                    "basket_availability": SWAP_EVENT,
+                    "notify_device": "phone",
+                },
+            }
+        },
+    )
+    inputs.validate()
+    config = _notify_as_service(inputs.async_substitute())
+    assert await async_setup_component(hass, "automation", {"automation": config})
+    await hass.async_block_till_done()
+    return notifications
+
+
+async def test_swap_unavailable_product(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_jumbo: MagicMock
+) -> None:
+    """Test that a button of the notification swaps in that alternative."""
+    notifications = await _setup_swap_automation(hass, mock_config_entry)
+
+    hass.states.async_set(
+        SWAP_EVENT, "2026-12-18T13:00:00.000+00:00", UNAVAILABLE_ATTRIBUTES
+    )
+    [notification] = await notifications.wait_for(1)
+
+    assert notification["message"] == (
+        "Houdbare melk in your basket is not available. Swap it for:"
+    )
+    assert [button["title"] for button in notification["data"]["actions"]] == [
+        "Halfvolle Melk 1 L (€ 0.75)",
+        "Halfvolle Melk 1,5 L",
+    ]
+
+    hass.bus.async_fire(
+        "mobile_app_notification_action",
+        {"action": notification["data"]["actions"][1]["action"]},
+    )
+    _, swapped = await notifications.wait_for(2)
+
+    mock_jumbo.swap_basket_line.assert_awaited_once_with("line-1", "753536PAK", 2)
+    assert swapped["message"] == ("Swapped Houdbare melk for Halfvolle Melk 1,5 L.")
+
+
+@pytest.mark.usefixtures("mock_jumbo")
+async def test_swap_unavailable_product_without_alternatives(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry
+) -> None:
+    """Test the notifications without alternatives and when available again."""
+    notifications = await _setup_swap_automation(hass, mock_config_entry)
+
+    hass.states.async_set(
+        SWAP_EVENT,
+        "2026-12-18T13:00:00.000+00:00",
+        {**UNAVAILABLE_ATTRIBUTES, "event_type": "available_again", "alternatives": []},
+    )
+    await hass.async_block_till_done()
+    assert notifications.calls == []
+
+    hass.states.async_set(
+        SWAP_EVENT,
+        "2026-12-18T14:00:00.000+00:00",
+        {**UNAVAILABLE_ATTRIBUTES, "alternatives": []},
+    )
+    [notification] = await notifications.wait_for(1)
+
+    assert notification["message"] == (
+        "Houdbare melk in your basket is not available, and Jumbo has no alternative."
+    )

@@ -53,6 +53,7 @@ from .const import (
     SHOPPING_LIST_UPDATE_INTERVAL,
 )
 from .missing import MissingProducts, missing_products
+from .unavailable import UnavailableProducts
 
 if TYPE_CHECKING:
     from .prices import JumboPriceCoordinator
@@ -355,9 +356,18 @@ class JumboBasketCoordinator(JumboCoordinator[Basket]):
             name="basket",
             update_interval=BASKET_UPDATE_INTERVAL,
         )
+        self.unavailable = UnavailableProducts(client)
 
     async def _async_fetch(self) -> Basket:
-        return await self.client.get_basket()
+        basket = await self.client.get_basket()
+        await self.unavailable.async_update(basket)
+        return basket
+
+    async def async_swap(self, line_id: str, sku: str, quantity: int) -> Basket:
+        """Replace the product of a basket line by another product."""
+        basket = await self.client.swap_basket_line(line_id, sku, quantity)
+        self.async_set_updated_data(basket)
+        return basket
 
     async def async_set_quantity(self, sku: str, quantity: int) -> Basket:
         """Set how many of a product are in the basket; 0 removes it."""
