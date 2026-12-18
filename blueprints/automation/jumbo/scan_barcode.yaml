@@ -1,0 +1,139 @@
+---
+blueprint:
+  name: Jumbo - scan a barcode
+  description: >
+    Scan the barcode of a product and it goes into your Jumbo basket, on the shopping list in the
+    Jumbo app or on a to-do list. The barcode comes from a text helper (filled by a barcode scanner
+    on a wall tablet, an iPhone shortcut or anything else that can set it) or from a tag whose ID is
+    the barcode. Your phone gets a notification with the product name and image.
+  domain: automation
+  author: erwindouna
+  source_url: https://github.com/erwindouna/ha-jumbo/blob/main/blueprints/automation/jumbo/scan_barcode.yaml
+  homeassistant:
+    min_version: "2024.10.0"
+  input:
+    jumbo_account:
+      name: Jumbo account
+      selector:
+        config_entry:
+          integration: jumbo
+    barcode_entity:
+      name: Barcode helper
+      description: >
+        A text helper that receives the barcode. It is emptied after each scan, so the same product
+        can be scanned again.
+      selector:
+        entity:
+          filter:
+            - domain:
+                - input_text
+                - text
+    use_tags:
+      name: Tags with a barcode as ID
+      description: >
+        Also react to scanned NFC tags and QR codes whose tag ID is a barcode (8, 12, 13 or 14
+        digits). Other tags are ignored.
+      default: true
+      selector:
+        boolean:
+    to:
+      name: Put the product
+      default: basket
+      selector:
+        select:
+          options:
+            - label: In the basket
+              value: basket
+            - label: On the shopping list in the Jumbo app
+              value: list
+            - label: On a to-do list
+              value: todo
+    todo_entity:
+      name: To-do list
+      description: Only used when the product goes on a to-do list.
+      default: ""
+      selector:
+        entity:
+          filter:
+            - domain: todo
+    quantity:
+      name: Quantity
+      default: 1
+      selector:
+        number:
+          min: 1
+          max: 99
+          mode: box
+    notify_device:
+      name: Phone to notify
+      description: The phone with the Home Assistant companion app that gets the notification.
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+
+mode: queued
+max: 10
+
+triggers:
+  - trigger: state
+    id: helper
+    entity_id: !input barcode_entity
+  - trigger: event
+    id: tag
+    event_type: tag_scanned
+
+variables:
+  jumbo_account: !input jumbo_account
+  use_tags: !input use_tags
+  to: !input to
+  todo_entity: !input todo_entity
+  quantity: !input quantity
+  barcode: >
+    {% set raw = trigger.event.data.tag_id if trigger.id == 'tag' else trigger.to_state.state %}
+    {{ raw | string | replace(' ', '') }}
+
+conditions:
+  - condition: template
+    value_template: "{{ trigger.id == 'helper' or use_tags }}"
+  - condition: template
+    value_template: "{{ barcode is match('^([0-9]{8}|[0-9]{12,14})$') }}"
+
+actions:
+  - if:
+      - condition: template
+        value_template: "{{ trigger.id == 'helper' }}"
+    then:
+      - action: "{{ trigger.entity_id.split('.')[0] }}.set_value"
+        target:
+          entity_id: "{{ trigger.entity_id }}"
+        data:
+          value: ""
+  - action: jumbo.scan_product
+    continue_on_error: true
+    data: >
+      {% set data = {'config_entry_id': jumbo_account, 'barcode': barcode, 'to': to, 'quantity': quantity | int} %}
+      {{ dict(data, todo_entity=todo_entity) if todo_entity else data }}
+    response_variable: scanned
+  - if:
+      - condition: template
+        value_template: "{{ scanned is not defined }}"
+    then:
+      - domain: mobile_app
+        type: notify
+        device_id: !input notify_device
+        title: Jumbo
+        message: "Could not find or add the product with barcode {{ barcode }}."
+      - stop: The product could not be found or added
+  - variables:
+      where: >
+        {{ {'basket': 'your Jumbo basket', 'list': 'your Jumbo shopping list'}.get(to, 'your to-do list') }}
+  - domain: mobile_app
+    type: notify
+    device_id: !input notify_device
+    title: "Added to {{ where }}"
+    message: >
+      {%- set extra = ' (' ~ scanned.quantity ~ ' in basket)' if to == 'basket' and scanned.quantity > quantity | int else '' -%}
+      {{ quantity | int if to != 'list' else 1 }}x {{ scanned.product.title }}{{ extra }}
+    data:
+      image: "{{ scanned.product.image }}"

@@ -1,0 +1,30 @@
+# serializer version: 1
+# name: test_scan_to_basket
+  dict({
+    'product': dict({
+      'available': True,
+      'brand': 'Jumbo',
+      'department': None,
+      'ean': None,
+      'image': 'https://example.com/305425PAK.png',
+      'link': 'https://www.jumbo.com/producten/jumbo-houdbare-halfvolle-melk-voordeelverpakking-6-x-1-l-305425PAK',
+      'price': 485,
+      'promo_price': None,
+      'quantity': dict({
+        'default': 1.0,
+        'max': 99.0,
+        'min': 1.0,
+        'step': 1.0,
+      }),
+      'sku': '305425PAK',
+      'subtitle': '6 x 1 L',
+      'title': 'Jumbo Houdbare Halfvolle Melk Voordeelverpakking 6 x 1 L',
+      'unit_price': dict({
+        'price': 81,
+        'unit': 'l',
+      }),
+    }),
+    'quantity': 12,
+    'to': 'basket',
+  })
+# ---
