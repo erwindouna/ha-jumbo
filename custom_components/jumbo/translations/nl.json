@@ -177,6 +177,12 @@
     "list_not_found": {
       "message": "Geen productlijst gevonden met ID {list}."
     },
+    "list_name_not_found": {
+      "message": "Er is geen productlijst die {name} heet. Je lijsten: {lists}."
+    },
+    "list_name_ambiguous": {
+      "message": "Er zijn meerdere productlijsten die {name} heten. Gebruik dan de lijst-ID: {ids}."
+    },
     "list_nothing_to_add": {
       "message": "De lijst {list} heeft geen producten die je nu kunt bestellen."
     },
@@ -290,9 +296,13 @@
           "name": "Jumbo-account",
           "description": "Het Jumbo-account om te gebruiken."
         },
+        "list_name": {
+          "name": "Lijstnaam",
+          "description": "De naam van de Jumbo-productlijst, zoals in de app. Hoofdletters maken niet uit. Gebruik dit of de lijst-ID."
+        },
         "list_id": {
           "name": "Lijst-ID",
-          "description": "De ID van de Jumbo-productlijst."
+          "description": "De ID van de Jumbo-productlijst. Gebruik dit of de lijstnaam."
         }
       }
     }

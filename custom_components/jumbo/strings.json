@@ -177,6 +177,12 @@
     "list_not_found": {
       "message": "No product list found with ID {list}."
     },
+    "list_name_not_found": {
+      "message": "No product list is called {name}. Your lists: {lists}."
+    },
+    "list_name_ambiguous": {
+      "message": "More than one product list is called {name}. Use the list ID instead: {ids}."
+    },
     "list_nothing_to_add": {
       "message": "The list {list} has no products that can be ordered."
     },
@@ -290,9 +296,13 @@
           "name": "Jumbo account",
           "description": "The Jumbo account to use."
         },
+        "list_name": {
+          "name": "List name",
+          "description": "The name of the Jumbo product list, as in the app. Upper and lower case do not matter. Use this or the list ID."
+        },
         "list_id": {
           "name": "List ID",
-          "description": "The ID of the Jumbo product list."
+          "description": "The ID of the Jumbo product list. Use this or the list name."
         }
       }
     }

@@ -3,7 +3,13 @@
 from enum import StrEnum
 import math
 
-from aiojumbo import Jumbo, JumboBasketError, JumboResponseError, ProductListItem
+from aiojumbo import (
+    Jumbo,
+    JumboBasketError,
+    JumboResponseError,
+    ProductList,
+    ProductListItem,
+)
 from homeassistant.const import ATTR_CONFIG_ENTRY_ID
 from homeassistant.core import (
     HomeAssistant,
@@ -54,6 +60,7 @@ class JumboServiceArgument(StrEnum):
     QUERY = "query"
     LIMIT = "limit"
     LIST_ID = "list_id"
+    LIST_NAME = "list_name"
 
 
 ENTRY_SCHEMA = {probatio.Required(ATTR_CONFIG_ENTRY_ID): cv.string}
@@ -110,11 +117,19 @@ GET_PRODUCT_SCHEMA = probatio.All(
     probatio.ExactlyOne(JumboServiceArgument.SKU, JumboServiceArgument.BARCODE),
 )
 
-ADD_LIST_TO_BASKET_SCHEMA = probatio.Schema(
-    {**ENTRY_SCHEMA, probatio.Required(JumboServiceArgument.LIST_ID): cv.string}
+ADD_LIST_TO_BASKET_SCHEMA = probatio.All(
+    probatio.Schema(
+        {
+            **ENTRY_SCHEMA,
+            probatio.Optional(JumboServiceArgument.LIST_ID): cv.string,
+            probatio.Optional(JumboServiceArgument.LIST_NAME): cv.string,
+        }
+    ),
+    probatio.ExactlyOne(JumboServiceArgument.LIST_ID, JumboServiceArgument.LIST_NAME),
 )
 
 LIST_PAGE_SIZE = 50
+LISTS_PAGE_SIZE = 25
 LIST_QUANTITY_UNITS = {None, "pieces"}
 
 
@@ -246,10 +261,57 @@ async def _async_get_list_items(
             return title, skus, items
 
 
+async def _async_get_product_lists(client: Jumbo) -> list[ProductList]:
+    """Return the favourites and all own product lists of the customer."""
+    offset = 0
+    lists: list[ProductList] = []
+    while True:
+        page = await client.get_product_lists(offset=offset, limit=LISTS_PAGE_SIZE)
+        if not offset:
+            lists.extend(page.favourite_lists.items)
+        lists.extend(page.customer_lists.items)
+        offset += len(page.customer_lists.items)
+        if not page.customer_lists.items or offset >= (page.customer_lists.total or 0):
+            return lists
+
+
+def _list_id_by_name(lists: list[ProductList], name: str) -> str:
+    """Return the ID of the only list with a name, ignoring case."""
+    wanted = name.strip().casefold()
+    matches = [
+        product_list.id
+        for product_list in lists
+        if (product_list.title or "").strip().casefold() == wanted
+    ]
+    if not matches:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="list_name_not_found",
+            translation_placeholders={
+                "name": name,
+                "lists": ", ".join(
+                    product_list.title for product_list in lists if product_list.title
+                ),
+            },
+        )
+    if len(matches) > 1:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="list_name_ambiguous",
+            translation_placeholders={"name": name, "ids": ", ".join(matches)},
+        )
+    return matches[0]
+
+
 async def _async_add_list_to_basket(call: ServiceCall) -> ServiceResponse:
     entry = _entry(call)
     data = entry.runtime_data
-    list_id = call.data[JumboServiceArgument.LIST_ID]
+    if JumboServiceArgument.LIST_ID in call.data:
+        list_id = call.data[JumboServiceArgument.LIST_ID]
+    else:
+        with jumbo_errors(call.hass, entry):
+            lists = await _async_get_product_lists(data.client)
+        list_id = _list_id_by_name(lists, call.data[JumboServiceArgument.LIST_NAME])
     with jumbo_errors(call.hass, entry):
         title, skus, items = await _async_get_list_items(data.client, list_id)
     added: dict[str, int] = {}
@@ -277,6 +339,7 @@ async def _async_add_list_to_basket(call: ServiceCall) -> ServiceResponse:
             ) from err
     return {
         "list": title,
+        "list_id": list_id,
         "added": [
             {"sku": sku, "title": _item_title(items, sku), "quantity": quantity}
             for sku, quantity in added.items()
