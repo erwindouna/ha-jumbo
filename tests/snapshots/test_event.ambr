@@ -1,4 +1,33 @@
 # serializer version: 1
+# name: test_delivered_event_lists_missing_products
+  dict({
+    'missing_products': list([
+      dict({
+        'quantity': 2,
+        'sku': '771364CAN',
+        'title': 'Jumbo Halfvolle Melk 2 L',
+        'unit': 'pieces',
+      }),
+    ]),
+    'order_id': '1234560',
+    'substituted_products': list([
+      dict({
+        'quantity': 1,
+        'sku': '47868DSL',
+        'substituted_by': list([
+          dict({
+            'quantity': 1,
+            'sku': '498518PAK',
+            'title': 'Jumbo Verse Halfvolle Melk 1 L',
+            'unit': 'pieces',
+          }),
+        ]),
+        'title': 'Arla Bio Halfvolle Melk 1 L',
+        'unit': 'pieces',
+      }),
+    ]),
+  })
+# ---
 # name: test_event[event.jumbo_order-entry]
   EntityRegistryEntrySnapshot({
     'aliases': list([

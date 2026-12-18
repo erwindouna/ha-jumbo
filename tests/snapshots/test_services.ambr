@@ -32,6 +32,35 @@
     ]),
   })
 # ---
+# name: test_add_missing_to_basket[missing]
+  dict({
+    'added': list([
+      dict({
+        'quantity': 2,
+        'sku': '771364CAN',
+        'title': 'Jumbo Halfvolle Melk 2 L',
+      }),
+    ]),
+    'order_id': '1234490',
+  })
+# ---
+# name: test_add_missing_to_basket[missing_and_substituted]
+  dict({
+    'added': list([
+      dict({
+        'quantity': 2,
+        'sku': '771364CAN',
+        'title': 'Jumbo Halfvolle Melk 2 L',
+      }),
+      dict({
+        'quantity': 1,
+        'sku': '47868DSL',
+        'title': 'Arla Bio Halfvolle Melk 1 L',
+      }),
+    ]),
+    'order_id': '1234490',
+  })
+# ---
 # name: test_add_product_response[barcode]
   dict({
     'alternatives': list([

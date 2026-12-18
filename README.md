@@ -17,7 +17,8 @@ orders as sensors, actions for automations and a shop card for your dashboard.
   time of arrival. An event entity fires when an order is out for delivery, delivered or cancelled.
 - Tells you until when you can still change your order, with a blueprint that reminds you before the
   deadline.
-- Shows the date and total of your last order.
+- Shows the date and total of your last order, and which products of it were not delivered or were
+  replaced, with an action to put the missing products back in your basket.
 - Keeps track of what you spend on online orders, per day, for statistics graphs.
 - Adds a dashboard card to search products (with images), browse what you bought before and your lists,
   and fill your basket. Tap a product for its details: price, ingredients, allergens and Nutri-Score.
@@ -114,6 +115,7 @@ All entities belong to one service device named after the config entry.
 | Next order stops ahead | Sensor | The number of deliveries before yours. |
 | Last order date | Sensor | The delivery date of your last order. |
 | Last order total | Sensor | The amount of your last order, in euros. |
+| Missing products last order | Sensor | The number of products of your last delivered or collected order that were not delivered. The attributes list them, and the products that were replaced. |
 | Spent this month | Sensor | What your completed online orders of this month cost, in euros. |
 
 The next order is the order that is being processed or on its way; without one, it is the first order
@@ -213,6 +215,42 @@ actions:
       message: "The Jumbo groceries are on their way."
 ```
 
+### Missing and replaced products
+
+When an order is delivered or collected, the integration reads its products once and compares what was
+ordered with what was picked, the way the order page of the Jumbo app does:
+
+- `missing_products`: products of which fewer were delivered than ordered, with nothing in their place.
+- `substituted_products`: products that were replaced by something else, with the replacements in
+  `substituted_by`.
+
+Each product has `sku`, `title`, `quantity` (how many were missing) and `unit`. Both lists are attributes
+of the **Missing products last order** sensor and are added to the `delivered` and `collected` events of
+the **Order** event entity. The sensor is unknown until your last order is completed. Example: get the
+missing products in a notification and put them back in the basket.
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: event.jumbo_order
+    not_from: unavailable
+conditions:
+  - condition: template
+    value_template: >
+      {{ trigger.to_state.attributes.event_type in ['delivered', 'collected']
+         and trigger.to_state.attributes.missing_products | default([]) | count > 0 }}
+actions:
+  - action: jumbo.add_missing_to_basket
+    data:
+      config_entry_id: YOUR_CONFIG_ENTRY_ID
+    response_variable: result
+  - action: notify.notify
+    data:
+      message: >
+        Not delivered, back in the basket:
+        {{ result.added | map(attribute='title') | join(', ') }}
+```
+
 ### Updates
 
 The basket and the shopping list are read every 5 minutes. Orders are read every 30 minutes, every 15
@@ -232,6 +270,7 @@ Every action needs the Jumbo account (`config_entry_id`) to use.
 | `jumbo.empty_basket` | Removes everything from the basket. |
 | `jumbo.search_products` | Searches for `query` and returns up to `limit` (default 10) products as response data. |
 | `jumbo.get_product` | Returns the details of a product as response data: price, image, ingredients, allergens (`contains`, `may_contain`), Nutri-Score, description, storage, origin and barcode. Pass exactly one of `sku` or `barcode`. |
+| `jumbo.add_missing_to_basket` | Adds the products that were not delivered with your last order to the basket, in the quantities that were missing (1 for weighed products), on top of what is in the basket. With `include_substituted: true` the replaced products are added too. Optionally returns the `order_id` and the `added` products (`sku`, `title`, `quantity`) as response data. |
 | `jumbo.add_list_to_basket` | Adds all products of the product list `list_id` to the basket, in the quantities of the list (1 for products the list gives no count for, such as weighed ones). Products already in the basket get the list quantity on top. Products that cannot be ordered now are skipped. Optionally returns the `list` title and the `added` (`sku`, `title`, `quantity`) and `skipped` (`sku`, `title`) products as response data. |
 
 Example: add milk when you scan the empty carton.

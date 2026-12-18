@@ -1,13 +1,18 @@
 """Tests for the Jumbo actions."""
 
 from copy import deepcopy
-from unittest.mock import MagicMock, call
+from typing import Any
+from unittest.mock import MagicMock, call, patch
 
 from aiojumbo import (
     JumboBasketError,
     JumboConnectionError,
     JumboResponseError,
     NewBasketLine,
+    Order,
+    OrderPage,
+    OrderStatus,
+    OrderStatusCategory,
     ProductList,
     ProductSearch,
 )
@@ -523,6 +528,13 @@ async def test_get_product_invalid_input(
             False,
             id="add_list_to_basket",
         ),
+        pytest.param(
+            JumboService.ADD_MISSING_TO_BASKET,
+            {},
+            "get_basket",
+            False,
+            id="add_missing_to_basket",
+        ),
     ],
 )
 async def test_connection_error(
@@ -710,3 +722,102 @@ async def test_add_list_to_basket_refused(
     assert err.value.translation_key == "basket_refused"
     assert err.value.translation_placeholders == {"list": "Weekboodschappen"}
     assert mock_jumbo.get_basket.await_count == 2
+
+
+@pytest.mark.parametrize(
+    ("include_substituted", "added"),
+    [
+        pytest.param(False, {"771364CAN": 2}, id="missing"),
+        pytest.param(
+            True, {"771364CAN": 2, "47868DSL": 1}, id="missing_and_substituted"
+        ),
+    ],
+)
+async def test_add_missing_to_basket(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_jumbo: MagicMock,
+    snapshot: SnapshotAssertion,
+    include_substituted: bool,
+    added: dict[str, int],
+) -> None:
+    """Test adding the products missing from the last order to the basket."""
+    await setup_integration(hass, mock_config_entry)
+
+    with patch.object(
+        mock_config_entry.runtime_data.basket, "async_add_products"
+    ) as mock_add:
+        response = await hass.services.async_call(
+            DOMAIN,
+            JumboService.ADD_MISSING_TO_BASKET,
+            {
+                ATTR_CONFIG_ENTRY_ID: mock_config_entry.entry_id,
+                JumboServiceArgument.INCLUDE_SUBSTITUTED: include_substituted,
+            },
+            blocking=True,
+            return_response=True,
+        )
+
+    mock_add.assert_awaited_once_with(added)
+    assert response == snapshot
+
+
+async def test_add_missing_to_basket_in_one_request(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_jumbo: MagicMock
+) -> None:
+    """Test that missing products not in the basket are added in one request."""
+    await setup_integration(hass, mock_config_entry)
+
+    await hass.services.async_call(
+        DOMAIN,
+        JumboService.ADD_MISSING_TO_BASKET,
+        {ATTR_CONFIG_ENTRY_ID: mock_config_entry.entry_id},
+        blocking=True,
+    )
+
+    mock_jumbo.add_basket_lines.assert_awaited_once_with(
+        [NewBasketLine(sku="771364CAN", quantity=2)]
+    )
+
+
+@pytest.mark.parametrize(
+    ("status", "order", "translation_key"),
+    [
+        pytest.param(
+            OrderStatus.UNCOLLECTED,
+            load_fixture("order.json"),
+            "no_delivered_order",
+            id="not_delivered",
+        ),
+        pytest.param(
+            OrderStatus.COMPLETED,
+            {"orderId": 1234490, "items": []},
+            "nothing_missing",
+            id="nothing_missing",
+        ),
+    ],
+)
+async def test_add_missing_to_basket_nothing_to_add(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_jumbo: MagicMock,
+    orders: dict[OrderStatusCategory, OrderPage],
+    status: OrderStatus,
+    order: dict[str, Any],
+    translation_key: str,
+) -> None:
+    """Test adding missing products without a delivered order or anything missing."""
+    orders[OrderStatusCategory.CLOSED].orders[-1].status = status
+    mock_jumbo.get_order.return_value = Order.from_dict(order)
+    await setup_integration(hass, mock_config_entry)
+
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(
+            DOMAIN,
+            JumboService.ADD_MISSING_TO_BASKET,
+            {ATTR_CONFIG_ENTRY_ID: mock_config_entry.entry_id},
+            blocking=True,
+        )
+
+    assert err.value.translation_key == translation_key
+    mock_jumbo.add_basket_lines.assert_not_awaited()

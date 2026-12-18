@@ -1,0 +1,164 @@
+{
+  "orderId": 1234490,
+  "customerId": "12345",
+  "deliveryDate": "2026-12-05T00:00:00.000Z",
+  "fulfilmentType": "HOME_DELIVERY",
+  "items": [
+    {
+      "lineNumber": 1,
+      "sku": "305425PAK",
+      "quantity": 2,
+      "orderedQuantity": 2,
+      "pickedQuantity": 2,
+      "unit": "PIECES",
+      "linePriceExDiscount": {
+        "amount": "1.29",
+        "currency": "EUR"
+      },
+      "linePriceIncDiscount": {
+        "amount": "1.29",
+        "currency": "EUR"
+      },
+      "substitution": {
+        "substitutedBy": null,
+        "substituteFor": null
+      },
+      "details": {
+        "sku": "305425PAK",
+        "title": "Jumbo Houdbare Halfvolle Melk Voordeelverpakking 6 x 1 L",
+        "brand": "Jumbo",
+        "subtitle": "1 L",
+        "image": "https://example.com/305425PAK.png",
+        "link": "/producten/305425PAK"
+      }
+    },
+    {
+      "lineNumber": 2,
+      "sku": "771364CAN",
+      "quantity": 3,
+      "orderedQuantity": 3,
+      "pickedQuantity": 1,
+      "unit": "PIECES",
+      "linePriceExDiscount": {
+        "amount": "1.29",
+        "currency": "EUR"
+      },
+      "linePriceIncDiscount": {
+        "amount": "1.29",
+        "currency": "EUR"
+      },
+      "substitution": {
+        "substitutedBy": null,
+        "substituteFor": null
+      },
+      "details": {
+        "sku": "771364CAN",
+        "title": "Jumbo Halfvolle Melk 2 L",
+        "brand": "Jumbo",
+        "subtitle": "1 L",
+        "image": "https://example.com/771364CAN.png",
+        "link": "/producten/771364CAN"
+      }
+    },
+    {
+      "lineNumber": 3,
+      "sku": "47868DSL",
+      "quantity": 1,
+      "orderedQuantity": 1,
+      "pickedQuantity": 0,
+      "unit": "PIECES",
+      "linePriceExDiscount": {
+        "amount": "1.29",
+        "currency": "EUR"
+      },
+      "linePriceIncDiscount": {
+        "amount": "1.29",
+        "currency": "EUR"
+      },
+      "substitution": {
+        "substitutedBy": [
+          "498518PAK"
+        ],
+        "substituteFor": null
+      },
+      "details": {
+        "sku": "47868DSL",
+        "title": "Arla Bio Halfvolle Melk 1 L",
+        "brand": "Jumbo",
+        "subtitle": "1 L",
+        "image": "https://example.com/47868DSL.png",
+        "link": "/producten/47868DSL"
+      }
+    },
+    {
+      "lineNumber": 4,
+      "sku": "498518PAK",
+      "quantity": 1,
+      "orderedQuantity": 1,
+      "pickedQuantity": 1,
+      "unit": "PIECES",
+      "linePriceExDiscount": {
+        "amount": "1.29",
+        "currency": "EUR"
+      },
+      "linePriceIncDiscount": {
+        "amount": "1.29",
+        "currency": "EUR"
+      },
+      "substitution": {
+        "substitutedBy": null,
+        "substituteFor": "47868DSL"
+      },
+      "details": {
+        "sku": "498518PAK",
+        "title": "Jumbo Verse Halfvolle Melk 1 L",
+        "brand": "Jumbo",
+        "subtitle": "1 L",
+        "image": "https://example.com/498518PAK.png",
+        "link": "/producten/498518PAK"
+      }
+    },
+    {
+      "lineNumber": 5,
+      "sku": "100001STK",
+      "quantity": 1,
+      "orderedQuantity": 1,
+      "pickedQuantity": null,
+      "unit": "PIECES",
+      "linePriceExDiscount": {
+        "amount": "1.29",
+        "currency": "EUR"
+      },
+      "linePriceIncDiscount": {
+        "amount": "1.29",
+        "currency": "EUR"
+      },
+      "substitution": {
+        "substitutedBy": null,
+        "substituteFor": null
+      },
+      "details": {
+        "sku": "100001STK",
+        "title": "Voorbeeld Volkoren Brood",
+        "brand": "Jumbo",
+        "subtitle": "1 L",
+        "image": "https://example.com/100001STK.png",
+        "link": "/producten/100001STK"
+      }
+    }
+  ],
+  "progress": {
+    "orderChannel": "MOBILE_WEB",
+    "cutoffTime": "2026-12-04T22:00:00.000Z",
+    "status": "COMPLETED",
+    "collectedTime": null
+  },
+  "progressHelpers": {
+    "hasPassedCutoffTime": true,
+    "isCancelled": false,
+    "isCompleted": true,
+    "isClosed": true,
+    "isEditable": false,
+    "isReadyForDelivery": false
+  }
+}

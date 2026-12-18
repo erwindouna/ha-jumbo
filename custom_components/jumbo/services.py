@@ -41,6 +41,7 @@ class JumboService(StrEnum):
     SEARCH_PRODUCTS = "search_products"
     GET_PRODUCT = "get_product"
     ADD_LIST_TO_BASKET = "add_list_to_basket"
+    ADD_MISSING_TO_BASKET = "add_missing_to_basket"
 
 
 class JumboServiceArgument(StrEnum):
@@ -54,6 +55,7 @@ class JumboServiceArgument(StrEnum):
     QUERY = "query"
     LIMIT = "limit"
     LIST_ID = "list_id"
+    INCLUDE_SUBSTITUTED = "include_substituted"
 
 
 ENTRY_SCHEMA = {probatio.Required(ATTR_CONFIG_ENTRY_ID): cv.string}
@@ -112,6 +114,15 @@ GET_PRODUCT_SCHEMA = probatio.All(
 
 ADD_LIST_TO_BASKET_SCHEMA = probatio.Schema(
     {**ENTRY_SCHEMA, probatio.Required(JumboServiceArgument.LIST_ID): cv.string}
+)
+
+ADD_MISSING_TO_BASKET_SCHEMA = probatio.Schema(
+    {
+        **ENTRY_SCHEMA,
+        probatio.Optional(
+            JumboServiceArgument.INCLUDE_SUBSTITUTED, default=False
+        ): cv.boolean,
+    }
 )
 
 LIST_PAGE_SIZE = 50
@@ -285,6 +296,41 @@ async def _async_add_list_to_basket(call: ServiceCall) -> ServiceResponse:
     }
 
 
+async def _async_add_missing_to_basket(call: ServiceCall) -> ServiceResponse:
+    entry = _entry(call)
+    data = entry.runtime_data
+    if (missing := data.orders.data.last_order_missing) is None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="no_delivered_order"
+        )
+    products = [
+        *missing.missing,
+        *(
+            missing.substituted
+            if call.data[JumboServiceArgument.INCLUDE_SUBSTITUTED]
+            else ()
+        ),
+    ]
+    if not products:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="nothing_missing"
+        )
+    added: dict[str, int] = {}
+    titles: dict[str, str | None] = {}
+    for product in products:
+        added[product.sku] = added.get(product.sku, 0) + product.basket_quantity
+        titles[product.sku] = product.title
+    with jumbo_errors(call.hass, entry):
+        await data.basket.async_add_products(added)
+    return {
+        "order_id": missing.order_id,
+        "added": [
+            {"sku": sku, "title": titles[sku], "quantity": quantity}
+            for sku, quantity in added.items()
+        ],
+    }
+
+
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the actions of the Jumbo integration."""
@@ -326,5 +372,12 @@ def async_setup_services(hass: HomeAssistant) -> None:
         JumboService.ADD_LIST_TO_BASKET,
         _async_add_list_to_basket,
         schema=ADD_LIST_TO_BASKET_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        JumboService.ADD_MISSING_TO_BASKET,
+        _async_add_missing_to_basket,
+        schema=ADD_MISSING_TO_BASKET_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
     )
