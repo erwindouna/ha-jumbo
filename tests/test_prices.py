@@ -15,6 +15,7 @@ from aiojumbo import (
     PromotionTag,
 )
 from freezegun.api import FrozenDateTimeFactory
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import ATTR_CONFIG_ENTRY_ID, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
@@ -335,6 +336,38 @@ async def test_poll_failure_retries(
     mock_prices.get_products.side_effect = JumboConnectionError
 
     await _poll(hass, freezer)
+    assert hass.states.get(DEALS).state == STATE_UNAVAILABLE
+    assert hass.states.get(PRICE_ALERT).state == STATE_UNAVAILABLE
+
+    mock_prices.get_products.side_effect = get_products
+    freezer.tick(timedelta(hours=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+
+    assert hass.states.get(DEALS).state == "1"
+    assert hass.states.get(PRICE_ALERT).state == STATE_UNKNOWN
+
+
+async def test_setup_without_prices(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_prices: MagicMock,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Test that a failed price poll at setup does not fail the entry."""
+    get_products = mock_prices.get_products.side_effect
+
+    async def no_prices(skus: list[str]) -> list[Product]:
+        if "999999ZZZ" in skus:
+            return await get_products(skus)
+        raise JumboConnectionError
+
+    mock_prices.get_products.side_effect = no_prices
+
+    await setup_integration(hass, mock_config_entry)
+
+    assert mock_config_entry.state is ConfigEntryState.LOADED
+    assert hass.states.get("sensor.jumbo_basket_total").state == "10.69"
     assert hass.states.get(DEALS).state == STATE_UNAVAILABLE
     assert hass.states.get(PRICE_ALERT).state == STATE_UNAVAILABLE
 

@@ -300,15 +300,15 @@ class JumboPriceCoordinator(JumboCoordinator[JumboPrices]):
         self._last_poll: datetime | None = None
 
     async def async_load(self) -> None:
-        """Load the history and the watched products."""
-        if (stored := await self._store.async_load()) is None:
-            return
-        self._watched = dict.fromkeys(stored["watched"])
-        self._last_poll = _parse(stored["last_poll"])
-        self._products = {
-            sku: _product_from_store(sku, product)
-            for sku, product in stored["products"].items()
-        }
+        """Load the history and the watched products, as the data until a poll."""
+        if (stored := await self._store.async_load()) is not None:
+            self._watched = dict.fromkeys(stored["watched"])
+            self._last_poll = _parse(stored["last_poll"])
+            self._products = {
+                sku: _product_from_store(sku, product)
+                for sku, product in stored["products"].items()
+            }
+        self.data = self._snapshot()
 
     def _to_store(self) -> StoredPrices:
         return {

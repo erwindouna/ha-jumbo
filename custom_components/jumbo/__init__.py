@@ -99,7 +99,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> boo
             ],
         )
         await prices.async_load()
-        await prices.async_config_entry_first_refresh()
+        # Price tracking is optional: a failed poll leaves the rest working and is
+        # tried again after an hour
+        await prices.async_refresh()
 
     entry.runtime_data = JumboData(
         client=client,
