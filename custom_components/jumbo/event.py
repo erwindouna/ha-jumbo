@@ -11,6 +11,12 @@ from .coordinator import (
     order_stage,
 )
 from .entity import JumboEntity
+from .prices import (
+    JumboPriceCoordinator,
+    JumboPrices,
+    PriceAlertType,
+    alert_to_event_data,
+)
 
 PARALLEL_UPDATES = 0
 
@@ -21,6 +27,11 @@ ORDER = EventEntityDescription(
     translation_key="order",
     event_types=[stage.value for stage in OrderStage],
 )
+PRICE_ALERT = EventEntityDescription(
+    key="price_alert",
+    translation_key="price_alert",
+    event_types=[alert_type.value for alert_type in PriceAlertType],
+)
 
 
 async def async_setup_entry(
@@ -29,7 +40,11 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the Jumbo events."""
-    async_add_entities([JumboOrderEvent(entry.runtime_data.orders, ORDER)])
+    data = entry.runtime_data
+    entities: list[EventEntity] = [JumboOrderEvent(data.orders, ORDER)]
+    if data.prices is not None:
+        entities.append(JumboPriceAlertEvent(data.prices, PRICE_ALERT))
+    async_add_entities(entities)
 
 
 class JumboOrderEvent(JumboEntity[JumboOrdersCoordinator], EventEntity):
@@ -63,4 +78,32 @@ class JumboOrderEvent(JumboEntity[JumboOrdersCoordinator], EventEntity):
             ):
                 data.update(missing.as_dict())
             self._trigger_event(stage, data)
+            self.async_write_ha_state()
+
+
+class JumboPriceAlertEvent(JumboEntity[JumboPriceCoordinator], EventEntity):
+    """Fires when a tracked product gets cheaper."""
+
+    def __init__(
+        self, coordinator: JumboPriceCoordinator, description: EventEntityDescription
+    ) -> None:
+        """Initialize the event."""
+        super().__init__(coordinator, description)
+        self._handled: JumboPrices | None = None
+
+    async def async_added_to_hass(self) -> None:
+        """Fire the alerts of the poll at setup, which ran before the entity existed."""
+        await super().async_added_to_hass()
+        self._handle_coordinator_update()
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        data = self.coordinator.data
+        # A failed poll keeps the data of the last one, whose alerts have fired
+        alerts = data.alerts if data is not self._handled else ()
+        self._handled = data
+        if not alerts:
+            self.async_write_ha_state()
+        for alert in alerts:
+            self._trigger_event(alert.type, alert_to_event_data(alert))
             self.async_write_ha_state()

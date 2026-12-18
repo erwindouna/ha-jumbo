@@ -17,7 +17,13 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.jumbo.config_flow import CONF_REDIRECT, HELP_URL
-from custom_components.jumbo.const import CONF_PREFER_PREVIOUSLY_BOUGHT, DOMAIN
+from custom_components.jumbo.const import (
+    CONF_PREFER_PREVIOUSLY_BOUGHT,
+    CONF_PRICE_POLL,
+    CONF_PRICE_TRACKING,
+    DOMAIN,
+    PricePoll,
+)
 
 from .conftest import AUTHORIZATION_REQUEST, CUSTOMER_ID, REDIRECT, TOKENS
 
@@ -258,4 +264,33 @@ async def test_options_flow(
     )
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
-    assert mock_config_entry.options == {CONF_PREFER_PREVIOUSLY_BOUGHT: False}
+    assert mock_config_entry.options == {
+        CONF_PREFER_PREVIOUSLY_BOUGHT: False,
+        CONF_PRICE_TRACKING: True,
+        CONF_PRICE_POLL: PricePoll.TWICE_DAILY,
+    }
+
+
+async def test_options_flow_price_tracking(
+    hass: HomeAssistant, mock_config_entry: MockConfigEntry, mock_setup_entry: AsyncMock
+) -> None:
+    """Test changing the price tracking, which reloads the entry."""
+    mock_config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(mock_config_entry.entry_id)
+    await hass.async_block_till_done()
+    mock_setup_entry.reset_mock()
+
+    result = await hass.config_entries.options.async_init(mock_config_entry.entry_id)
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {CONF_PRICE_TRACKING: False, CONF_PRICE_POLL: PricePoll.DAILY},
+    )
+    await hass.async_block_till_done()
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert mock_config_entry.options == {
+        CONF_PREFER_PREVIOUSLY_BOUGHT: True,
+        CONF_PRICE_TRACKING: False,
+        CONF_PRICE_POLL: PricePoll.DAILY,
+    }
+    mock_setup_entry.assert_awaited_once()

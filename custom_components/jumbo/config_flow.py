@@ -18,13 +18,15 @@ from homeassistant.config_entries import (
     ConfigEntry,
     ConfigFlow,
     ConfigFlowResult,
-    OptionsFlow,
+    OptionsFlowWithReload,
 )
 from homeassistant.const import CONF_TOKEN
 from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     BooleanSelector,
+    SelectSelector,
+    SelectSelectorConfig,
     TextSelector,
     TextSelectorConfig,
 )
@@ -32,9 +34,14 @@ import probatio
 
 from .const import (
     CONF_PREFER_PREVIOUSLY_BOUGHT,
+    CONF_PRICE_POLL,
+    CONF_PRICE_TRACKING,
     DEFAULT_PREFER_PREVIOUSLY_BOUGHT,
+    DEFAULT_PRICE_POLL,
+    DEFAULT_PRICE_TRACKING,
     DOMAIN,
     LOGGER,
+    PricePoll,
 )
 
 CONF_REDIRECT = "redirect"
@@ -47,7 +54,16 @@ OPTIONS_SCHEMA = probatio.Schema(
     {
         probatio.Required(
             CONF_PREFER_PREVIOUSLY_BOUGHT, default=DEFAULT_PREFER_PREVIOUSLY_BOUGHT
-        ): BooleanSelector()
+        ): BooleanSelector(),
+        probatio.Required(
+            CONF_PRICE_TRACKING, default=DEFAULT_PRICE_TRACKING
+        ): BooleanSelector(),
+        probatio.Required(CONF_PRICE_POLL, default=DEFAULT_PRICE_POLL): SelectSelector(
+            SelectSelectorConfig(
+                options=[poll.value for poll in PricePoll],
+                translation_key=CONF_PRICE_POLL,
+            )
+        ),
     }
 )
 
@@ -160,13 +176,13 @@ class JumboConfigFlow(ConfigFlow, domain=DOMAIN):
         return self._async_show_login("reauth_confirm", errors)
 
 
-class JumboOptionsFlow(OptionsFlow):
+class JumboOptionsFlow(OptionsFlowWithReload):
     """Handle the options of a Jumbo entry."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Let the user choose how names are matched with products."""
+        """Let the user choose how names are matched and prices are tracked."""
         if user_input is not None:
             return self.async_create_entry(data=user_input)
         return self.async_show_form(

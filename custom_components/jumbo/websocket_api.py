@@ -15,10 +15,12 @@ import probatio
 from .const import DOMAIN
 from .coordinator import JumboConfigEntry
 from .helpers import basket_to_json, product_detail_to_json, product_to_json
+from .prices import HISTORY_DAYS, price_overview_to_json, product_prices_to_json
 
 ERR_AUTH_FAILED = "auth_failed"
 ERR_INVALID = "invalid"
 ERR_NOT_FOUND = "not_found"
+ERR_PRICE_TRACKING_DISABLED = "price_tracking_disabled"
 ERR_PRODUCT_NOT_FOUND = "product_not_found"
 ERR_UNAVAILABLE = "unavailable"
 
@@ -311,6 +313,42 @@ async def ws_list(
     )
 
 
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "jumbo/price_history",
+        probatio.Required("entry_id"): cv.string,
+        probatio.Optional("sku"): cv.string,
+        probatio.Optional("days", default=30): probatio.All(
+            int, probatio.Range(min=1, max=HISTORY_DAYS)
+        ),
+    }
+)
+@callback
+def ws_price_history(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Return the prices of the tracked products, or the history of one."""
+    if (entry := _async_get_entry(hass, connection, msg)) is None:
+        return
+    if (prices := entry.runtime_data.prices) is None:
+        connection.send_error(
+            msg["id"], ERR_PRICE_TRACKING_DISABLED, "Price tracking is off"
+        )
+        return
+    data = prices.data
+    if "sku" not in msg:
+        connection.send_result(msg["id"], price_overview_to_json(data, msg["days"]))
+    elif (product := data.products.get(msg["sku"])) is None:
+        connection.send_error(msg["id"], ERR_PRODUCT_NOT_FOUND, "Product not tracked")
+    else:
+        connection.send_result(
+            msg["id"],
+            product_prices_to_json(data, product, msg["days"], history=True),
+        )
+
+
 @callback
 def async_setup_websocket_api(hass: HomeAssistant) -> None:
     """Register the websocket commands."""
@@ -322,3 +360,4 @@ def async_setup_websocket_api(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_earlier_bought)
     websocket_api.async_register_command(hass, ws_lists)
     websocket_api.async_register_command(hass, ws_list)
+    websocket_api.async_register_command(hass, ws_price_history)

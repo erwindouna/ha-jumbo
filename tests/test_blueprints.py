@@ -308,3 +308,94 @@ async def test_scan_unknown_product(
     mock_jumbo.add_to_basket.assert_not_awaited()
     assert notification["message"] == "Could not add 0000000000000 to your basket."
     assert len(notifications.calls) == 1
+
+
+PRICE_ALERT = "event.jumbo_price_alert"
+PRICE_ALERT_ATTRIBUTES = {
+    "sku": "305425PAK",
+    "title": "Halfvolle melk",
+    "image": None,
+    "old_price": 4.85,
+    "new_price": 3.99,
+    "regular_price": 4.85,
+    "on_promotion": True,
+    "promotion": None,
+    "watched": True,
+}
+
+
+async def _setup_price_alert(hass: HomeAssistant) -> list[ServiceCall]:
+    hass.states.async_set(PRICE_ALERT, "2026-12-18T12:00:00.000+00:00")
+    calls = async_mock_service(hass, "test", "notify")
+    assert await async_setup_component(
+        hass,
+        automation.DOMAIN,
+        {
+            automation.DOMAIN: {
+                "use_blueprint": {
+                    "path": "jumbo/price_alert_notification.yaml",
+                    "input": {
+                        "price_alert": PRICE_ALERT,
+                        "actions": [
+                            {
+                                "action": "test.notify",
+                                "data": {"message": "{{ message }}"},
+                            }
+                        ],
+                    },
+                }
+            }
+        },
+    )
+    await hass.async_block_till_done()
+    return calls
+
+
+@pytest.mark.parametrize(
+    ("attributes", "message"),
+    [
+        pytest.param(
+            {"event_type": "price_drop"},
+            "Halfvolle melk is cheaper: € 3.99 instead of € 4.85.",
+            id="price_drop",
+        ),
+        pytest.param(
+            {"event_type": "promotion_started", "promotion": "1+1 gratis"},
+            "Halfvolle melk is in a promotion: 1+1 gratis, now € 3.99.",
+            id="promotion_started",
+        ),
+        pytest.param(
+            {"event_type": "lowest_in_30_days"},
+            "Halfvolle melk costs € 3.99, the lowest in 30 days (was € 4.85).",
+            id="lowest_in_30_days",
+        ),
+    ],
+)
+async def test_price_alert_notification(
+    hass: HomeAssistant, attributes: dict[str, Any], message: str
+) -> None:
+    """Test the notification of a price alert of a watched product."""
+    calls = await _setup_price_alert(hass)
+
+    hass.states.async_set(
+        PRICE_ALERT,
+        "2026-12-18T13:00:00.000+00:00",
+        {**PRICE_ALERT_ATTRIBUTES, **attributes},
+    )
+    await hass.async_block_till_done()
+
+    assert [call.data["message"] for call in calls] == [message]
+
+
+async def test_price_alert_notification_not_watched(hass: HomeAssistant) -> None:
+    """Test that by default there is no notification for products not watched."""
+    calls = await _setup_price_alert(hass)
+
+    hass.states.async_set(
+        PRICE_ALERT,
+        "2026-12-18T13:00:00.000+00:00",
+        {**PRICE_ALERT_ATTRIBUTES, "event_type": "price_drop", "watched": False},
+    )
+    await hass.async_block_till_done()
+
+    assert calls == []

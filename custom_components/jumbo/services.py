@@ -7,6 +7,7 @@ from aiojumbo import (
     Jumbo,
     JumboBasketError,
     JumboResponseError,
+    Product,
     ProductList,
     ProductListItem,
 )
@@ -35,7 +36,14 @@ from .helpers import (
     product_detail_to_json,
     product_to_json,
 )
-from .matching import is_available
+from .matching import is_available, match_products
+from .prices import (
+    HISTORY_DAYS,
+    JumboPriceCoordinator,
+    JumboPrices,
+    price_overview_to_json,
+    product_prices_to_json,
+)
 
 
 class JumboService(StrEnum):
@@ -47,6 +55,9 @@ class JumboService(StrEnum):
     SEARCH_PRODUCTS = "search_products"
     GET_PRODUCT = "get_product"
     ADD_LIST_TO_BASKET = "add_list_to_basket"
+    WATCH_PRODUCT = "watch_product"
+    UNWATCH_PRODUCT = "unwatch_product"
+    GET_PRICE_HISTORY = "get_price_history"
     ADD_MISSING_TO_BASKET = "add_missing_to_basket"
 
 
@@ -63,6 +74,7 @@ class JumboServiceArgument(StrEnum):
     LIST_ID = "list_id"
     INCLUDE_SUBSTITUTED = "include_substituted"
     LIST_NAME = "list_name"
+    DAYS = "days"
 
 
 ENTRY_SCHEMA = {probatio.Required(ATTR_CONFIG_ENTRY_ID): cv.string}
@@ -130,6 +142,29 @@ ADD_LIST_TO_BASKET_SCHEMA = probatio.All(
     probatio.ExactlyOne(JumboServiceArgument.LIST_ID, JumboServiceArgument.LIST_NAME),
 )
 
+PRODUCT_FIELDS = (
+    JumboServiceArgument.SKU,
+    JumboServiceArgument.BARCODE,
+    JumboServiceArgument.NAME,
+)
+WATCH_PRODUCT_SCHEMA = probatio.All(
+    probatio.Schema(
+        {
+            **ENTRY_SCHEMA,
+            **{probatio.Optional(field): cv.string for field in PRODUCT_FIELDS},
+        }
+    ),
+    probatio.ExactlyOne(*PRODUCT_FIELDS),
+)
+GET_PRICE_HISTORY_SCHEMA = probatio.Schema(
+    {
+        **ENTRY_SCHEMA,
+        probatio.Optional(JumboServiceArgument.SKU): cv.string,
+        probatio.Optional(JumboServiceArgument.DAYS, default=30): probatio.All(
+            probatio.Coerce(int), probatio.Range(min=1, max=HISTORY_DAYS)
+        ),
+    }
+)
 ADD_MISSING_TO_BASKET_SCHEMA = probatio.Schema(
     {
         **ENTRY_SCHEMA,
@@ -359,6 +394,95 @@ async def _async_add_list_to_basket(call: ServiceCall) -> ServiceResponse:
     }
 
 
+def _prices(entry: JumboConfigEntry) -> JumboPriceCoordinator:
+    if (prices := entry.runtime_data.prices) is None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="price_tracking_disabled"
+        )
+    return prices
+
+
+async def _async_watch_product(call: ServiceCall) -> ServiceResponse:
+    entry = _entry(call)
+    prices = _prices(entry)
+    client = entry.runtime_data.client
+    with jumbo_errors(call.hass, entry):
+        if JumboServiceArgument.SKU in call.data:
+            product = await async_get_product(
+                client, call.data[JumboServiceArgument.SKU]
+            )
+        elif JumboServiceArgument.BARCODE in call.data:
+            product = await async_find_product(
+                client, call.data[JumboServiceArgument.BARCODE]
+            )
+        else:
+            product = (
+                await async_match_product(
+                    entry,
+                    call.data[JumboServiceArgument.NAME],
+                    prefer_previously_bought=prefers_previously_bought(entry),
+                )
+            ).product
+    prices.async_watch(product)
+    return {"product": product_to_json(product), "watched": list(prices.data.watched)}
+
+
+def _watched_sku(prices: JumboPrices, name: str) -> str:
+    """Return the SKU of the watched product that matches a name best."""
+    watched = [
+        Product(sku=sku, title=product.title)
+        for sku in prices.watched
+        if (product := prices.products.get(sku))
+    ]
+    if not (matches := match_products(watched, name)):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="product_not_watched",
+            translation_placeholders={"product": name},
+        )
+    return matches[0].sku
+
+
+async def _async_unwatch_product(call: ServiceCall) -> ServiceResponse:
+    entry = _entry(call)
+    prices = _prices(entry)
+    if JumboServiceArgument.NAME in call.data:
+        sku = _watched_sku(prices.data, call.data[JumboServiceArgument.NAME])
+    elif JumboServiceArgument.SKU in call.data:
+        sku = call.data[JumboServiceArgument.SKU]
+    else:
+        with jumbo_errors(call.hass, entry):
+            sku = (
+                await async_find_product(
+                    entry.runtime_data.client, call.data[JumboServiceArgument.BARCODE]
+                )
+            ).sku
+    if sku not in prices.data.watched:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="product_not_watched",
+            translation_placeholders={"product": sku},
+        )
+    prices.async_unwatch(sku)
+    return {"sku": sku, "watched": list(prices.data.watched)}
+
+
+async def _async_get_price_history(call: ServiceCall) -> ServiceResponse:
+    entry = _entry(call)
+    data = _prices(entry).data
+    days = call.data[JumboServiceArgument.DAYS]
+    if JumboServiceArgument.SKU not in call.data:
+        return price_overview_to_json(data, days)
+    sku = call.data[JumboServiceArgument.SKU]
+    if (product := data.products.get(sku)) is None:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="product_not_tracked",
+            translation_placeholders={"product": sku},
+        )
+    return product_prices_to_json(data, product, days, history=True)
+
+
 async def _async_add_missing_to_basket(call: ServiceCall) -> ServiceResponse:
     entry = _entry(call)
     data = entry.runtime_data
@@ -436,6 +560,27 @@ def async_setup_services(hass: HomeAssistant) -> None:
         _async_add_list_to_basket,
         schema=ADD_LIST_TO_BASKET_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        JumboService.WATCH_PRODUCT,
+        _async_watch_product,
+        schema=WATCH_PRODUCT_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        JumboService.UNWATCH_PRODUCT,
+        _async_unwatch_product,
+        schema=WATCH_PRODUCT_SCHEMA,
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        JumboService.GET_PRICE_HISTORY,
+        _async_get_price_history,
+        schema=GET_PRICE_HISTORY_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,
