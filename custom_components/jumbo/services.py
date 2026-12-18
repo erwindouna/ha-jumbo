@@ -21,9 +21,10 @@ from homeassistant.core import (
 )
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv, service
+from homeassistant.util import dt as dt_util
 import probatio
 
-from .const import DOMAIN, RESTOCK_DAYS_AHEAD
+from .const import DELIVERY_SLOTS_DAYS, DOMAIN, RESTOCK_DAYS_AHEAD
 from .coordinator import JumboConfigEntry
 from .helpers import (
     ProductMatch,
@@ -47,6 +48,7 @@ from .prices import (
     price_overview_to_json,
     product_prices_to_json,
 )
+from .slots import delivery_slots, slots_response
 
 
 class JumboService(StrEnum):
@@ -62,6 +64,7 @@ class JumboService(StrEnum):
     UNWATCH_PRODUCT = "unwatch_product"
     GET_PRICE_HISTORY = "get_price_history"
     GET_RESTOCK_SUGGESTIONS = "get_restock_suggestions"
+    GET_DELIVERY_SLOTS = "get_delivery_slots"
     ADD_MISSING_TO_BASKET = "add_missing_to_basket"
     GET_ALTERNATIVES = "get_alternatives"
     SWAP_PRODUCT = "swap_product"
@@ -204,6 +207,15 @@ SWAP_PRODUCT_SCHEMA = probatio.Schema(
         probatio.Optional(JumboServiceArgument.QUANTITY): probatio.All(
             probatio.Coerce(int), probatio.Range(min=1, max=99)
         ),
+    }
+)
+
+GET_DELIVERY_SLOTS_SCHEMA = probatio.Schema(
+    {
+        **ENTRY_SCHEMA,
+        probatio.Optional(
+            JumboServiceArgument.DAYS, default=DELIVERY_SLOTS_DAYS
+        ): probatio.All(probatio.Coerce(int), probatio.Range(min=1, max=14)),
     }
 )
 
@@ -600,6 +612,15 @@ async def _async_get_restock_suggestions(call: ServiceCall) -> ServiceResponse:
     }
 
 
+async def _async_get_delivery_slots(call: ServiceCall) -> ServiceResponse:
+    entry = _entry(call)
+    with jumbo_errors(call.hass, entry):
+        days = await entry.runtime_data.client.get_delivery_periods()
+    return slots_response(
+        delivery_slots(days), dt_util.utcnow(), call.data[JumboServiceArgument.DAYS]
+    )
+
+
 async def _async_get_alternatives(call: ServiceCall) -> ServiceResponse:
     entry = _entry(call)
     with jumbo_errors(call.hass, entry):
@@ -711,6 +732,13 @@ def async_setup_services(hass: HomeAssistant) -> None:
         _async_get_restock_suggestions,
         schema=GET_RESTOCK_SUGGESTIONS_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        JumboService.GET_DELIVERY_SLOTS,
+        _async_get_delivery_slots,
+        schema=GET_DELIVERY_SLOTS_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
     )
     hass.services.async_register(
         DOMAIN,

@@ -43,6 +43,9 @@
       "basket_total": {
         "default": "mdi:cart-variant"
       },
+      "cheapest_delivery_slot": {
+        "default": "mdi:truck-check-outline"
+      },
       "deals": {
         "default": "mdi:sale"
       },
@@ -57,6 +60,9 @@
       },
       "last_order_total": {
         "default": "mdi:receipt-text-outline"
+      },
+      "next_delivery_slot": {
+        "default": "mdi:truck-fast-outline"
       },
       "next_order_delivery_end": {
         "default": "mdi:clock-end"
@@ -110,6 +116,9 @@
     },
     "get_alternatives": {
       "service": "mdi:swap-horizontal-variant"
+    },
+    "get_delivery_slots": {
+      "service": "mdi:truck-delivery-outline"
     },
     "get_price_history": {
       "service": "mdi:chart-line"

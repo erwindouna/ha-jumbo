@@ -91,10 +91,14 @@ def _stored(
     }
 
 
+# The basket looks up the departments of its products
+BASKET_DEPARTMENTS = ["000000XXX", "305425PAK", "498518PAK"]
+
+
 def _price_polls(mock_jumbo: MagicMock) -> int:
-    """Return how often prices were read; the shopping list reads its products too."""
+    """Return how often prices were read, leaving out the other product lookups."""
     return sum(
-        "999999ZZZ" not in call.args[0]
+        "999999ZZZ" not in call.args[0] and call.args[0] != BASKET_DEPARTMENTS
         for call in mock_jumbo.get_products.await_args_list
     )
 
@@ -395,7 +399,7 @@ async def test_products_in_chunks(
     sizes = [
         len(call.args[0])
         for call in mock_prices.get_products.await_args_list
-        if call.args[0] != [MILK_2L, "999999ZZZ"]
+        if call.args[0] not in ([MILK_2L, "999999ZZZ"], BASKET_DEPARTMENTS)
     ]
     # The watched products, then the basket and the products bought before
     assert sizes == [50, 13]

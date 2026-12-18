@@ -147,6 +147,16 @@ get_restock_suggestions:
       default: false
       selector:
         boolean:
+get_delivery_slots:
+  fields:
+    config_entry_id: *config_entry_id
+    days:
+      default: 7
+      selector:
+        number:
+          min: 1
+          max: 14
+          mode: box
 get_alternatives:
   fields:
     config_entry_id: *config_entry_id

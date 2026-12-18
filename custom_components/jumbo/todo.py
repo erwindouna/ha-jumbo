@@ -15,12 +15,13 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DOMAIN
+from .const import CONF_SORT_BY_DEPARTMENT, DEFAULT_SORT_BY_DEPARTMENT, DOMAIN
 from .coordinator import (
     JumboBasketCoordinator,
     JumboConfigEntry,
     JumboShoppingListCoordinator,
 )
+from .departments import department_sort_key
 from .entity import JumboEntity
 from .helpers import async_resolve_product, jumbo_errors
 
@@ -53,7 +54,10 @@ def _description(line: BasketLine) -> str:
         if product.price is not None:
             price = product.price.promo_price or product.price.price
             parts.append(f"€ {price / 100:.2f}")
-    return ", ".join(parts)
+    description = ", ".join(parts)
+    if line.details is not None and line.details.root_category:
+        return f"{description}\n{line.details.root_category}"
+    return description
 
 
 class JumboBasketTodoList(JumboEntity[JumboBasketCoordinator], TodoListEntity):
@@ -119,20 +123,31 @@ class JumboShoppingListTodoList(
         sku = str(item.sku)
         return self.coordinator.product_titles.get(sku, sku)
 
+    def _department(self, item: ShoppingListItem) -> str | None:
+        return self.coordinator.departments.get(item.sku) if item.sku else None
+
     @property
     def todo_items(self) -> list[TodoItem]:
-        """Return the items of the shopping list."""
+        """Return the items of the shopping list, by department if the user wants."""
+        items = self.coordinator.data.items
+        if self.coordinator.config_entry.options.get(
+            CONF_SORT_BY_DEPARTMENT, DEFAULT_SORT_BY_DEPARTMENT
+        ):
+            items = sorted(
+                items, key=lambda item: department_sort_key(self._department(item))
+            )
         return [
             TodoItem(
                 uid=item.id,
                 summary=self._summary(item),
+                description=self._department(item),
                 status=(
                     TodoItemStatus.COMPLETED
                     if item.completed
                     else TodoItemStatus.NEEDS_ACTION
                 ),
             )
-            for item in self.coordinator.data.items
+            for item in items
         ]
 
     async def _async_change(self, change: Coroutine[Any, Any, Any]) -> None:

@@ -40,15 +40,19 @@
         "title": "Jumbo-opties",
         "data": {
           "prefer_previously_bought": "Eerder gekochte producten voorrang geven",
+          "sort_by_department": "Boodschappenlijst sorteren op afdeling",
           "price_tracking": "Prijzen volgen",
           "price_poll": "Prijzen ophalen",
-          "show_in_sidebar": "Jumbo in de zijbalk tonen"
+          "show_in_sidebar": "Jumbo in de zijbalk tonen",
+          "delivery_slots": "Bezorgmomenten volgen"
         },
         "data_description": {
           "prefer_previously_bought": "Als je een product op naam toevoegt, via de takenlijst of een actie, kies dan eerst een eerder gekocht product dat bij de naam past, voordat heel Jumbo wordt doorzocht.",
           "price_tracking": "Haal de prijzen op van je gevolgde producten, de producten in je winkelmandje en de producten die je eerder kocht, bewaar hun geschiedenis en krijg een melding als ze goedkoper worden.",
           "price_poll": "Hoe vaak de prijzen worden opgehaald.",
-          "show_in_sidebar": "Voegt een Jumbo-pagina toe aan de zijbalk voor beheerders, om te winkelen, bestellingen te volgen en lijstjes te beheren."
+          "show_in_sidebar": "Voegt een Jumbo-pagina toe aan de zijbalk voor beheerders, om te winkelen, bestellingen te volgen en lijstjes te beheren.",
+          "sort_by_department": "Toon de items van je boodschappenlijst voor in de winkel gegroepeerd op de afdelingen van de Jumbo-catalogus, met de afdeling onder elk product. Items zonder product, zoals vrije tekst, komen onderaan.",
+          "delivery_slots": "Kijk elke 30 minuten welke bezorgmomenten vrij zijn, voor de sensoren van het eerstvolgende en het goedkoopste bezorgmoment. Staat standaard uit."
         }
       }
     }
@@ -277,6 +281,34 @@
       "running_out": {
         "name": "Producten die opraken",
         "unit_of_measurement": "producten"
+      },
+      "next_delivery_slot": {
+        "name": "Eerstvolgende vrije bezorgmoment",
+        "state_attributes": {
+          "end": {
+            "name": "Einde"
+          },
+          "cutoff": {
+            "name": "Bestellen voor"
+          },
+          "price": {
+            "name": "Prijs"
+          }
+        }
+      },
+      "cheapest_delivery_slot": {
+        "name": "Goedkoopste bezorgmoment",
+        "state_attributes": {
+          "end": {
+            "name": "Einde"
+          },
+          "cutoff": {
+            "name": "Bestellen voor"
+          },
+          "price": {
+            "name": "Prijs"
+          }
+        }
       }
     },
     "todo": {
@@ -545,6 +577,20 @@
         "add_to_basket": {
           "name": "In winkelmandje zetten",
           "description": "Zet de producten die nog niet in je winkelmandje zitten erin, in het aantal dat je meestal koopt. Producten die nu niet te bestellen zijn worden overgeslagen."
+        }
+      }
+    },
+    "get_delivery_slots": {
+      "name": "Bezorgmomenten ophalen",
+      "description": "Geeft de bezorgmomenten van de komende dagen, met het eerstvolgende vrije en het goedkoopste. Er wordt niets gereserveerd.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo-account",
+          "description": "Het Jumbo-account om te gebruiken."
+        },
+        "days": {
+          "name": "Dagen vooruit",
+          "description": "Geef de bezorgmomenten die binnen dit aantal dagen beginnen."
         }
       }
     },
