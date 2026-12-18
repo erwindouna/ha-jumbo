@@ -96,6 +96,7 @@ async function mount(
     "jumbo/orders/subscribe": () => ({ orders: ORDERS }),
     "jumbo/promotions": () => ({ promotions: PROMOTIONS }),
     "todo/item/subscribe": () => ({ items: ITEMS }),
+    "jumbo/restock": () => ({ products: [] }),
     call_service: () => ({}),
     ...handlers,
   });

@@ -99,14 +99,32 @@ export class JumboShoppingListView extends LitElement {
           ? html`<div class="skeleton row" aria-hidden="true"></div>`
           : items.length === 0
             ? html`<p class="note">${localize("shopping.empty")}</p>`
-            : html`<ul class="items">
-                ${repeat(
-                  items,
-                  (item) => item.uid,
-                  (item) => this.renderItem(item),
-                )}
-              </ul>`
+            : this.renderGroups(items)
       }`;
+  }
+
+  /** Group the items by department, the way Jumbo sorts them; free text items have none. */
+  private renderGroups(items: TodoItem[]): TemplateResult {
+    const groups = groupByDepartment(items);
+    if (groups.length === 1 && groups[0]?.department === null) {
+      return this.renderItems(items);
+    }
+    const { localize } = this.i18n;
+    return html`${groups.map(
+      ({ department, items: grouped }) =>
+        html`<h3 class="department">${department ?? localize("shopping.other")}</h3>
+          ${this.renderItems(grouped, department ?? localize("shopping.other"))}`,
+    )}`;
+  }
+
+  private renderItems(items: TodoItem[], label?: string): TemplateResult {
+    return html`<ul class="items" aria-label=${label ?? nothing}>
+      ${repeat(
+        items,
+        (item) => item.uid,
+        (item) => this.renderItem(item),
+      )}
+    </ul>`;
   }
 
   private renderItem(item: TodoItem): TemplateResult {
@@ -248,6 +266,17 @@ export class JumboShoppingListView extends LitElement {
         outline-offset: 0;
       }
 
+      .department {
+        margin: 16px 0 0;
+        padding-bottom: 4px;
+        font-size: 0.8rem;
+        font-weight: 500;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+        color: var(--_accent);
+        border-bottom: 1px solid var(--_divider);
+      }
+
       .items {
         margin: 0;
         padding: 0;
@@ -327,6 +356,31 @@ export class JumboShoppingListView extends LitElement {
         height: 20px;
       }
     `,
+  ];
+}
+
+export interface DepartmentGroup {
+  department: string | null;
+  items: TodoItem[];
+}
+
+/** Group items by department in the order they come, items without one last. */
+export function groupByDepartment(items: TodoItem[]): DepartmentGroup[] {
+  const groups = new Map<string | null, TodoItem[]>();
+  for (const item of items) {
+    const department = item.description?.trim() || null;
+    const group = groups.get(department);
+    if (group) {
+      group.push(item);
+    } else {
+      groups.set(department, [item]);
+    }
+  }
+  const withDepartment = [...groups].filter(([department]) => department !== null);
+  const without = groups.get(null);
+  return [
+    ...withDepartment.map(([department, grouped]) => ({ department, items: grouped })),
+    ...(without ? [{ department: null, items: without }] : []),
   ];
 }
 

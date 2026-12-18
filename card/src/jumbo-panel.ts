@@ -1,10 +1,13 @@
 import { css, html, LitElement, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { property, state } from "lit/decorators.js";
 import "./components/basket-view";
+import "./components/delivery-slots-view";
 import "./components/earlier-view";
 import "./components/lists-view";
 import "./components/orders-view";
 import "./components/promotions-view";
+import "./components/recipes-view";
+import "./components/restock-view";
 import "./components/search-view";
 import { renderDetail, renderToast, toastStyles } from "./components/shell";
 import "./components/shopping-list-view";
@@ -23,6 +26,7 @@ const TABS: { id: PanelTabId; icon: IconName; label: TranslationKey }[] = [
   { id: "basket", icon: "basket", label: "tab.basket" },
   { id: "orders", icon: "orders", label: "panel.tab.orders" },
   { id: "lists", icon: "lists", label: "tab.lists" },
+  { id: "recipes", icon: "recipe", label: "panel.tab.recipes" },
   { id: "promotions", icon: "tag", label: "panel.tab.promotions" },
 ];
 
@@ -218,7 +222,13 @@ export class JumboPanel extends LitElement {
       </div>
       <div id="view-basket" ?hidden=${tab !== "basket"}>
         ${this.renderEmptyBasket(i18n)}
-        <jumbo-basket-view .snapshot=${snapshot} .i18n=${i18n}></jumbo-basket-view>
+        <jumbo-basket-view .snapshot=${snapshot} .api=${api} .i18n=${i18n}></jumbo-basket-view>
+        <jumbo-restock-view
+          .api=${api}
+          .quantities=${quantities}
+          .i18n=${i18n}
+          .active=${tab === "basket"}
+        ></jumbo-restock-view>
       </div>
       <div id="view-orders" ?hidden=${tab !== "orders"}>
         <jumbo-orders-view
@@ -226,6 +236,11 @@ export class JumboPanel extends LitElement {
           .i18n=${i18n}
           .active=${tab === "orders"}
         ></jumbo-orders-view>
+        <jumbo-delivery-slots-view
+          .api=${api}
+          .i18n=${i18n}
+          .active=${tab === "orders"}
+        ></jumbo-delivery-slots-view>
       </div>
       <div id="view-lists" ?hidden=${tab !== "lists"}>
         <jumbo-shopping-list-view
@@ -240,6 +255,13 @@ export class JumboPanel extends LitElement {
           .i18n=${i18n}
           .active=${tab === "lists"}
         ></jumbo-lists-view>
+      </div>
+      <div id="view-recipes" ?hidden=${tab !== "recipes"}>
+        <jumbo-recipes-view
+          .api=${api}
+          .quantities=${quantities}
+          .i18n=${i18n}
+        ></jumbo-recipes-view>
       </div>
       <div id="view-promotions" ?hidden=${tab !== "promotions"}>
         <jumbo-promotions-view

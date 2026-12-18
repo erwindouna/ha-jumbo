@@ -23,6 +23,8 @@ export interface Product {
   unit_price: UnitPrice | null;
   available: boolean | null;
   quantity: QuantitySpec | null;
+  /** The root category of the catalog, for example "Zuivel, boter en eieren". */
+  department?: string | null;
 }
 
 export interface Allergens {
@@ -166,6 +168,85 @@ export interface TodoItem {
   uid: string;
   summary: string;
   status: "needs_action" | "completed";
+  /** The Jumbo shopping list puts the department of a product here. */
+  description?: string | null;
+}
+
+/** A recipe the way a recipe search lists it. */
+export interface RecipeSummary {
+  id: string;
+  title: string;
+  url: string | null;
+  image: string | null;
+  /** Minutes. */
+  cooking_time: number | null;
+  persons: number | null;
+}
+
+export interface RecipePage {
+  recipes: RecipeSummary[];
+  total: number;
+}
+
+export interface RecipeIngredient {
+  name: string;
+  /** What the recipe needs, for example "200 g". */
+  amount: string | null;
+  /** How many of the product go in the basket. */
+  quantity: number;
+  product: Product | null;
+}
+
+export interface Recipe extends RecipeSummary {
+  description: string | null;
+  ingredients: RecipeIngredient[];
+  instructions: string[];
+}
+
+/** The response of the jumbo.add_recipe_to_basket action. */
+export interface AddRecipeResult {
+  recipe: RecipeSummary;
+  added: (ListProduct & { quantity: number })[];
+  skipped: ListProduct[];
+  unavailable: ListProduct[];
+  without_product: string[];
+}
+
+/** A product that is expected to run out, from jumbo/restock. */
+export interface RestockSuggestion {
+  sku: string;
+  title: string;
+  image: string | null;
+  last_bought: string;
+  /** The date it is expected to run out. */
+  expected: string;
+  interval_days: number;
+  purchases: number;
+  quantity: number;
+  confidence: string;
+  in_basket: boolean;
+}
+
+/** The response of jumbo.get_restock_suggestions with add_to_basket. */
+export interface AddRestockResult {
+  added: (ListProduct & { quantity: number })[];
+  skipped: ListProduct[];
+}
+
+/** Times are ISO 8601 strings, the price in euros. */
+export interface DeliverySlot {
+  start: string;
+  end: string | null;
+  cutoff: string | null;
+  price: number | null;
+  available: boolean;
+  tags: string[];
+}
+
+export interface DeliverySlots {
+  slots: DeliverySlot[];
+  next_available: DeliverySlot | null;
+  cheapest: DeliverySlot | null;
 }
 
 /** A price of a day, in euros. */
@@ -233,7 +314,8 @@ export interface HomeAssistant {
 
 export type TabId = "search" | "basket" | "earlier" | "lists";
 
-export type PanelTabId = "shop" | "earlier" | "basket" | "orders" | "lists" | "promotions";
+export type PanelTabId =
+  "shop" | "earlier" | "basket" | "orders" | "lists" | "recipes" | "promotions";
 
 /** The route Home Assistant gives a panel: prefix "/jumbo", path for example "/basket". */
 export interface PanelRoute {

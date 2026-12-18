@@ -604,13 +604,22 @@ If the card does not show after installing or updating, refresh your browser.
 The integration also adds a **Jumbo** page to the sidebar, for administrators. It has the card's
 search, previously bought, basket and product details on a full page, plus:
 
-- **Basket**: an **Empty basket** button that asks for confirmation first.
+- **Basket**: an **Empty basket** button that asks for confirmation first, a **Swap** button on
+  products that are unavailable (it lists the alternatives Jumbo suggests and puts the one you
+  choose in the basket with the same quantity, through `jumbo.swap_product`), and **Running out
+  soon**: the products you will probably need again within a week, from your online order history,
+  each with **Add** and one **Add all to basket** button.
 - **Orders**: your open and recent online orders with their status, delivery slot, total, the time
   you can still change an open order and, while an order is on its way, the expected arrival and the
   number of stops before yours. For the last delivered order it lists what was not delivered or
-  was replaced, with **Add missing to basket**.
-- **Lists**: your in-store shopping list (add, check off and remove items, through its to-do
-  entity) and your product lists, with **Add all to basket**.
+  was replaced, with **Add missing to basket**. With the [delivery slots](#delivery-slots) on, it
+  also shows the slots of the coming days per day, with the first free and the cheapest one.
+- **Lists**: your in-store shopping list, grouped by department in the order of the Jumbo catalog
+  (add, check off and remove items, through its to-do entity), and your product lists, with **Add
+  all to basket**.
+- **Recipes**: search the recipes of Jumbo, open one to see its ingredients with the products and
+  the steps, change the number of portions, and put the products in the basket, only those not in
+  it yet if you want (through `jumbo.add_recipe_to_basket`).
 - **Offers**: your personal offers from Jumbo.
 
 With more than one Jumbo account, pick the account at the top of the page. Turn the page off with
