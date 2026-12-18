@@ -242,6 +242,10 @@
             "name": "Deals"
           }
         }
+      },
+      "running_out": {
+        "name": "Products running out",
+        "unit_of_measurement": "products"
       }
     },
     "todo": {
@@ -492,6 +496,24 @@
         "days": {
           "name": "Days",
           "description": "How many days back, up to 90."
+        }
+      }
+    },
+    "get_restock_suggestions": {
+      "name": "Get restock suggestions",
+      "description": "Returns the products you are expected to run out of, predicted from your completed online orders. Optionally adds the ones that are not in the basket yet.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo account",
+          "description": "The Jumbo account to use."
+        },
+        "days": {
+          "name": "Days ahead",
+          "description": "Return the products expected to be needed within this many days."
+        },
+        "add_to_basket": {
+          "name": "Add to basket",
+          "description": "Add the products that are not in the basket yet, in the quantity you usually buy. Products that cannot be ordered now are skipped."
         }
       }
     }

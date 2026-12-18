@@ -123,6 +123,7 @@ All entities belong to one service device named after the config entry.
 | Spent this month | Sensor | What your completed online orders of this month cost, in euros. |
 | Price alert | Event | Fires when a tracked product gets cheaper or goes on promotion. See [Price tracking](#price-tracking). |
 | Deals on your products | Sensor | The number of tracked products on promotion now, with the list in the `deals` attribute. |
+| Products running out | Sensor | The number of products you are expected to need within a week that are not in your basket yet. See [Running out](#running-out). |
 
 The next order is the order that is being processed or on its way; without one, it is the first order
 you can still change. The expected arrival and the stops ahead are only known shortly before and during a
@@ -186,6 +187,29 @@ After a restart, the next poll waits until the interval since the previous one h
 is tried again after an hour. Products that Jumbo no longer knows are kept with `available: false` and
 `missing_since`. Turn price tracking off, or choose how often to poll, under **Settings > Devices &
 services > Jumbo > Configure**.
+
+### Running out
+
+The integration predicts when you need a product again, from your completed online orders:
+
+- It reads the products of every completed online order once and keeps them in Home Assistant. The first
+  time, it reads the orders of the last 26 weeks, 5 orders every 5 minutes, so the prediction fills in
+  during the first half hour or so. Orders older than a year are forgotten.
+- A product needs to be bought on at least 3 different days. The usual interval is the median of the days
+  between two purchases, so one holiday does not throw it off. The product is expected again that many days
+  after you last bought it.
+- A replacement Jumbo delivered counts for the product it replaced. A product that was not delivered does
+  not count.
+- `confidence` says how regular the purchases are: `high` (5 or more purchases at a steady interval),
+  `medium` or `low` (the intervals differ a lot).
+- A product that is overdue by more than its interval is left out: you probably buy it elsewhere now.
+- In-store purchases are not included, so products you also buy in the store run out later than predicted.
+
+The **Products running out** sensor counts the products expected within 7 days that are not in your basket.
+Its `products` attribute lists all of them, with `sku`, `title`, `image`, `last_bought`, `expected`,
+`interval_days`, `purchases`, the `quantity` you usually buy, `confidence` and `in_basket`. The attribute is
+not recorded in the history. Nothing is ever added to your basket by itself; use the action
+`jumbo.get_restock_suggestions` with `add_to_basket` for that.
 
 ### The basket as a to-do list
 
@@ -315,8 +339,8 @@ The basket and the shopping list are read every 5 minutes. Orders are read every
 minutes while there is an order you can still change and every 5 minutes while an order is being processed.
 While an order is arriving (out for delivery, the expected arrival is near, or the delivery or collection
 slot has started) orders are read every minute. The products you bought before are read every 12 hours
-(the 240 you bought most). Prices are read every 12 or 24 hours. Changes you make through Home Assistant
-show at once.
+(the 240 you bought most). Prices are read every 12 or 24 hours. New completed orders are read for
+the running-out prediction every 6 hours. Changes you make through Home Assistant show at once.
 
 ## Actions
 
@@ -333,6 +357,7 @@ Every action needs the Jumbo account (`config_entry_id`) to use.
 | `jumbo.unwatch_product` | Stops watching a product, by `sku`, `barcode` or `name` (of a watched product). Its history and statistics are kept. |
 | `jumbo.get_price_history` | Returns the prices of the product with `sku` over the last `days` (default 30, at most 90) as response data: `current`, `lowest`, `highest` and the `history` per day (`date`, `price`, `promo_price`, `effective`, `promotion`), plus `watched`, `available` and its `statistic_id`. Without `sku`, returns all products with a price history, without the `history`. |
 | `jumbo.add_missing_to_basket` | Adds the products that were not delivered with your last order to the basket, in the quantities that were missing (1 for weighed products), on top of what is in the basket. With `include_substituted: true` the replaced products are added too. Optionally returns the `order_id` and the `added` products (`sku`, `title`, `quantity`) as response data. |
+| `jumbo.get_restock_suggestions` | Returns the products expected to run out within `days` (default 7) as `products`, the way the **Products running out** sensor lists them. With `add_to_basket: true` it also adds the ones that are not in the basket yet, in the quantity you usually buy, and returns them as `added`; products that cannot be ordered now are returned as `skipped`. |
 | `jumbo.add_list_to_basket` | Adds all products of a product list to the basket, in the quantities of the list (1 for products the list gives no count for, such as weighed ones). Pass exactly one of `list_name` (the name as in the app; upper and lower case do not matter) or `list_id`. Products already in the basket get the list quantity on top. Products that cannot be ordered now are skipped. Optionally returns the `list` title, its `list_id` and the `added` (`sku`, `title`, `quantity`) and `skipped` (`sku`, `title`) products as response data. |
 
 Example: add milk when you scan the empty carton.
@@ -391,6 +416,30 @@ Example: watch coffee and ask for its prices of the last two weeks.
   response_variable: prices
 ```
 
+Example: every Saturday, put what is running out in the basket and tell what was added.
+
+```yaml
+triggers:
+  - trigger: time
+    at: "10:00:00"
+conditions:
+  - condition: time
+    weekday: sat
+actions:
+  - action: jumbo.get_restock_suggestions
+    data:
+      config_entry_id: 01JXXXXXXXXXXXXXXXXXXXXXXX
+      add_to_basket: true
+    response_variable: restock
+  - if: "{{ restock.added | count > 0 }}"
+    then:
+      - action: notify.mobile_app_phone
+        data:
+          message: >-
+            Added to the Jumbo basket:
+            {{ restock.added | map(attribute='title') | join(', ') }}
+```
+
 ## Voice assistants
 
 Each Jumbo account offers tools to conversation agents that work with an LLM (for example OpenAI,
@@ -407,6 +456,7 @@ in my Jumbo basket" or "When does my groceries delivery arrive?".
 | `remove_product` | Removes a product, or a number of it, from the basket by its title or SKU. When the name fits more than one product, the agent asks which one. |
 | `get_next_delivery` | Reads the status, slot, "change until" time, total and expected arrival of the next order. |
 | `get_previously_bought` | Reads the products you bought before, most bought first, optionally only those that match a name. |
+| `get_running_out` | Reads the products you are expected to run out of soon ("What am I running out of?"). It does not add them; ask the agent to add the ones you want. |
 
 The tools only change the basket. They cannot place, change or cancel orders; do that in the Jumbo app.
 

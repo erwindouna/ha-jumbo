@@ -1,0 +1,123 @@
+# serializer version: 1
+# name: test_get_restock_suggestions
+  dict({
+    'products': list([
+      dict({
+        'confidence': 'medium',
+        'expected': '2026-12-17',
+        'image': 'https://example.com/47868DSL.png',
+        'in_basket': False,
+        'interval_days': 14,
+        'last_bought': '2026-12-03',
+        'purchases': 3,
+        'quantity': 1,
+        'sku': '47868DSL',
+        'title': 'Product 47868DSL',
+      }),
+      dict({
+        'confidence': 'high',
+        'expected': '2026-12-17',
+        'image': 'https://example.com/771364CAN.png',
+        'in_basket': False,
+        'interval_days': 7,
+        'last_bought': '2026-12-10',
+        'purchases': 6,
+        'quantity': 2,
+        'sku': '771364CAN',
+        'title': 'Product 771364CAN',
+      }),
+    ]),
+  })
+# ---
+# name: test_get_restock_suggestions_add[added]
+  list([
+    dict({
+      'quantity': 2,
+      'sku': '771364CAN',
+      'title': 'Product 771364CAN',
+    }),
+  ])
+# ---
+# name: test_get_restock_suggestions_add[skipped]
+  list([
+    dict({
+      'sku': '47868DSL',
+      'title': 'Product 47868DSL',
+    }),
+  ])
+# ---
+# name: test_llm_tool
+  dict({
+    'products': list([
+      dict({
+        'expected': '2026-12-17',
+        'in_basket': False,
+        'last_bought': '2026-12-03',
+        'sku': '47868DSL',
+        'title': 'Product 47868DSL',
+        'usual_quantity': 1,
+      }),
+      dict({
+        'expected': '2026-12-17',
+        'in_basket': False,
+        'last_bought': '2026-12-10',
+        'sku': '771364CAN',
+        'title': 'Product 771364CAN',
+        'usual_quantity': 2,
+      }),
+      dict({
+        'expected': '2026-12-24',
+        'in_basket': True,
+        'last_bought': '2026-12-10',
+        'sku': '305425PAK',
+        'title': 'Product 305425PAK',
+        'usual_quantity': 1,
+      }),
+    ]),
+    'today': '2026-12-17',
+  })
+# ---
+# name: test_sensor
+  ReadOnlyDict({
+    <EntityStateAttribute.FRIENDLY_NAME: 'friendly_name'>: 'Jumbo Products running out',
+    'products': list([
+      dict({
+        'confidence': 'medium',
+        'expected': '2026-12-17',
+        'image': 'https://example.com/47868DSL.png',
+        'in_basket': False,
+        'interval_days': 14,
+        'last_bought': '2026-12-03',
+        'purchases': 3,
+        'quantity': 1,
+        'sku': '47868DSL',
+        'title': 'Product 47868DSL',
+      }),
+      dict({
+        'confidence': 'high',
+        'expected': '2026-12-17',
+        'image': 'https://example.com/771364CAN.png',
+        'in_basket': False,
+        'interval_days': 7,
+        'last_bought': '2026-12-10',
+        'purchases': 6,
+        'quantity': 2,
+        'sku': '771364CAN',
+        'title': 'Product 771364CAN',
+      }),
+      dict({
+        'confidence': 'medium',
+        'expected': '2026-12-24',
+        'image': 'https://example.com/305425PAK.png',
+        'in_basket': True,
+        'interval_days': 14,
+        'last_bought': '2026-12-10',
+        'purchases': 3,
+        'quantity': 1,
+        'sku': '305425PAK',
+        'title': 'Product 305425PAK',
+      }),
+    ]),
+    <EntityStateAttribute.UNIT_OF_MEASUREMENT: 'unit_of_measurement'>: 'products',
+  })
+# ---
