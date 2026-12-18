@@ -17,6 +17,9 @@
     "event": {
       "order": {
         "default": "mdi:package-variant-closed"
+      },
+      "price_alert": {
+        "default": "mdi:tag-arrow-down"
       }
     },
     "sensor": {
@@ -25,6 +28,9 @@
       },
       "basket_total": {
         "default": "mdi:cart-variant"
+      },
+      "deals": {
+        "default": "mdi:sale"
       },
       "editable_order_cutoff": {
         "default": "mdi:clock-alert-outline"
@@ -79,6 +85,9 @@
     "empty_basket": {
       "service": "mdi:cart-off"
     },
+    "get_price_history": {
+      "service": "mdi:chart-line"
+    },
     "get_product": {
       "service": "mdi:information-outline"
     },
@@ -87,6 +96,12 @@
     },
     "search_products": {
       "service": "mdi:magnify"
+    },
+    "unwatch_product": {
+      "service": "mdi:eye-minus"
+    },
+    "watch_product": {
+      "service": "mdi:eye-plus"
     }
   }
 }

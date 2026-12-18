@@ -1,6 +1,7 @@
 """Constants for the Jumbo integration."""
 
 from datetime import timedelta
+from enum import StrEnum
 import logging
 
 DOMAIN = "jumbo"
@@ -16,5 +17,22 @@ EARLIER_BOUGHT_UPDATE_INTERVAL = timedelta(hours=12)
 
 CONF_PREFER_PREVIOUSLY_BOUGHT = "prefer_previously_bought"
 DEFAULT_PREFER_PREVIOUSLY_BOUGHT = True
+
+
+class PricePoll(StrEnum):
+    """How often the prices of the tracked products are read."""
+
+    TWICE_DAILY = "twice_daily"
+    DAILY = "daily"
+
+
+CONF_PRICE_TRACKING = "price_tracking"
+CONF_PRICE_POLL = "price_poll"
+DEFAULT_PRICE_TRACKING = True
+DEFAULT_PRICE_POLL = PricePoll.TWICE_DAILY
+PRICE_POLL_INTERVALS = {
+    PricePoll.TWICE_DAILY: timedelta(hours=12),
+    PricePoll.DAILY: timedelta(days=1),
+}
 
 WEBSITE_URL = "https://www.jumbo.com"

@@ -39,10 +39,14 @@
       "init": {
         "title": "Jumbo-opties",
         "data": {
-          "prefer_previously_bought": "Eerder gekochte producten voorrang geven"
+          "prefer_previously_bought": "Eerder gekochte producten voorrang geven",
+          "price_tracking": "Prijzen volgen",
+          "price_poll": "Prijzen ophalen"
         },
         "data_description": {
-          "prefer_previously_bought": "Als je een product op naam toevoegt, via de takenlijst of een actie, kies dan eerst een eerder gekocht product dat bij de naam past, voordat heel Jumbo wordt doorzocht."
+          "prefer_previously_bought": "Als je een product op naam toevoegt, via de takenlijst of een actie, kies dan eerst een eerder gekocht product dat bij de naam past, voordat heel Jumbo wordt doorzocht.",
+          "price_tracking": "Haal de prijzen op van je gevolgde producten, de producten in je winkelmandje en de producten die je eerder kocht, bewaar hun geschiedenis en krijg een melding als ze goedkoper worden.",
+          "price_poll": "Hoe vaak de prijzen worden opgehaald."
         }
       }
     }
@@ -78,6 +82,50 @@
           },
           "status": {
             "name": "Status"
+          }
+        }
+      },
+      "price_alert": {
+        "name": "Prijsmelding",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "price_drop": "Prijsdaling",
+              "promotion_started": "Aanbieding gestart",
+              "lowest_in_30_days": "Laagste in 30 dagen"
+            }
+          },
+          "sku": {
+            "name": "SKU"
+          },
+          "title": {
+            "name": "Product"
+          },
+          "image": {
+            "name": "Afbeelding"
+          },
+          "old_price": {
+            "name": "Oude prijs"
+          },
+          "new_price": {
+            "name": "Nieuwe prijs"
+          },
+          "regular_price": {
+            "name": "Normale prijs"
+          },
+          "on_promotion": {
+            "name": "In de aanbieding",
+            "state": {
+              "true": "Ja",
+              "false": "Nee"
+            }
+          },
+          "watched": {
+            "name": "Gevolgd",
+            "state": {
+              "true": "Ja",
+              "false": "Nee"
+            }
           }
         }
       }
@@ -144,6 +192,15 @@
       },
       "spent_this_month": {
         "name": "Uitgegeven deze maand"
+      },
+      "deals": {
+        "name": "Aanbiedingen op je producten",
+        "unit_of_measurement": "producten",
+        "state_attributes": {
+          "deals": {
+            "name": "Aanbiedingen"
+          }
+        }
       }
     },
     "todo": {
@@ -191,6 +248,15 @@
     },
     "shopping_list_item_too_long": {
       "message": "Een item op de boodschappenlijst mag maximaal 90 tekens lang zijn."
+    },
+    "price_tracking_disabled": {
+      "message": "Prijzen volgen staat uit. Zet het aan in de opties van de integratie."
+    },
+    "product_not_watched": {
+      "message": "Geen gevolgd product gevonden voor {product}."
+    },
+    "product_not_tracked": {
+      "message": "Geen prijsgeschiedenis voor product {product}."
     }
   },
   "services": {
@@ -304,6 +370,76 @@
           "name": "Lijst-ID",
           "description": "De ID van de Jumbo-productlijst. Gebruik dit of de lijstnaam."
         }
+      }
+    },
+    "watch_product": {
+      "name": "Product volgen",
+      "description": "Voegt een product toe aan de gevolgde producten: de prijs wordt gevolgd en je krijgt er prijsmeldingen voor. Geef precies één van SKU, barcode of naam op. Geeft het product en alle gevolgde SKU's terug.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo-account",
+          "description": "Het Jumbo-account om te gebruiken."
+        },
+        "sku": {
+          "name": "SKU",
+          "description": "De SKU van het product."
+        },
+        "barcode": {
+          "name": "Barcode",
+          "description": "De barcode (EAN) van het product."
+        },
+        "name": {
+          "name": "Naam",
+          "description": "De naam om op te zoeken; het beste resultaat wordt gevolgd."
+        }
+      }
+    },
+    "unwatch_product": {
+      "name": "Product niet meer volgen",
+      "description": "Stopt met het volgen van een product. De prijsgeschiedenis blijft bewaard. Geef precies één van SKU, barcode of naam op.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo-account",
+          "description": "Het Jumbo-account om te gebruiken."
+        },
+        "sku": {
+          "name": "SKU",
+          "description": "De SKU van het product."
+        },
+        "barcode": {
+          "name": "Barcode",
+          "description": "De barcode (EAN) van het product."
+        },
+        "name": {
+          "name": "Naam",
+          "description": "De naam van een gevolgd product."
+        }
+      }
+    },
+    "get_price_history": {
+      "name": "Prijsgeschiedenis ophalen",
+      "description": "Geeft de prijzen per dag van een gevolgd product, met de laagste en hoogste prijs. Zonder SKU krijg je alle gevolgde producten zonder hun geschiedenis.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Jumbo-account",
+          "description": "Het Jumbo-account om te gebruiken."
+        },
+        "sku": {
+          "name": "SKU",
+          "description": "De SKU van het product; laat leeg voor alle gevolgde producten."
+        },
+        "days": {
+          "name": "Dagen",
+          "description": "Hoeveel dagen terug, tot 90."
+        }
+      }
+    }
+  },
+  "selector": {
+    "price_poll": {
+      "options": {
+        "twice_daily": "Twee keer per dag",
+        "daily": "Eén keer per dag"
       }
     }
   }

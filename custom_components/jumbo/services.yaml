@@ -82,3 +82,47 @@ add_list_to_basket:
       example: "3f1c2a4e-0000-0000-0000-000000000000"
       selector:
         text:
+watch_product:
+  fields:
+    config_entry_id: *config_entry_id
+    sku:
+      example: "498518PAK"
+      selector:
+        text:
+    barcode:
+      example: "8717228611711"
+      selector:
+        text:
+    name:
+      example: "Halfvolle melk"
+      selector:
+        text:
+unwatch_product:
+  fields:
+    config_entry_id: *config_entry_id
+    sku:
+      example: "498518PAK"
+      selector:
+        text:
+    barcode:
+      example: "8717228611711"
+      selector:
+        text:
+    name:
+      example: "Halfvolle melk"
+      selector:
+        text:
+get_price_history:
+  fields:
+    config_entry_id: *config_entry_id
+    sku:
+      example: "498518PAK"
+      selector:
+        text:
+    days:
+      default: 30
+      selector:
+        number:
+          min: 1
+          max: 90
+          mode: box

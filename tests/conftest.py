@@ -160,3 +160,21 @@ def mock_login() -> Generator[AsyncMock]:
         ) as mock_request_tokens,
     ):
         yield mock_request_tokens
+
+
+@pytest.fixture
+def products() -> dict[str, Product]:
+    """Return the products Jumbo knows; tests may change them."""
+    search = ProductSearch.from_dict(load_fixture("search.json"))
+    return {product.sku: product for product in search.products}
+
+
+@pytest.fixture
+def mock_prices(mock_jumbo: MagicMock, products: dict[str, Product]) -> MagicMock:
+    """Answer product lookups from the products."""
+
+    async def get_products(skus: list[str]) -> list[Product]:
+        return [products[sku] for sku in skus if sku in products]
+
+    mock_jumbo.get_products.side_effect = get_products
+    return mock_jumbo
