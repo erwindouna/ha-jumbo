@@ -1,0 +1,89 @@
+---
+blueprint:
+  name: Jumbo price alert notification
+  description: >-
+    Tells you when one of your Jumbo products gets cheaper: a price drop, a new promotion or
+    the lowest price in 30 days. By default only for the products you watch.
+  domain: automation
+  author: Erwin Douna
+  source_url: https://github.com/erwindouna/ha-jumbo/blob/main/blueprints/automation/jumbo/price_alert_notification.yaml
+  input:
+    price_alert:
+      name: Price alert
+      description: The "Price alert" event entity of your Jumbo account.
+      selector:
+        entity:
+          filter:
+            - integration: jumbo
+              domain: event
+    alert_types:
+      name: Alerts
+      description: Which alerts to tell about.
+      default:
+        - price_drop
+        - promotion_started
+        - lowest_in_30_days
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Price drop
+              value: price_drop
+            - label: Promotion started
+              value: promotion_started
+            - label: Lowest in 30 days
+              value: lowest_in_30_days
+    only_watched:
+      name: Only watched products
+      description: >-
+        Only tell about the products you watch with the jumbo.watch_product action, not about
+        the products in your basket or bought before.
+      default: true
+      selector:
+        boolean:
+    actions:
+      name: Actions
+      description: >-
+        What to do, for example send a notification to your phone. Available are
+        `{{ title }}`, `{{ sku }}`, `{{ image }}`, `{{ old_price }}`, `{{ new_price }}`,
+        `{{ promotion }}` (the promotion text, such as "1+1 gratis", or empty) and
+        `{{ message }}` (a ready-made sentence).
+      default:
+        - action: persistent_notification.create
+          data:
+            title: Jumbo
+            message: "{{ message }}"
+      selector:
+        action: {}
+
+mode: queued
+max: 20
+
+triggers:
+  - trigger: state
+    entity_id: !input price_alert
+    not_from: unavailable
+    not_to: unavailable
+
+variables:
+  alert_types: !input alert_types
+  only_watched: !input only_watched
+  alert: "{{ trigger.to_state.attributes }}"
+  event_type: "{{ alert.event_type }}"
+  title: "{{ alert.title }}"
+  sku: "{{ alert.sku }}"
+  image: "{{ alert.image }}"
+  old_price: "{{ '%.2f' | format(alert.old_price) }}"
+  new_price: "{{ '%.2f' | format(alert.new_price) }}"
+  promotion: "{{ alert.promotion or '' }}"
+  message: >-
+    {% if event_type == 'promotion_started' %}{{ title }} is in a promotion{{ ': ' ~ promotion if promotion }}, now € {{ new_price }}.
+    {%- elif event_type == 'lowest_in_30_days' %}{{ title }} costs € {{ new_price }}, the lowest in 30 days (was € {{ old_price }}).
+    {%- else %}{{ title }} is cheaper: € {{ new_price }} instead of € {{ old_price }}.{% endif %}
+
+conditions:
+  - condition: template
+    value_template: >-
+      {{ event_type in alert_types and (alert.watched or not only_watched) }}
+
+actions: !input actions

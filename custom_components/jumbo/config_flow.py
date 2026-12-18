@@ -25,6 +25,8 @@ from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     BooleanSelector,
+    SelectSelector,
+    SelectSelectorConfig,
     TextSelector,
     TextSelectorConfig,
 )
@@ -33,10 +35,15 @@ import probatio
 from .const import (
     CONF_DELIVERY_SLOTS,
     CONF_PREFER_PREVIOUSLY_BOUGHT,
+    CONF_PRICE_POLL,
+    CONF_PRICE_TRACKING,
     DEFAULT_DELIVERY_SLOTS,
     DEFAULT_PREFER_PREVIOUSLY_BOUGHT,
+    DEFAULT_PRICE_POLL,
+    DEFAULT_PRICE_TRACKING,
     DOMAIN,
     LOGGER,
+    PricePoll,
 )
 
 CONF_REDIRECT = "redirect"
@@ -50,6 +57,15 @@ OPTIONS_SCHEMA = probatio.Schema(
         probatio.Required(
             CONF_PREFER_PREVIOUSLY_BOUGHT, default=DEFAULT_PREFER_PREVIOUSLY_BOUGHT
         ): BooleanSelector(),
+        probatio.Required(
+            CONF_PRICE_TRACKING, default=DEFAULT_PRICE_TRACKING
+        ): BooleanSelector(),
+        probatio.Required(CONF_PRICE_POLL, default=DEFAULT_PRICE_POLL): SelectSelector(
+            SelectSelectorConfig(
+                options=[poll.value for poll in PricePoll],
+                translation_key=CONF_PRICE_POLL,
+            )
+        ),
         probatio.Required(
             CONF_DELIVERY_SLOTS, default=DEFAULT_DELIVERY_SLOTS
         ): BooleanSelector(),

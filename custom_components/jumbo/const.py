@@ -1,6 +1,7 @@
 """Constants for the Jumbo integration."""
 
 from datetime import timedelta
+from enum import StrEnum
 import logging
 
 DOMAIN = "jumbo"
@@ -20,5 +21,22 @@ CONF_DELIVERY_SLOTS = "delivery_slots"
 DEFAULT_DELIVERY_SLOTS = False
 
 DELIVERY_SLOTS_DAYS = 7
+
+
+class PricePoll(StrEnum):
+    """How often the prices of the tracked products are read."""
+
+    TWICE_DAILY = "twice_daily"
+    DAILY = "daily"
+
+
+CONF_PRICE_TRACKING = "price_tracking"
+CONF_PRICE_POLL = "price_poll"
+DEFAULT_PRICE_TRACKING = True
+DEFAULT_PRICE_POLL = PricePoll.TWICE_DAILY
+PRICE_POLL_INTERVALS = {
+    PricePoll.TWICE_DAILY: timedelta(hours=12),
+    PricePoll.DAILY: timedelta(days=1),
+}
 
 WEBSITE_URL = "https://www.jumbo.com"

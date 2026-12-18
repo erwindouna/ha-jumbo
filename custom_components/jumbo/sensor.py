@@ -30,6 +30,7 @@ from .coordinator import (
     JumboSpendingCoordinator,
 )
 from .entity import JumboEntity
+from .prices import JumboPriceCoordinator, JumboPrices, point_to_json
 from .slots import DeliverySlot, cheapest, choosable
 
 PARALLEL_UPDATES = 0
@@ -237,6 +238,13 @@ SPENDING_SENSORS: tuple[JumboSpendingSensorEntityDescription, ...] = (
 )
 
 
+DEALS = SensorEntityDescription(
+    key="deals",
+    translation_key="deals",
+    state_class=SensorStateClass.MEASUREMENT,
+)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: JumboConfigEntry,
@@ -244,11 +252,6 @@ async def async_setup_entry(
 ) -> None:
     """Set up the Jumbo sensors."""
     data = entry.runtime_data
-    if data.delivery_slots is not None:
-        async_add_entities(
-            JumboDeliverySlotSensor(data.delivery_slots, description)
-            for description in DELIVERY_SLOT_SENSORS
-        )
     async_add_entities(
         [
             *(
@@ -265,6 +268,13 @@ async def async_setup_entry(
             ),
         ]
     )
+    if data.prices is not None:
+        async_add_entities([JumboDealsSensor(data.prices, DEALS)])
+    if data.delivery_slots is not None:
+        async_add_entities(
+            JumboDeliverySlotSensor(data.delivery_slots, description)
+            for description in DELIVERY_SLOT_SENSORS
+        )
 
 
 class JumboBasketSensor(JumboEntity[JumboBasketCoordinator], SensorEntity):
@@ -304,6 +314,34 @@ class JumboSpendingSensor(JumboEntity[JumboSpendingCoordinator], SensorEntity):
     def native_value(self) -> SensorValue:
         """Return the value of the sensor."""
         return self.entity_description.value_fn(self.coordinator.data)
+
+
+class JumboDealsSensor(JumboEntity[JumboPriceCoordinator], SensorEntity):
+    """The number of tracked products on promotion, with the list in an attribute."""
+
+    _unrecorded_attributes = frozenset({"deals"})
+
+    @property
+    def native_value(self) -> int:
+        """Return the number of deals."""
+        return len(self.coordinator.data.deals)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the deals."""
+        data: JumboPrices = self.coordinator.data
+        return {
+            "deals": [
+                {
+                    "sku": product.sku,
+                    "title": product.title,
+                    "image": product.image,
+                    "watched": product.sku in data.watched,
+                    **point_to_json(point),
+                }
+                for product, point in data.deals
+            ]
+        }
 
 
 class JumboDeliverySlotSensor(JumboEntity[JumboDeliverySlotsCoordinator], SensorEntity):

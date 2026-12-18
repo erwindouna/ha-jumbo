@@ -22,6 +22,9 @@
     "event": {
       "order": {
         "default": "mdi:package-variant-closed"
+      },
+      "price_alert": {
+        "default": "mdi:tag-arrow-down"
       }
     },
     "sensor": {
@@ -33,6 +36,9 @@
       },
       "cheapest_delivery_slot": {
         "default": "mdi:truck-check-outline"
+      },
+      "deals": {
+        "default": "mdi:sale"
       },
       "editable_order_cutoff": {
         "default": "mdi:clock-alert-outline"
@@ -99,6 +105,9 @@
     "get_delivery_slots": {
       "service": "mdi:truck-delivery-outline"
     },
+    "get_price_history": {
+      "service": "mdi:chart-line"
+    },
     "get_product": {
       "service": "mdi:information-outline"
     },
@@ -107,6 +116,12 @@
     },
     "search_products": {
       "service": "mdi:magnify"
+    },
+    "unwatch_product": {
+      "service": "mdi:eye-minus"
+    },
+    "watch_product": {
+      "service": "mdi:eye-plus"
     }
   }
 }
