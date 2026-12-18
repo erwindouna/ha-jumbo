@@ -46,3 +46,6 @@ PRICE_POLL_INTERVALS = {
 }
 
 WEBSITE_URL = "https://www.jumbo.com"
+
+CONF_TRACK_FAVOURITES = "track_favourites"
+DEFAULT_TRACK_FAVOURITES = True

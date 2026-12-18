@@ -24,8 +24,8 @@ Theme variables the card adds on top of the Home Assistant theme:
 | ------------------------------ | ---------------------- | ------------------------------- |
 | `--jumbo-card-accent-color`    | `--primary-color`      | Buttons, steppers, active tab   |
 | `--jumbo-card-on-accent-color` | `--text-primary-color` | Text and icons on the accent    |
-| `--jumbo-card-promo-color`     | `#fdc513`              | Offer badge and promo price     |
-| `--jumbo-card-on-promo-color`  | `#1c1c1c`              | Text on the promo color         |
+| `--jumbo-card-promo-color`     | the accent color       | Offer badge and promo price     |
+| `--jumbo-card-on-promo-color`  | the on-accent color    | Text on the promo color         |
 | `--jumbo-card-tile-width`      | `136px`                | Minimum width of a product tile |
 
 ## Develop

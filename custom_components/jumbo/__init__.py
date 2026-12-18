@@ -13,9 +13,11 @@ from .const import (
     CONF_DELIVERY_SLOTS,
     CONF_PRICE_POLL,
     CONF_PRICE_TRACKING,
+    CONF_TRACK_FAVOURITES,
     DEFAULT_DELIVERY_SLOTS,
     DEFAULT_PRICE_POLL,
     DEFAULT_PRICE_TRACKING,
+    DEFAULT_TRACK_FAVOURITES,
     DOMAIN,
     EARLIER_BOUGHT_UPDATE_INTERVAL,
     PRICE_POLL_INTERVALS,
@@ -94,6 +96,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> boo
         )
     )
 
+    # The favourites the prices are tracked for come from the stored orders
+    await restock.async_load()
     prices: JumboPriceCoordinator | None = None
     if entry.options.get(CONF_PRICE_TRACKING, DEFAULT_PRICE_TRACKING):
         prices = JumboPriceCoordinator(
@@ -102,16 +106,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: JumboConfigEntry) -> boo
             client,
             basket=basket,
             earlier_bought=earlier_bought,
+            restock=restock,
             interval=PRICE_POLL_INTERVALS[
                 PricePoll(entry.options.get(CONF_PRICE_POLL, DEFAULT_PRICE_POLL))
             ],
+            track_favourites=entry.options.get(
+                CONF_TRACK_FAVOURITES, DEFAULT_TRACK_FAVOURITES
+            ),
         )
         await prices.async_load()
         # Price tracking is optional: a failed poll leaves the rest working and is
         # tried again after an hour
         await prices.async_refresh()
 
-    await restock.async_load()
     # The prediction is optional: a failed update leaves the rest working
     await restock.async_refresh()
 
