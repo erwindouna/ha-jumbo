@@ -20,7 +20,7 @@ Changelog = "https://github.com/erwindouna/ha-jumbo/releases"
 dev = [
     "codespell==2.4.3",
     "home-assistant-frontend==20260930.5",
-    "mypy==2.4.1",
+    "mypy==2.5.0",
     "pre-commit-hooks==6.0.0",
     "prek==0.6.2",
     "pytest-homeassistant-custom-component==0.13.375",
