@@ -22,7 +22,7 @@ dev = [
     "home-assistant-frontend==20260930.5",
     "mypy==2.4.1",
     "pre-commit-hooks==6.0.0",
-    "prek==0.6.1",
+    "prek==0.6.2",
     "pytest-homeassistant-custom-component==0.13.375",
     "ruff==0.17.7",
     "yamllint==1.38.0",
