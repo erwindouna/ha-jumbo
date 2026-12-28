@@ -1,6 +1,7 @@
 """Config flow for the Jumbo integration."""
 
 from collections.abc import Mapping
+from html.parser import HTMLParser
 import re
 from typing import TYPE_CHECKING, Any
 from urllib.parse import unquote
@@ -38,6 +39,7 @@ from homeassistant.helpers.selector import (
     TextSelectorConfig,
 )
 import probatio
+from yarl import URL
 
 from .const import (
     CONF_DELIVERY_SLOTS,
@@ -108,20 +110,46 @@ OPTIONS_SCHEMA = probatio.Schema(
     }
 )
 
-_PARAMETER = r"[?&]{}=([^&#\s'\"<>]+)"
+_PARAMETER = r"[?&]{}=([^&#\s'\"`<>]+)"
 _CODE = re.compile(_PARAMETER.format("code"))
 _STATE = re.compile(_PARAMETER.format("state"))
+
+
+class _FormInputParser(HTMLParser):
+    """Extract hidden input values from Auth0's form_post HTML page."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.fields: dict[str, str] = {}
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag == "input":
+            attr_map = dict(attrs)
+            if (name := attr_map.get("name")) and (value := attr_map.get("value")):
+                self.fields[name] = value
+
+
+def _form_post_url(url: str) -> str:
+    """Use Auth0's form_post response mode so the code stays in the page DOM."""
+    return str(URL(url).update_query(response_mode="form_post"))
 
 
 def _code_and_state(pasted: str) -> tuple[str, str | None]:
     """Find the login code in whatever was copied from the browser.
 
-    Without an address in the text, the text itself is taken as the code.
+    Accepts Auth0's form_post HTML (page source or <form>/<input> markup),
+    a jumbo://callbacks/login?code=... redirect URL (with optional surrounding
+    text), or the code itself.
     """
-    if (code := _CODE.search(pasted)) is None:
+    if "<input" in pasted.lower():
+        parser = _FormInputParser()
+        parser.feed(pasted)
+        if code := parser.fields.get("code"):
+            return code.strip(), parser.fields.get("state")
+    if (code_match := _CODE.search(pasted)) is None:
         return pasted.strip().strip("'\"`"), None
-    state = _STATE.search(pasted)
-    return unquote(code[1]), unquote(state[1]) if state else None
+    state_match = _STATE.search(pasted)
+    return unquote(code_match[1]), unquote(state_match[1]) if state_match else None
 
 
 class JumboConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -175,7 +203,10 @@ class JumboConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id=step_id,
             data_schema=STEP_LOGIN_SCHEMA,
-            description_placeholders={"url": self._request.url, "help_url": HELP_URL},
+            description_placeholders={
+                "url": _form_post_url(self._request.url),
+                "help_url": HELP_URL,
+            },
             errors=errors,
         )
 

@@ -16,7 +16,11 @@ from homeassistant.data_entry_flow import FlowResultType
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.jumbo.config_flow import CONF_REDIRECT, HELP_URL
+from custom_components.jumbo.config_flow import (
+    CONF_REDIRECT,
+    HELP_URL,
+    _form_post_url,
+)
 from custom_components.jumbo.const import (
     CONF_DELIVERY_SLOTS,
     CONF_MONTHLY_BUDGET,
@@ -40,12 +44,49 @@ NEW_TOKENS = Tokens(
 )
 
 
+EXPECTED_LOGIN_URL = f"{AUTHORIZATION_REQUEST.url}&response_mode=form_post"
+FORM_POST_HTML = (
+    "<html><head><title>Submit This Form</title></head>"
+    '<body onload="javascript:document.forms[0].submit()">'
+    '<form method="post" action="jumbo://callbacks/login">'
+    '<input type="hidden" name="state" value="state-1"/>'
+    '<input type="hidden" name="code" value="code-1"/>'
+    "</form></body></html>"
+)
+
+
+def test_form_post_url_replaces_query_response_mode() -> None:
+    """Test switching an authorize URL from query to form_post."""
+    assert (
+        _form_post_url(
+            "https://auth.jumbo.com/authorize?response_type=code&response_mode=query"
+        )
+        == "https://auth.jumbo.com/authorize?response_type=code&response_mode=form_post"
+    )
+
+
 @pytest.mark.parametrize(
     "pasted",
     [
+        pytest.param(FORM_POST_HTML, id="form_post_html"),
+        pytest.param(
+            '<input value="code-1" name="code" type="hidden">',
+            id="form_post_input_only",
+        ),
+        pytest.param(
+            f'<input name="other" value=""> {REDIRECT}',
+            id="unrelated_input_falls_back_to_url",
+        ),
         pytest.param(REDIRECT, id="address"),
         pytest.param(f"  '{REDIRECT}'\n", id="quoted_with_whitespace"),
+        pytest.param(f"`{REDIRECT}`", id="backtick_quoted"),
         pytest.param(f"Request URL {REDIRECT} failed", id="surrounding_text"),
+        pytest.param(
+            f"Failed to launch '{REDIRECT}' because the scheme "
+            "does not have a registered handler.",
+            id="console_error",
+        ),
+        pytest.param(f"Location: {REDIRECT}", id="location_header"),
         pytest.param(
             "jumbo://callbacks/login?state=state-1&code=code-1", id="state_first"
         ),
@@ -66,7 +107,7 @@ async def test_user_flow(
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "user"
     assert result["description_placeholders"] == {
-        "url": AUTHORIZATION_REQUEST.url,
+        "url": EXPECTED_LOGIN_URL,
         "help_url": HELP_URL,
     }
 
@@ -81,23 +122,34 @@ async def test_user_flow(
     assert mock_login.await_args.args[1:] == (AUTHORIZATION_REQUEST, "code-1")
 
 
+@pytest.mark.parametrize(
+    "earlier",
+    [
+        pytest.param("jumbo://callbacks/login?code=code-0&state=state-0", id="url"),
+        pytest.param(
+            '<form><input name="code" value="code-0">'
+            '<input name="state" value="state-0"></form>',
+            id="form_post",
+        ),
+    ],
+)
 @pytest.mark.usefixtures("mock_setup_entry")
 async def test_user_flow_address_of_earlier_attempt(
-    hass: HomeAssistant, mock_login: AsyncMock
+    hass: HomeAssistant, mock_login: AsyncMock, earlier: str
 ) -> None:
-    """Test an address of another login is refused without using up the login."""
+    """Test a code of another login is refused without using up the login."""
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_USER}
     )
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"],
-        {CONF_REDIRECT: "jumbo://callbacks/login?code=code-0&state=state-0"},
+        {CONF_REDIRECT: earlier},
     )
 
     assert result["type"] is FlowResultType.FORM
     assert result["errors"] == {"base": "wrong_state"}
     assert result["description_placeholders"] == {
-        "url": AUTHORIZATION_REQUEST.url,
+        "url": EXPECTED_LOGIN_URL,
         "help_url": HELP_URL,
     }
     mock_login.assert_not_awaited()
@@ -147,7 +199,7 @@ async def test_user_flow_errors(
     assert result["step_id"] == "user"
     assert result["errors"] == {"base": error}
     assert result["description_placeholders"] == {
-        "url": AUTHORIZATION_REQUEST.url,
+        "url": EXPECTED_LOGIN_URL,
         "help_url": HELP_URL,
     }
 
@@ -190,7 +242,7 @@ async def test_reauth_flow(
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "reauth_confirm"
     assert result["description_placeholders"] == {
-        "url": AUTHORIZATION_REQUEST.url,
+        "url": EXPECTED_LOGIN_URL,
         "help_url": HELP_URL,
         "name": "Jumbo",
     }

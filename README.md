@@ -48,52 +48,57 @@ folder of your Home Assistant configuration and restart Home Assistant.
 ## Logging in
 
 Jumbo has no login for other apps. You log in on Jumbo's own login page, the same one the Jumbo app uses,
-and give Home Assistant the address the login ends on. That address holds a one-time code; Home Assistant
-swaps it for a login and keeps that login valid by itself.
+and give Home Assistant the one-time code that Jumbo returns. Home Assistant swaps it for a login and
+keeps that login valid by itself.
 
-The login ends on an address that starts with `jumbo://callbacks/login?code=`. Only the Jumbo app can open
-it, so your browser stays on the login page and seems to do nothing. You copy the address from the
-browser's developer tools. This takes about a minute and works only on a computer, not on a phone or
-tablet. The computer does not have to be the one running Home Assistant.
+The login uses `response_mode=form_post`, so after signing in Jumbo returns a blank HTML page containing a
+hidden `<form>` aimed at `jumbo://callbacks/login` with your `code` and `state`. Only the Jumbo app can
+open `jumbo://`, so your browser stays on that blank page (or shows a popup that the address cannot be
+opened). Because the code is right in the page's HTML, you do **not** need to open developer tools before
+logging in, and this works in **Safari, Chrome, Edge and Firefox** on a computer. The computer does not
+have to be the one running Home Assistant.
 
-### Chrome or Edge
+### Safari (Mac)
+
+1. In Safari, make sure **Show features for web developers** is enabled under **Settings** > **Advanced**.
+2. In Home Assistant, go to **Settings** > **Devices & services** > **Add integration** and choose
+   **Jumbo**. Keep the dialog open.
+3. Select the **Jumbo login page** link in the dialog. It opens in a new tab.
+4. Log in with your Jumbo account. After logging in, Safari stays on a blank page (or says it cannot open
+   the address; close that popup). That is expected.
+5. Press **Cmd+Option+U** (or **Develop** > **Show Page Source**), select all (**Cmd+A**) and copy
+   (**Cmd+C**). Alternatively, press **Cmd+Option+I** to open **Elements** and copy the `value` of
+   `<input type="hidden" name="code" value="...">`.
+6. Go back to the dialog in Home Assistant, paste what you copied in **Copied page source or code** and
+   submit.
+
+### Chrome, Edge or Firefox
 
 1. In Home Assistant, go to **Settings** > **Devices & services** > **Add integration** and choose
    **Jumbo**. Keep the dialog open.
 2. Select the **Jumbo login page** link in the dialog. It opens in a new tab.
-3. In that new tab, press **F12** (or **Ctrl+Shift+I**, on a Mac **Cmd+Option+I**) and select the
-   **Network** tab in the panel that opens. Do this before you log in: the panel records only what
-   happens while it is open.
-4. Log in with your Jumbo account. After logging in, the page seems to do nothing. That is expected.
-5. In the list on the Network tab, find the last row. It is red and its name starts with `login?code=`.
-   If the list is long, type `code=` in the **Filter** box at the top of the panel.
-6. Right-click that row and choose **Copy** > **Copy URL**.
-7. Go back to the dialog in Home Assistant, paste the address in **Copied address** and submit.
-
-### Firefox
-
-1. Do steps 1 to 4 above. In Firefox the developer tools also open with **F12**; select **Network**.
-2. Type `code=` in the **Filter URLs** box. Select the last request to `auth.jumbo.com`, with status
-   **302**.
-3. In the **Headers** pane, under **Response Headers**, find **Location**. Its value starts with
-   `jumbo://callbacks/login?code=`. Right-click it, choose **Copy Value** and paste it in Home Assistant.
+3. Log in with your Jumbo account. After logging in, the page stays blank (or your browser says it cannot
+   open `jumbo://`; close that popup). That is expected.
+4. Press **F12** (or **Ctrl+Shift+I**, on a Mac **Cmd+Option+I**) and select the **Elements**
+   (Chrome/Edge) or **Inspector** (Firefox) tab.
+5. Right-click the `<form>` element (or `<html>`) and choose **Copy** > **Copy outerHTML** — or expand
+   `<form>` and copy the `value` of `<input type="hidden" name="code" value="...">`.
+   *(Avoid `Ctrl+U` / View Page Source in Chrome, Edge or Firefox, as it may re-request the URL instead of
+   showing the loaded page.)*
+6. Go back to the dialog in Home Assistant, paste what you copied in **Copied page source or code** and
+   submit.
 
 ### Tips
 
-- The dialog accepts the address with extra text around it, quotes, or only the part after `code=`. You
-  do not have to trim it.
-- The address works once and only for a few minutes. If Home Assistant refuses it, select the link in the
-  dialog again, log in again and copy the new address.
-- If you opened the developer tools after logging in, the row is missing. Keep the developer tools open,
-  select the link in the dialog again and log in again. Jumbo may log you in right away without asking for
-  your password; the new row still appears.
-- If the row is still missing, enable **Preserve log** (Chrome, Edge) or **Persist Logs** (Firefox, in
-  the gear menu of the Network tab) and try again.
+- The dialog accepts the entire copied HTML page, just the `<form>` or `<input>` tag, only the `code`
+  value, or a `jumbo://callbacks/login?code=...` address. You do not have to trim it.
+- The code works once and only for a few minutes. If Home Assistant refuses it, select the link in the
+  dialog again, log in again and copy the new code.
 
 | Message in the dialog | What to do |
 | --- | --- |
-| Jumbo did not accept this address | The code was used or expired. Log in again with the link and paste the new address. |
-| This address is from an earlier attempt | You pasted an address from an older login. Use the link in the dialog that is open now. |
+| Jumbo did not accept this code | The code was used or expired. Log in again with the link and paste the new page source or code. |
+| This code is from an earlier attempt | You pasted a code from an older login. Use the link in the dialog that is open now. |
 | Failed to connect to Jumbo | Home Assistant could not reach Jumbo. Check its internet connection and try again. |
 
 Home Assistant keeps the login valid by itself. If Jumbo ends the session, for example after you change
